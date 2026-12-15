@@ -1,4 +1,5 @@
 export type TransactionStatus = 'pending' | 'completed';
+export type TransactionDirection = 'debit' | 'credit' | 'neutral';
 export interface RawScrapedTransaction {
     identifier?: string | number;
     date: string | Date;

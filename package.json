@@ -2,6 +2,10 @@
   "name": "finance-ai-lab",
   "type": "module",
   "private": true,
+  "workspaces": [
+    "shared",
+    "scraper-service"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
