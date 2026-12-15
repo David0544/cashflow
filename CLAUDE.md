@@ -6,8 +6,7 @@ Personal finance dashboard and AI experimentation project using Firebase, Google
 
 ## Code Style & Engineering Principles
 
-* Write clean, readable, well-structured TypeScript.
-* Prefer simple, direct solutions over over-engineered abstractions.
+* Write clean, readable, elegant and well-structured TypeScript.
 * Reuse existing helpers and modules when sensible; avoid duplicated logic without creating premature shared packages.
 * Keep code comments concise and strictly in English.
 * Do not write obvious or redundant comments. Explain non-obvious invariants, edge cases, or why a specific constraint exists.
