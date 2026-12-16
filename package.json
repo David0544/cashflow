@@ -9,8 +9,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p shared/tsconfig.json --noEmit",
-    "build": "tsc -p shared/tsconfig.json"
+    "build": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json",
+    "typecheck": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

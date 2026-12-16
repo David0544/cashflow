@@ -1,34 +1,41 @@
 import express from 'express';
-import { persistScrapedAccounts } from './firestore.js';
+import { getLastSuccessAtIso, persistScrapedAccounts, recordScrapeSuccess } from './firestore.js';
+import { readScrapeWindowConfig, resolveStartDate } from './scrape-window.js';
 import { scrapeAccount } from './scraper.js';
 import { loadAccountConfigs } from './secrets.js';
 
+// Read at startup so a bad value stops the deploy instead of failing every run.
+const scrapeWindow = readScrapeWindowConfig(process.env);
+
 const app = express();
-app.use(express.json());
 
+// No request parameters: each account's range comes from its own last successful run,
+// so scheduled and manual triggers behave identically.
 app.post('/run-scrape', async (_req, res) => {
-  const projectId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT;
-  if (!projectId) {
-    res.status(500).json({ error: 'Missing GOOGLE_CLOUD_PROJECT environment variable' });
-    return;
-  }
-
   const results: Record<string, unknown> = {};
 
   try {
-    const configs = await loadAccountConfigs(projectId);
+    const configs = await loadAccountConfigs();
 
     // Run sequentially to keep Chromium memory usage predictable inside Cloud Run.
     for (const config of configs) {
       try {
-        const accounts = await scrapeAccount(config);
+        const startedAt = new Date();
+        const startDate = resolveStartDate(
+          await getLastSuccessAtIso(config.id),
+          startedAt,
+          scrapeWindow
+        );
+        const accounts = await scrapeAccount(config, startDate);
         const summary = await persistScrapedAccounts({
           configId: config.id,
           companyId: config.companyId,
           invertSign: config.invertSign,
+          startDate,
           accounts
         });
-        results[config.id] = { status: 'ok', ...summary };
+        await recordScrapeSuccess({ configId: config.id, startedAt, startDate });
+        results[config.id] = { status: 'ok', startDate: startDate.toISOString(), ...summary };
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         console.error(`Failed scraping ${config.id}:`, message);

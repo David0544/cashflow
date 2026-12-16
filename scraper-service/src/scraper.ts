@@ -7,11 +7,8 @@ export type ScrapedAccount = NonNullable<ScrapeOutcome['accounts']>[number];
 
 export async function scrapeAccount(
   config: AccountScraperConfig,
-  lookbackMonths = 2
+  startDate: Date
 ): Promise<ScrapedAccount[]> {
-  const startDate = new Date();
-  startDate.setMonth(startDate.getMonth() - lookbackMonths);
-
   const scraper = createScraper({
     companyId: config.companyId,
     startDate,

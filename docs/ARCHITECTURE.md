@@ -25,3 +25,14 @@
 
 * No demo/mock presentation layer required; optimize for clarity, inspectability, and learning.
 * Bank scraping can encounter UI changes, 2FA prompts, or partial account failures; one failing account should not abort the entire run.
+
+## Scraper Service Deployment Requirements
+
+* **No public access:** `/run-scrape` has no in-app auth. Deploy with `--no-allow-unauthenticated` and have Cloud Scheduler call it with an OIDC token for a service account holding `roles/run.invoker`.
+* **Request timeout:** accounts are scraped sequentially (up to ~90s each), so set `--timeout` well above the 300s default (e.g. `900s`) and the Cloud Scheduler attempt deadline to match.
+* **Memory:** `--memory 2Gi` for Chromium (see ADR-001).
+* **Runtime identity:** the service account needs Secret Manager accessor on `BANK_CREDENTIALS` and Firestore write access. The project ID comes from the metadata server; `GOOGLE_CLOUD_PROJECT` is only needed to override it (e.g. local runs).
+* **Schedule:** frequency is the Cloud Scheduler cron (e.g. `0 6 */3 * *` for roughly every 3 days). It does not affect coverage: each run scrapes from the account's last success minus the overlap, so irregular gaps are filled.
+* **Scrape range env vars (optional):** `SCRAPE_OVERLAP_DAYS` (14), `SCRAPE_FIRST_RUN_LOOKBACK_DAYS` (60), `SCRAPE_MAX_LOOKBACK_DAYS` (365). Invalid values stop the container at startup.
+* **Manual runs:** `/run-scrape` takes no parameters, so a manual trigger (e.g. a dashboard button that runs the Cloud Scheduler job immediately) behaves exactly like a scheduled one.
+* **Puppeteer image:** the Dockerfile base image tag must equal the puppeteer version pinned by `israeli-bank-scrapers`; bump both together.
