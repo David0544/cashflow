@@ -1,6 +1,7 @@
 import express from 'express';
 import { getLastSuccessAtIso, persistScrapedAccounts, recordScrapeSuccess } from './firestore.js';
-import { readScrapeWindowConfig, resolveStartDate } from './scrape-window.js';
+import { runScrape } from './run-scrape.js';
+import { readScrapeWindowConfig } from './scrape-window.js';
 import { scrapeAccount } from './scraper.js';
 import { loadAccountConfigs } from './secrets.js';
 
@@ -12,37 +13,16 @@ const app = express();
 // No request parameters: each account's range comes from its own last successful run,
 // so scheduled and manual triggers behave identically.
 app.post('/run-scrape', async (_req, res) => {
-  const results: Record<string, unknown> = {};
-
   try {
-    const configs = await loadAccountConfigs();
-
-    // Run sequentially to keep Chromium memory usage predictable inside Cloud Run.
-    for (const config of configs) {
-      try {
-        const startedAt = new Date();
-        const startDate = resolveStartDate(
-          await getLastSuccessAtIso(config.id),
-          startedAt,
-          scrapeWindow
-        );
-        const accounts = await scrapeAccount(config, startDate);
-        const summary = await persistScrapedAccounts({
-          configId: config.id,
-          companyId: config.companyId,
-          invertSign: config.invertSign,
-          startDate,
-          accounts
-        });
-        await recordScrapeSuccess({ configId: config.id, startedAt, startDate });
-        results[config.id] = { status: 'ok', startDate: startDate.toISOString(), ...summary };
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        console.error(`Failed scraping ${config.id}:`, message);
-        results[config.id] = { status: 'error', message };
-      }
-    }
-
+    const results = await runScrape({
+      loadAccountConfigs,
+      getLastSuccessAtIso,
+      scrapeAccount,
+      persistScrapedAccounts,
+      recordScrapeSuccess,
+      scrapeWindow,
+      now: () => new Date()
+    });
     res.status(200).json({ results });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

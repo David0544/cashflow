@@ -1,5 +1,5 @@
 import { createScraper } from 'israeli-bank-scrapers';
-import { AccountScraperConfig } from './secrets.js';
+import type { AccountScraperConfig } from './config.js';
 
 type ScraperInstance = ReturnType<typeof createScraper>;
 type ScrapeOutcome = Awaited<ReturnType<ScraperInstance['scrape']>>;

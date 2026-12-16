@@ -9,7 +9,7 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { DocumentReference, FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { planPendingCleanup } from './pending-cleanup.js';
 import { pendingCleanupFrom } from './scrape-window.js';
-import { ScrapedAccount } from './scraper.js';
+import type { ScrapedAccount } from './scraper.js';
 
 if (getApps().length === 0) {
   initializeApp();

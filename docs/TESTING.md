@@ -27,6 +27,13 @@
 
 ## Commands
 
-* `npm test` — all unit tests (shared normalization, scraper config parsing).
-* `npm run typecheck` — builds `shared` first, because `scraper-service` resolves `@finance-lab/shared` through its generated `.d.ts` files (`dist/` is not committed).
+* `npm test` — all unit and mock-based tests; no network, credentials, or emulator needed.
+* `npm run typecheck` — builds `shared` first (`scraper-service` resolves `@finance-lab/shared` through its generated `.d.ts` files; `dist/` is not committed), then typechecks the service and all test files (`tsconfig.test.json`).
 * `npm run build` — compiles both packages.
+
+## Scraper Service Test Doubles
+
+* **Pure logic** (`config`, `scrape-window`, `pending-cleanup`) is tested directly.
+* **Firestore persistence** (`firestore.test.ts`) swaps `firebase-admin` for the in-memory `src/testing/fake-firestore.ts`, which models merge writes, batches, `==` queries and the `serverTimestamp`/`delete` sentinels. Extend it when the service starts using another Firestore feature.
+* **Run orchestration** (`run-scrape.test.ts`) injects fake dependencies into `runScrape`; `index.ts` only wires real ones into Express.
+* **Scraper wrapper** (`scraper.test.ts`) mocks `israeli-bank-scrapers`, so no browser is launched.

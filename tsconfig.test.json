@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "shared/src/**/*.ts",
+    "scraper-service/src/**/*.ts",
+    "vitest.config.ts"
+  ]
+}
