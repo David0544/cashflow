@@ -1,0 +1,21 @@
+{
+  "name": "@finance-lab/scraper-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@finance-lab/shared": "0.1.0",
+    "@google-cloud/secret-manager": "^5.6.0",
+    "express": "^4.21.0",
+    "firebase-admin": "^13.0.0",
+    "israeli-bank-scrapers": "5.4.7"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21"
+  }
+}

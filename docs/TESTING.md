@@ -24,3 +24,9 @@
 * Capture sanitized JSON fixtures from real edge cases when a bug occurs.
 * Add a regression test using that fixture before changing production code.
 * Inspect intermediate inputs, normalized records, and structured outputs step by step rather than debugging blindly through end-to-end runs.
+
+## Commands
+
+* `npm test` — all unit tests (shared normalization, scraper config parsing).
+* `npm run typecheck` — builds `shared` first, because `scraper-service` resolves `@finance-lab/shared` through its generated `.d.ts` files (`dist/` is not committed).
+* `npm run build` — compiles both packages.

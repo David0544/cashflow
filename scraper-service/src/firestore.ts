@@ -1,0 +1,193 @@
+import {
+  FirestoreAccountDoc,
+  FirestoreScrapeStateDoc,
+  FirestoreTransactionDoc,
+  buildAccountDocId,
+  normalizeTransactions
+} from '@finance-lab/shared';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { DocumentReference, FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { planPendingCleanup } from './pending-cleanup.js';
+import { pendingCleanupFrom } from './scrape-window.js';
+import { ScrapedAccount } from './scraper.js';
+
+if (getApps().length === 0) {
+  initializeApp();
+}
+
+const db = getFirestore();
+// Firestore caps a batch at 500 operations.
+const BATCH_CHUNK_SIZE = 400;
+
+type PendingWrite =
+  | { kind: 'set'; ref: DocumentReference; data: Record<string, unknown> }
+  | { kind: 'delete'; ref: DocumentReference };
+
+async function commitInChunks(writes: PendingWrite[]): Promise<void> {
+  for (let i = 0; i < writes.length; i += BATCH_CHUNK_SIZE) {
+    const batch = db.batch();
+    for (const item of writes.slice(i, i + BATCH_CHUNK_SIZE)) {
+      if (item.kind === 'set') {
+        batch.set(item.ref, item.data, { merge: true });
+      } else {
+        batch.delete(item.ref);
+      }
+    }
+    await batch.commit();
+  }
+}
+
+// Pending transactions often lack a stable identifier and get a new ID once they
+// complete, so pending docs that successful scrapes keep omitting are stale.
+async function planStalePendingWrites(
+  accountId: string,
+  seenIds: ReadonlySet<string>,
+  cleanupFromIso: string
+): Promise<{ writes: PendingWrite[]; deleted: number }> {
+  const snapshot = await db
+    .collection('transactions')
+    .where('accountId', '==', accountId)
+    .where('status', '==', 'pending')
+    .select('pendingMissedRuns', 'date')
+    .get();
+  const stored = snapshot.docs.map((doc) => ({
+    id: doc.id,
+    date: String(doc.get('date') ?? ''),
+    missedRuns: Number(doc.get('pendingMissedRuns') ?? 0)
+  }));
+  const plan = planPendingCleanup(stored, seenIds, cleanupFromIso);
+  const collection = db.collection('transactions');
+
+  return {
+    writes: [
+      ...plan.deleteIds.map((id): PendingWrite => ({ kind: 'delete', ref: collection.doc(id) })),
+      ...plan.markMissed.map(
+        ({ id, missedRuns }): PendingWrite => ({
+          kind: 'set',
+          ref: collection.doc(id),
+          data: { pendingMissedRuns: missedRuns }
+        })
+      )
+    ],
+    deleted: plan.deleteIds.length
+  };
+}
+
+export interface PersistSummary {
+  accountsUpdated: number;
+  transactionsUpserted: number;
+  transactionsSkipped: number;
+  stalePendingRemoved: number;
+}
+
+export async function persistScrapedAccounts(params: {
+  configId: string;
+  companyId: string;
+  invertSign?: boolean;
+  startDate: Date;
+  accounts: ScrapedAccount[];
+}): Promise<PersistSummary> {
+  const nowIso = new Date().toISOString();
+  const cleanupFromIso = pendingCleanupFrom(params.startDate);
+  const writes: PendingWrite[] = [];
+  let transactionsUpserted = 0;
+  let transactionsSkipped = 0;
+  let stalePendingRemoved = 0;
+
+  for (const scrapedAcc of params.accounts) {
+    const accountDocId = buildAccountDocId(params.configId, scrapedAcc.accountNumber);
+    const accountDoc: FirestoreAccountDoc = {
+      id: accountDocId,
+      configId: params.configId,
+      companyId: params.companyId,
+      accountNumber: scrapedAcc.accountNumber,
+      balance: typeof scrapedAcc.balance === 'number' ? scrapedAcc.balance : null,
+      currency: 'ILS',
+      lastUpdatedIso: nowIso
+    };
+
+    writes.push({
+      kind: 'set',
+      ref: db.collection('accounts').doc(accountDocId),
+      data: { ...accountDoc, lastUpdated: FieldValue.serverTimestamp() }
+    });
+
+    // Without a transaction list we can't tell which pending docs are stale.
+    if (!scrapedAcc.txns) {
+      continue;
+    }
+
+    const { transactions, skipped } = normalizeTransactions(
+      accountDocId,
+      params.companyId,
+      scrapedAcc.txns,
+      params.invertSign
+    );
+    for (const { reason } of skipped) {
+      console.warn(`Skipping transaction for ${accountDocId}: ${reason}`);
+    }
+    transactionsSkipped += skipped.length;
+
+    for (const normalized of transactions) {
+      // Omit `id` from document body since Firestore doc ID already holds it.
+      const { id: txId, ...txFields } = normalized;
+      const txDoc: Omit<FirestoreTransactionDoc, 'id'> = { ...txFields, updatedAtIso: nowIso };
+
+      writes.push({
+        kind: 'set',
+        ref: db.collection('transactions').doc(txId),
+        data: {
+          ...txDoc,
+          updatedAt: FieldValue.serverTimestamp(),
+          // Seen again, so any earlier misses no longer count as consecutive.
+          pendingMissedRuns: FieldValue.delete()
+        }
+      });
+      transactionsUpserted++;
+    }
+
+    // A skipped row may be a still-pending transaction, so its absence proves nothing.
+    if (skipped.length > 0) {
+      console.warn(`Skipping pending cleanup for ${accountDocId}: some rows were invalid`);
+      continue;
+    }
+    const seenIds = new Set(transactions.map((tx) => tx.id));
+    const cleanup = await planStalePendingWrites(accountDocId, seenIds, cleanupFromIso);
+    writes.push(...cleanup.writes);
+    stalePendingRemoved += cleanup.deleted;
+  }
+
+  await commitInChunks(writes);
+
+  return {
+    accountsUpdated: params.accounts.length,
+    transactionsUpserted,
+    transactionsSkipped,
+    stalePendingRemoved
+  };
+}
+
+const scrapeStateRef = (configId: string) => db.collection('scrape_state').doc(configId);
+
+export async function getLastSuccessAtIso(configId: string): Promise<string | undefined> {
+  const snapshot = await scrapeStateRef(configId).get();
+  return snapshot.get('lastSuccessAtIso') as string | undefined;
+}
+
+// Pass the time the scrape started, not finished: anything posted while it ran may have
+// been missed, and the next run's overlap starts from this point.
+export async function recordScrapeSuccess(params: {
+  configId: string;
+  startedAt: Date;
+  startDate: Date;
+}): Promise<void> {
+  const state: FirestoreScrapeStateDoc = {
+    configId: params.configId,
+    lastSuccessAtIso: params.startedAt.toISOString(),
+    lastStartDateIso: params.startDate.toISOString()
+  };
+  await scrapeStateRef(params.configId).set(
+    { ...state, updatedAt: FieldValue.serverTimestamp() },
+    { merge: true }
+  );
+}

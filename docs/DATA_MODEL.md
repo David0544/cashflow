@@ -10,46 +10,77 @@
 
 ### `accounts`
 
-Represents bank accounts and credit cards.
+Represents bank accounts and credit cards. Document ID: `{configId}_{accountNumber}` with `/` replaced by `_` (Firestore forbids `/` in IDs).
 
 * `configId` (string): logical account key from configuration
 * `companyId` (string): scraper provider identifier (`leumi`, `max`, etc.)
-* `accountNumber` (string): account or card identifier
+* `accountNumber` (string): account or card identifier as reported by the scraper
 * `balance` (number | null): latest reported balance
-* `lastUpdated` (timestamp): last successful sync timestamp
+* `currency` (string): balance currency (currently always `ILS`)
+* `displayName` (string, optional): user-facing label
+* `lastUpdatedIso` (string) / `lastUpdated` (timestamp): last successful sync
 
 ### `transactions`
 
 Represents individual financial movements/charges.
 
-* `accountId` (string): reference key to the account/card
+**Document ID** — first 24 hex chars of SHA-256 over a JSON-encoded key (so free text cannot mimic another part):
+
+* with an identifier: `[accountId, "id", identifier, isoDate, occurrence]`
+* without one: `[accountId, "tx", isoDate, chargedAmount, description, occurrence]`
+
+Date is always included because some sources reuse identifiers across installments (Isracard/Amex); the scraper shifts each installment's date by a month. Amount is excluded from identifier keys so a pending estimate that settles to a different final amount keeps its ID.
+
+`occurrence` numbers transactions sharing a key within one scrape. Each group is sorted deterministically first (completed before pending, then description, memo, processed date, amounts, type), so IDs don't depend on the order the source returns rows.
+
+**Pending lifecycle** — pending transactions often lack an identifier and receive a new ID once completed. A pending doc is deleted after **two consecutive** successful scrapes of its account omit it while it lies inside the scraped range (from one day after the range start, since sources filter by whole local days); the first miss only sets `pendingMissedRuns`, and being seen again clears it. Cleanup is skipped for an account when its scrape returned no transaction list or any row was skipped as invalid, because then a missing pending doc proves nothing.
+
+* `accountId` (string): reference key to the account/card doc
 * `companyId` (string): scraper provider identifier
-* `date` (string): transaction date
+* `date` (string): transaction date (ISO); transactions with unparseable dates are skipped, not stored
 * `processedDate` (string | null): settlement/processing date
-* `chargedAmount` (number): amount charged in base currency
-* `originalAmount` (number | null): original amount before conversion
-* `originalCurrency` (string | null): original currency code
-* `description` (string): raw merchant or transaction description
+* `chargedAmount` (number): amount in the source's own sign convention, as scraped
+* `chargedCurrency` (string): billing currency of `chargedAmount`/`signedAmount`, defaults to `ILS`
+* `signedAmount` (number): normalized amount, negative = money out; use this for aggregation, grouped by `chargedCurrency`
+* `direction` (`debit` | `credit` | `neutral`): derived from type, sign and the account's `invertSign` setting
+* `originalAmount` (number): amount before currency conversion (equals `chargedAmount` for ILS)
+* `originalCurrency` (string): ISO currency code, defaults to `ILS`
+* `description` (string): merchant or transaction description, whitespace-collapsed
 * `memo` (string): additional notes/details if provided
-* `status` (string): e.g. pending vs. completed
+* `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `ai` (object, optional): structured categorization output (category, subcategory, isRecurring, updatedAt)
-* `updatedAt` (timestamp): last sync timestamp
+* `ai` (object, optional): `category`, `subCategory`, `cadence` (`recurring` | `one_off` | `unknown`), `confidence`, `model`, `classifiedAtIso`
+* `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
+* `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
+
+### `scrape_state`
+
+One document per account config (`scrape_state/{configId}`), written after that config's results are fully persisted. Drives where its next scrape starts.
+
+* `configId` (string)
+* `lastSuccessAtIso` (string): **start** time of the last successful scrape; anything posted while it ran is picked up by the next run's overlap
+* `lastStartDateIso` (string): range start that scrape used, for debugging gaps
+* `updatedAt` (timestamp)
+
+Next start date = `lastSuccessAtIso` − overlap (default 14 days), or now − first-run lookback (default 60 days) when there is no state, capped at now − max lookback (default 365 days).
 
 ### `merchant_rules`
 
 Deterministic rules checked before invoking LLM categorization to save cost and enforce consistent mapping for known recurring merchants.
 
-* `pattern` (string): normalized merchant string or match key
+* `pattern` (string): match key
+* `matchType` (`exact` | `contains` | `regex`)
 * `category` (string): target category
-* `subcategory` (string): target subcategory
-* `isRecurring` (boolean): whether this merchant represents a recurring charge
-* `updatedAt` (timestamp)
+* `subCategory` (string): target subcategory
+* `cadence` (`recurring` | `one_off`)
+* `enabled` (boolean)
 
 ### `insights`
 
 Periodic or on-demand analytical summaries generated by flows/agents.
 
-* `period` (string): e.g. weekly or monthly key
+* `kind` (`weekly_summary` | `anomaly` | `cashflow_forecast`)
+* `title` (string)
 * `summary` (string): concise summary text
-* `createdAt` (timestamp)
+* `periodKey` (string): e.g. weekly or monthly key
+* `createdAtIso` (string)

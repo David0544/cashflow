@@ -9,6 +9,7 @@ export interface RawScrapedTransaction {
   originalAmount: number;
   originalCurrency?: string;
   chargedAmount: number;
+  chargedCurrency?: string;
   description: string;
   memo?: string;
   status?: string;
@@ -24,10 +25,15 @@ export interface NormalizedTransaction {
   originalAmount: number;
   originalCurrency: string;
   chargedAmount: number;
+  // Currency of chargedAmount/signedAmount; cards may bill foreign purchases in USD/EUR.
+  chargedCurrency: string;
   description: string;
   memo: string;
   status: TransactionStatus;
   type: string;
+  direction: TransactionDirection;
+  // Negative = money out, regardless of the source's sign convention. Aggregate per chargedCurrency.
+  signedAmount: number;
 }
 
 export interface AccountBalanceSnapshot {

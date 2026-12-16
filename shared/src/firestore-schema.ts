@@ -1,9 +1,4 @@
-import {
-  AccountBalanceSnapshot,
-  NormalizedTransaction,
-  TransactionStatus,
-  TransactionDirection
-} from './types.js';
+import { AccountBalanceSnapshot, NormalizedTransaction } from './types.js';
 
 export type TransactionCadence = 'recurring' | 'one_off' | 'unknown';
 
@@ -24,10 +19,19 @@ export interface TransactionAiClassification {
 
 // Stored in `transactions/{txId}` using merge writes so AI fields survive re-scrapes.
 export interface FirestoreTransactionDoc extends NormalizedTransaction {
-  direction: TransactionDirection;
-  status: TransactionStatus;
   ai?: TransactionAiClassification;
   updatedAtIso: string;
+  // Consecutive successful scrapes that omitted this pending doc; deleted at the threshold.
+  pendingMissedRuns?: number;
+}
+
+// Stored in `scrape_state/{configId}`; drives where the next scrape of a config starts.
+export interface FirestoreScrapeStateDoc {
+  configId: string;
+  // Start time of the last scrape whose results were fully persisted.
+  lastSuccessAtIso: string;
+  // Range start that scrape used, for debugging gaps.
+  lastStartDateIso: string;
 }
 
 export interface FirestoreMerchantRuleDoc {
