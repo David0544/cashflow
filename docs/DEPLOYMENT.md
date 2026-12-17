@@ -25,12 +25,14 @@ QNAP: container "cashflow-scraper" ◀──────────────
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`; current config id `isracard_main` (Isracard needs `id`, `card6Digits`, `password`; `invertSign` not needed) |
 | Runtime service account | `cashflow-scraper-runtime@cashflow-517913.iam.gserviceaccount.com` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS` only; Artifact Registry Reader on `cloud-run-source-deploy` only. One JSON key, stored only on the NAS |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA; `latest` moves to each build that passes tests |
-| Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck, tests and the `nas-update.sh` test, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account. **Pending:** the trigger is still the Dockerfile type until it is switched to the config file |
+| Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck, tests and the `nas-update.sh` test, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account |
 | Cloud Run service | `cashflow` | Deployed with the runtime service account and IAM auth, but **unused**: scrapes fail there with `GENERIC - Error while trying to navigate to url .../personalarea/Login` |
 
 ## NAS Setup
 
 * Shared folder `cashflow-secrets` (administrators only, no recycle bin) holds `gcp-key.json` (mode `644` so the container's `pptruser` can read it), `nas-update.sh`, `run.log` and `update.log`.
+* `nas-update.sh` must be `admin:administrators`, mode `700`: cron runs it as root, so anyone able to edit it could run commands as root. A file copied in over SMB arrives as `rw-rw-rw-` and needs `chown`/`chmod` again after each copy.
+* Paths on this NAS: `docker` is `/share/CACHEDEV1_DATA/.qpkg/container-station/bin/docker` (not on cron's `PATH`), `curl` is `/sbin/curl`.
 * SSH with an administrators-group account; `sudo -i`, then choose `Q` to leave QNAP's console menu. Port 8080 is taken by QTS, so the container is published on `127.0.0.1:8090` (reachable only from the NAS itself; no auth needed).
 
 Pull an image (log out afterwards so the key copy in Docker's config is removed):
@@ -61,16 +63,16 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
 
 Manual run: `curl -X POST http://127.0.0.1:8090/run-scrape`. Logs: `docker logs cashflow-scraper`.
 
-Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot), then `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`. Check the curl path with `which curl`.
+Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot), then `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`.
 
 ```
-0 6 */3 * * (date; /usr/bin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
+0 6 */3 * * (date; /sbin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
 ```
 
-Auto-update runs daily at 05:00, an hour before scrapes, so a new container never replaces one mid-scrape. Cron's `PATH` may not include Docker: replace `<docker-dir>` with the folder from `which docker`.
+Auto-update runs daily at 05:00, an hour before scrapes, so a new container never replaces one mid-scrape. Cron's `PATH` does not include Docker, so the line sets it.
 
 ```
-0 5 * * * (date; PATH=<docker-dir>:/usr/bin:/bin sh /share/cashflow-secrets/nas-update.sh; echo) >> /share/cashflow-secrets/update.log 2>&1
+0 5 * * * (date; PATH=/share/CACHEDEV1_DATA/.qpkg/container-station/bin:/usr/local/bin:/usr/bin:/bin:/sbin sh /share/cashflow-secrets/nas-update.sh; echo) >> /share/cashflow-secrets/update.log 2>&1
 ```
 
 ## Verified
@@ -79,6 +81,9 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 * Cloud Run: secret and Firestore access work; Isracard navigation fails (IP block).
 * NAS first run: `startDate` 60 days back, 3 accounts, 132 transactions upserted, 0 skipped.
 * NAS second run: `startDate` = first run start − 14 days, 27 upserted, transaction count stayed 132 (IDs stable, no duplicates).
+* Cloud Build with `cloudbuild.yaml`: test step passed, image pushed with `:<sha>` and `:latest`.
+* `nas-update.sh` on the NAS (2026-12-17): run as root and through the cron line's minimal `PATH`; reported "nothing to do" (the running image matched `latest`); registry login removed from Docker's config afterwards. The swap and rollback paths are covered by `nas-update.test.sh` only so far.
+* Scrape through the cron line (2026-12-17): `status: ok`, 3 accounts, 27 upserted, `startDate` = previous run − 14 days.
 
 ## Status
 
@@ -90,12 +95,12 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 4 | Runtime service account and its three scoped grants | Done |
 | 5 | Cloud Run deploy and test | Done (blocked by Isracard IP filtering; ADR-005) |
 | 6 | NAS container running, two manual runs verified | Done |
-| 7 | NAS cron schedule every 3 days | In progress: command prepared, not confirmed added |
+| 7 | NAS cron schedule every 3 days | Done (06:00, days 1, 4, 7, …); line verified by hand, first automatic run pending |
 | 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Not yet |
 | 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
 | 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Not yet |
-| 11 | NAS update script (login, pull a tag, recreate the container) | Written (`scripts/nas-update.sh`); not yet run on the NAS |
-| 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | YAML and script written; next: switch the trigger to the config file, push and confirm `:latest` appears, copy the script to the NAS, add the 05:00 cron line |
+| 11 | NAS update script (login, pull a tag, recreate the container) | Done; installed as root-only (`700`) on the NAS |
+| 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first automatic run and first real image swap pending |
 | 12 | Budget alert (~$5/month) | Not yet |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Not started |
