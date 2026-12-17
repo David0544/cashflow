@@ -1,0 +1,2 @@
+# Shell scripts run on the NAS; CRLF would break them.
+*.sh text eol=lf

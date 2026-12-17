@@ -40,7 +40,9 @@ docker pull me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cash
 docker logout me-west1-docker.pkg.dev
 ```
 
-Run the container (to update: pull the new tag, `docker rm -f cashflow-scraper`, run again with the new tag):
+To update, copy `scraper-service/scripts/nas-update.sh` to `/share/cashflow-secrets/` and run `sh /share/cashflow-secrets/nas-update.sh <commit-sha>`. It logs in, pulls (leaving the old container alone if the pull fails), logs out, recreates the container with the command below and waits for the startup log line.
+
+Run the container manually:
 
 ```sh
 docker run -d --name cashflow-scraper --restart unless-stopped \
@@ -79,9 +81,9 @@ Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/cron
 | 6 | NAS container running, two manual runs verified | Done |
 | 7 | NAS cron schedule every 3 days | In progress: command prepared, not confirmed added |
 | 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Not yet |
-| 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Not yet |
+| 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
 | 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Not yet |
-| 11 | NAS update script (login, pull a tag, recreate the container) | Not yet |
+| 11 | NAS update script (login, pull a tag, recreate the container) | Written (`scripts/nas-update.sh`); not yet run on the NAS |
 | 12 | Budget alert (~$5/month) | Not yet |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Not started |
