@@ -24,7 +24,7 @@ QNAP: container "cashflow-scraper" ◀──────────────
 | Firestore | `(default)`, Standard edition, me-west1 | Firebase project linked to the same GCP project (Blaze plan) |
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`; current config id `isracard_main` (Isracard needs `id`, `card6Digits`, `password`; `invertSign` not needed) |
 | Runtime service account | `cashflow-scraper-runtime@cashflow-517913.iam.gserviceaccount.com` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS` only; Artifact Registry Reader on `cloud-run-source-deploy` only. One JSON key, stored only on the NAS |
-| Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA; `latest` moves to each build that passes tests |
+| Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA; `latest` moves to each build that passes tests. Cleanup policies: Delete (older than 30 days) + Keep (5 most recent versions); Keep wins, so `latest` and the last 4 rollback targets always stay |
 | Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck, tests and the `nas-update.sh` test, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account |
 
 ## NAS Setup
@@ -97,7 +97,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 7 | NAS cron schedule every 3 days | Done (06:00, days 1, 4, 7, …); line verified by hand, first automatic run pending |
 | 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Done (2026-12-17); turn it on only for maintenance |
 | 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
-| 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Mostly done (2026-12-17): Cloud Run service, old trigger, `gcr.io` repo and old images deleted. Left: cleanup policy (Delete: any tag, older than 7 days + Keep: 3 most recent) |
+| 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Done (2026-12-17): Cloud Run service, old trigger, `gcr.io` repo and old images deleted; cleanup policy added |
 | 11 | NAS update script (login, pull a tag, recreate the container) | Done; installed as root-only (`700`) on the NAS |
 | 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first automatic run and first real image swap pending |
 | 12 | Budget alert (~$5/month) | Not yet |
