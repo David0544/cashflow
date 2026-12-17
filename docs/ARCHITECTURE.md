@@ -3,7 +3,7 @@
 ## High-Level Components
 
 1. **Scraper Service (`scraper-service/`)**
-   * Runs as a dedicated container service on Google Cloud Run within the same GCP/Firebase project.
+   * Runs as a container on a home NAS (ADR-005; Isracard blocks Google Cloud IPs). The image is built by Cloud Build and is also deployable to Cloud Run.
    * Uses `israeli-bank-scrapers` to fetch account balances and transactions.
    * Reads credentials from Google Cloud Secret Manager and writes normalized records to Firestore.
 2. **Firestore**
@@ -16,7 +16,7 @@
 
 ## End-to-End Flow
 
-1. Cloud Scheduler triggers the Cloud Run scraper endpoint on a schedule.
+1. A cron job on the NAS calls the scraper endpoint on a schedule (see `docs/DEPLOYMENT.md`).
 2. Scraper fetches raw account and transaction data and upserts to Firestore using deterministic IDs and merge semantics so existing AI enrichments are preserved.
 3. New or updated transactions trigger Genkit classification flows (after checking deterministic merchant rules where applicable).
 4. The frontend reads classified data and insights from Firestore and queries the Genkit agent for interactive analysis.
@@ -27,6 +27,8 @@
 * Bank scraping can encounter UI changes, 2FA prompts, or partial account failures; one failing account should not abort the entire run.
 
 ## Scraper Service Deployment Requirements
+
+These apply to a Cloud Run deployment, which is currently unused (ADR-005). The NAS setup is in `docs/DEPLOYMENT.md`.
 
 * **No public access:** `/run-scrape` has no in-app auth. Deploy with `--no-allow-unauthenticated` and have Cloud Scheduler call it with an OIDC token for a service account holding `roles/run.invoker`.
 * **Request timeout:** accounts are scraped sequentially (up to ~90s each), so set `--timeout` well above the 300s default (e.g. `900s`) and the Cloud Scheduler attempt deadline to match.

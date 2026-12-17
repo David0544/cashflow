@@ -30,6 +30,7 @@
 * `npm test` — all unit and mock-based tests; no network, credentials, or emulator needed.
 * `npm run typecheck` — builds `shared` first (`scraper-service` resolves `@finance-lab/shared` through its generated `.d.ts` files; `dist/` is not committed), then typechecks the service and all test files (`tsconfig.test.json`).
 * `npm run build` — compiles both packages.
+* `node scraper-service/scripts/local-scrape.mjs [lookbackDays]` — manual live scrape from this machine with no Firestore writes; prints only counts and the purchase sign. Needs `npm run build` and `scraper-service/.local/credentials.json` (same JSON as the `BANK_CREDENTIALS` secret; `.local/` is git-ignored).
 
 ## Scraper Service Test Doubles
 

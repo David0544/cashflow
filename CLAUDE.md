@@ -28,3 +28,4 @@ Personal finance dashboard and AI experimentation project using Firebase, Google
 * `docs/DATA_MODEL.md` — Firestore collections, document shapes, and idempotency
 * `docs/TESTING.md` — test strategy, fixtures, emulators, and debugging workflow
 * `docs/DECISIONS.md` — key architectural decisions and rationale
+* `docs/DEPLOYMENT.md` — where the scraper runs (home NAS), GCP resources, runbook, and the current step-by-step status

@@ -1,0 +1,95 @@
+# Deployment & Status
+
+Where the scraper runs today, how it is wired, and what is left to do. Update the status table whenever a step changes.
+
+## Current Runtime (as of 2026-12-17)
+
+The scraper runs as a Docker container on a home **QNAP TS-453A** (x86-64, Container Station / Docker 27), not on Cloud Run. Isracard rejects requests from Google Cloud egress IPs (see ADR-005), while the same image works from the home IP.
+
+```
+GitHub push (main)
+  └─▶ Cloud Build trigger (Dockerfile type) ─▶ Artifact Registry me-west1 (cloud-run-source-deploy/cashflow:<commit-sha>)
+                                                   │ manual pull
+QNAP: container "cashflow-scraper" ◀───────────────┘
+  ▲  cron every 3 days: curl POST http://127.0.0.1:8090/run-scrape
+  ├─▶ Secret Manager: BANK_CREDENTIALS
+  └─▶ Firestore (default): accounts, transactions, scrape_state
+```
+
+## GCP Resources (project `cashflow-517913`, region `me-west1`)
+
+| Resource | Name / value | Notes |
+|---|---|---|
+| Firestore | `(default)`, Standard edition, me-west1 | Firebase project linked to the same GCP project (Blaze plan) |
+| Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`; current config id `isracard_main` (Isracard needs `id`, `card6Digits`, `password`; `invertSign` not needed) |
+| Runtime service account | `cashflow-scraper-runtime@cashflow-517913.iam.gserviceaccount.com` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS` only; Artifact Registry Reader on `cloud-run-source-deploy` only. One JSON key, stored only on the NAS |
+| Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA |
+| Cloud Build trigger | Dockerfile type, push to `main` | Build context = repo root, Dockerfile `scraper-service/Dockerfile`, image `me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cashflow:$COMMIT_SHA`. Builds and pushes only; no deploy step. Runs as the default compute service account |
+| Cloud Run service | `cashflow` | Deployed with the runtime service account and IAM auth, but **unused**: scrapes fail there with `GENERIC - Error while trying to navigate to url .../personalarea/Login` |
+
+## NAS Setup
+
+* Shared folder `cashflow-secrets` (administrators only, no recycle bin) holds `gcp-key.json` (mode `644` so the container's `pptruser` can read it) and `run.log`.
+* SSH with an administrators-group account; `sudo -i`, then choose `Q` to leave QNAP's console menu. Port 8080 is taken by QTS, so the container is published on `127.0.0.1:8090` (reachable only from the NAS itself; no auth needed).
+
+Pull an image (log out afterwards so the key copy in Docker's config is removed):
+
+```sh
+cat /share/cashflow-secrets/gcp-key.json | docker login -u _json_key --password-stdin https://me-west1-docker.pkg.dev
+docker pull me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cashflow:<commit-sha>
+docker logout me-west1-docker.pkg.dev
+```
+
+Run the container (to update: pull the new tag, `docker rm -f cashflow-scraper`, run again with the new tag):
+
+```sh
+docker run -d --name cashflow-scraper --restart unless-stopped \
+  -p 127.0.0.1:8090:8080 \
+  --memory 2g \
+  -v /share/cashflow-secrets/gcp-key.json:/secrets/gcp-key.json:ro \
+  -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/gcp-key.json \
+  -e GOOGLE_CLOUD_PROJECT=cashflow-517913 \
+  me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cashflow:<commit-sha>
+```
+
+Manual run: `curl -X POST http://127.0.0.1:8090/run-scrape`. Logs: `docker logs cashflow-scraper`.
+
+Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot), then `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`. Check the curl path with `which curl`.
+
+```
+0 6 */3 * * (date; /usr/bin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
+```
+
+## Verified
+
+* Local live scrape from the dev PC (`scraper-service/scripts/local-scrape.mjs`): 3 cards, purchases negative, so no `invertSign`.
+* Cloud Run: secret and Firestore access work; Isracard navigation fails (IP block).
+* NAS first run: `startDate` 60 days back, 3 accounts, 132 transactions upserted, 0 skipped.
+* NAS second run: `startDate` = first run start − 14 days, 27 upserted, transaction count stayed 132 (IDs stable, no duplicates).
+
+## Status
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Code: scraper service, normalization, Firestore persistence, scrape window, pending cleanup, mock tests | Done |
+| 2 | GCP project, Firestore, Firebase link, `BANK_CREDENTIALS` secret | Done |
+| 3 | Cloud Build trigger → Artifact Registry me-west1 | Done |
+| 4 | Runtime service account and its three scoped grants | Done |
+| 5 | Cloud Run deploy and test | Done (blocked by Isracard IP filtering; ADR-005) |
+| 6 | NAS container running, two manual runs verified | Done |
+| 7 | NAS cron schedule every 3 days | In progress: command prepared, not confirmed added |
+| 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Not yet |
+| 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Not yet |
+| 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Not yet |
+| 11 | NAS update script (login, pull a tag, recreate the container) | Not yet |
+| 12 | Budget alert (~$5/month) | Not yet |
+| 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
+| 14 | Genkit categorization flows, web dashboard | Not started |
+
+## Gotchas Learned
+
+* The Docker build context must be the repo root (the Dockerfile copies the root lockfile and `shared/`).
+* Image names must be lowercase; the default `gcr.io/<project>/github.com/<Owner>/...` name fails and also lands in the `us` multi-region.
+* TypeScript 7's `tsc` cannot run on the Puppeteer image's Node 20, hence the two-stage Dockerfile.
+* Console-created service account IDs derive from the display name (`cashflow-scraper-runtime`, not `scraper-runtime`).
+* A Cloud Run service created as "continuously deploy from a repository" owns its own build trigger; create services from an existing image instead.
