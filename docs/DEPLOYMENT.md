@@ -96,7 +96,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 5 | Cloud Run deploy and test | Done (blocked by Isracard IP filtering; ADR-005) |
 | 6 | NAS container running, two manual runs verified | Done |
 | 7 | NAS cron schedule every 3 days | Done (06:00, days 1, 4, 7, …); line verified by hand, first automatic run pending |
-| 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Not yet |
+| 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Done (2026-12-17); turn it on only for maintenance |
 | 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
 | 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Not yet |
 | 11 | NAS update script (login, pull a tag, recreate the container) | Done; installed as root-only (`700`) on the NAS |
