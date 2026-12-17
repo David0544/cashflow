@@ -28,7 +28,7 @@
 
 ## Scraper Service Deployment Requirements
 
-These apply to a Cloud Run deployment, which is currently unused (ADR-005). The NAS setup is in `docs/DEPLOYMENT.md`.
+These apply if the image is deployed to Cloud Run again; the Cloud Run service was deleted (ADR-005). The NAS setup is in `docs/DEPLOYMENT.md`.
 
 * **No public access:** `/run-scrape` has no in-app auth. Deploy with `--no-allow-unauthenticated` and have Cloud Scheduler call it with an OIDC token for a service account holding `roles/run.invoker`.
 * **Request timeout:** accounts are scraped sequentially (up to ~90s each), so set `--timeout` well above the 300s default (e.g. `900s`) and the Cloud Scheduler attempt deadline to match.
