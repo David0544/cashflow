@@ -10,7 +10,9 @@ steps:
     args:
       - -c
       # --ignore-scripts skips puppeteer's Chrome download; the tests use mocks.
-      - npm ci --ignore-scripts && npm run typecheck && npm test
+      - >-
+        npm ci --ignore-scripts && npm run typecheck && npm test
+        && bash scraper-service/scripts/nas-update.test.sh
 
   - id: build
     name: gcr.io/cloud-builders/docker

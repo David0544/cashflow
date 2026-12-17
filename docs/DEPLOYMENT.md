@@ -25,7 +25,7 @@ QNAP: container "cashflow-scraper" ◀──────────────
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`; current config id `isracard_main` (Isracard needs `id`, `card6Digits`, `password`; `invertSign` not needed) |
 | Runtime service account | `cashflow-scraper-runtime@cashflow-517913.iam.gserviceaccount.com` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS` only; Artifact Registry Reader on `cloud-run-source-deploy` only. One JSON key, stored only on the NAS |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA; `latest` moves to each build that passes tests |
-| Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck and tests, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account. **Pending:** the trigger is still the Dockerfile type until it is switched to the config file |
+| Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck, tests and the `nas-update.sh` test, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account. **Pending:** the trigger is still the Dockerfile type until it is switched to the config file |
 | Cloud Run service | `cashflow` | Deployed with the runtime service account and IAM auth, but **unused**: scrapes fail there with `GENERIC - Error while trying to navigate to url .../personalarea/Login` |
 
 ## NAS Setup

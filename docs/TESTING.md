@@ -30,6 +30,7 @@
 * `npm test` — all unit and mock-based tests; no network, credentials, or emulator needed.
 * `npm run typecheck` — builds `shared` first (`scraper-service` resolves `@finance-lab/shared` through its generated `.d.ts` files; `dist/` is not committed), then typechecks the service and all test files (`tsconfig.test.json`).
 * `npm run build` — compiles both packages.
+* `bash scraper-service/scripts/nas-update.test.sh` — tests the NAS update script against a fake `docker` (update, no-op, rollback, failed pull); no Docker needed. On Windows run it from Git Bash, or from PowerShell with `& "C:\Program Files\Git\bin\bash.exe" scraper-service/scripts/nas-update.test.sh`. Cloud Build runs it too.
 * `node scraper-service/scripts/local-scrape.mjs [lookbackDays]` — manual live scrape from this machine with no Firestore writes; prints only counts and the purchase sign. Needs `npm run build` and `scraper-service/.local/credentials.json` (same JSON as the `BANK_CREDENTIALS` secret; `.local/` is git-ignored).
 
 ## Scraper Service Test Doubles
