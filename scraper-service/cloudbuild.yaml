@@ -1,0 +1,36 @@
+# Cloud Build config for the push-to-main trigger. Steps run from the repo root.
+# Tests gate the push: if any step fails, no image is pushed and `latest` keeps
+# pointing at the last good build, which is what the NAS auto-update pulls.
+# $COMMIT_SHA is only set for trigger builds, not for a plain `gcloud builds submit`.
+
+steps:
+  - id: test
+    name: node:22-slim
+    entrypoint: bash
+    args:
+      - -c
+      # --ignore-scripts skips puppeteer's Chrome download; the tests use mocks.
+      - npm ci --ignore-scripts && npm run typecheck && npm test
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - scraper-service/Dockerfile
+      - -t
+      - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:$COMMIT_SHA
+      - -t
+      - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:latest
+      - .
+
+# Pushed only after every step succeeds.
+images:
+  - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:$COMMIT_SHA
+  - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:latest
+
+timeout: 1200s
+options:
+  # Required when a trigger runs as a chosen service account rather than the legacy
+  # Cloud Build one; without it the build is rejected before it starts.
+  logging: CLOUD_LOGGING_ONLY

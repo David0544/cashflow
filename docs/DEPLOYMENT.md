@@ -8,8 +8,9 @@ The scraper runs as a Docker container on a home **QNAP TS-453A** (x86-64, Conta
 
 ```
 GitHub push (main)
-  └─▶ Cloud Build trigger (Dockerfile type) ─▶ Artifact Registry me-west1 (cloud-run-source-deploy/cashflow:<commit-sha>)
-                                                   │ manual pull
+  └─▶ Cloud Build trigger (scraper-service/cloudbuild.yaml: test, build)
+        └─▶ Artifact Registry me-west1 (cloud-run-source-deploy/cashflow:<commit-sha> + :latest)
+                                                   │ daily cron: nas-update.sh pulls :latest
 QNAP: container "cashflow-scraper" ◀───────────────┘
   ▲  cron every 3 days: curl POST http://127.0.0.1:8090/run-scrape
   ├─▶ Secret Manager: BANK_CREDENTIALS
@@ -23,13 +24,13 @@ QNAP: container "cashflow-scraper" ◀──────────────
 | Firestore | `(default)`, Standard edition, me-west1 | Firebase project linked to the same GCP project (Blaze plan) |
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`; current config id `isracard_main` (Isracard needs `id`, `card6Digits`, `password`; `invertSign` not needed) |
 | Runtime service account | `cashflow-scraper-runtime@cashflow-517913.iam.gserviceaccount.com` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS` only; Artifact Registry Reader on `cloud-run-source-deploy` only. One JSON key, stored only on the NAS |
-| Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA |
-| Cloud Build trigger | Dockerfile type, push to `main` | Build context = repo root, Dockerfile `scraper-service/Dockerfile`, image `me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cashflow:$COMMIT_SHA`. Builds and pushes only; no deploy step. Runs as the default compute service account |
+| Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA; `latest` moves to each build that passes tests |
+| Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck and tests, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account. **Pending:** the trigger is still the Dockerfile type until it is switched to the config file |
 | Cloud Run service | `cashflow` | Deployed with the runtime service account and IAM auth, but **unused**: scrapes fail there with `GENERIC - Error while trying to navigate to url .../personalarea/Login` |
 
 ## NAS Setup
 
-* Shared folder `cashflow-secrets` (administrators only, no recycle bin) holds `gcp-key.json` (mode `644` so the container's `pptruser` can read it) and `run.log`.
+* Shared folder `cashflow-secrets` (administrators only, no recycle bin) holds `gcp-key.json` (mode `644` so the container's `pptruser` can read it), `nas-update.sh`, `run.log` and `update.log`.
 * SSH with an administrators-group account; `sudo -i`, then choose `Q` to leave QNAP's console menu. Port 8080 is taken by QTS, so the container is published on `127.0.0.1:8090` (reachable only from the NAS itself; no auth needed).
 
 Pull an image (log out afterwards so the key copy in Docker's config is removed):
@@ -40,7 +41,11 @@ docker pull me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cash
 docker logout me-west1-docker.pkg.dev
 ```
 
-To update, copy `scraper-service/scripts/nas-update.sh` to `/share/cashflow-secrets/` and run `sh /share/cashflow-secrets/nas-update.sh <commit-sha>`. It logs in, pulls (leaving the old container alone if the pull fails), logs out, recreates the container with the command below and waits for the startup log line.
+Update with `scraper-service/scripts/nas-update.sh`, copied to `/share/cashflow-secrets/`:
+
+* `sh /share/cashflow-secrets/nas-update.sh` updates to `latest`; `... nas-update.sh <commit-sha>` pins or rolls back to a specific build.
+* It pulls first (a failed pull leaves the running container alone), always logs out, and exits without changes if the container already runs that image.
+* Otherwise it recreates the container with the command below and waits up to 30s for the startup log line. If that never appears, it starts the previous image again and exits non-zero.
 
 Run the container manually:
 
@@ -60,6 +65,12 @@ Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/cron
 
 ```
 0 6 */3 * * (date; /usr/bin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
+```
+
+Auto-update runs daily at 05:00, an hour before scrapes, so a new container never replaces one mid-scrape. Cron's `PATH` may not include Docker: replace `<docker-dir>` with the folder from `which docker`.
+
+```
+0 5 * * * (date; PATH=<docker-dir>:/usr/bin:/bin sh /share/cashflow-secrets/nas-update.sh; echo) >> /share/cashflow-secrets/update.log 2>&1
 ```
 
 ## Verified
@@ -84,6 +95,7 @@ Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/cron
 | 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
 | 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Not yet |
 | 11 | NAS update script (login, pull a tag, recreate the container) | Written (`scripts/nas-update.sh`); not yet run on the NAS |
+| 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | YAML and script written; next: switch the trigger to the config file, push and confirm `:latest` appears, copy the script to the NAS, add the 05:00 cron line |
 | 12 | Budget alert (~$5/month) | Not yet |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Not started |
