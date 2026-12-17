@@ -49,7 +49,13 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `ai` (object, optional): `category`, `subCategory`, `cadence` (`recurring` | `one_off` | `unknown`), `confidence`, `model`, `classifiedAtIso`
+* `ai` (object, optional): written only by the categorizer, as a merge of this one field, so scrapes and categorization never overwrite each other. Absent = not categorized yet.
+  * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`). IDs are stored values: add new ones rather than renaming.
+  * `subCategory` (string): short free-text English label, e.g. `Supermarket`, `Netflix`
+  * `cadence` (`recurring` | `one_off` | `unknown`)
+  * `confidence` (number, 0–1): the model's own estimate
+  * `model` (string): model ID that produced it, e.g. `gemini-4-hydrogen`
+  * `classifiedAtIso` (string)
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 

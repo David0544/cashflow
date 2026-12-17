@@ -1,0 +1,22 @@
+{
+  "name": "@finance-lab/categorizer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "dev": "genkit start -- tsx --watch src/index.ts",
+    "categorize": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@finance-lab/shared": "0.1.0",
+    "@genkit-ai/google-genai": "^1.45.0",
+    "firebase-admin": "^13.10.0",
+    "genkit": "^1.45.0"
+  },
+  "devDependencies": {
+    "genkit-cli": "^1.46.0",
+    "tsx": "^4.23.16"
+  }
+}

@@ -2,3 +2,4 @@ node_modules/
 dist/
 milestone-1-scaffold/
 .local/
+.genkit/

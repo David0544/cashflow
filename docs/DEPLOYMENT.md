@@ -102,7 +102,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first automatic run and first real image swap pending |
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
-| 14 | Genkit categorization flows, web dashboard | Not started |
+| 14 | Genkit categorization flows, web dashboard | Categorizer built and unit-tested (local CLI, ADR-007); next: first real run, then automation. Dashboard not started |
 
 ## Gotchas Learned
 

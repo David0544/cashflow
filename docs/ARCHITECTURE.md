@@ -8,7 +8,8 @@
    * Reads credentials from Google Cloud Secret Manager and writes normalized records to Firestore.
 2. **Firestore**
    * Central data store for accounts, transactions, merchant rules, and generated insights.
-3. **AI & Backend Layer (Firebase Genkit)**
+3. **AI & Backend Layer (Firebase Genkit, `categorizer/`)**
+   * Categorization runs locally for now: `categorizer/src/cli.ts` categorizes all transactions without an `ai` field using Gemini on Vertex AI (ADR-007). Automation comes after the categories are checked.
    * Runs structured-output flows (e.g., transaction categorization with Zod) and tool-calling agent flows for querying and analyzing financial data.
    * Supports local inspection/evals and cloud observability.
 4. **Web Dashboard**

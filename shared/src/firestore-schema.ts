@@ -1,3 +1,4 @@
+import type { TransactionCategory } from './categories.js';
 import { AccountBalanceSnapshot, NormalizedTransaction } from './types.js';
 
 export type TransactionCadence = 'recurring' | 'one_off' | 'unknown';
@@ -9,7 +10,7 @@ export interface FirestoreAccountDoc extends AccountBalanceSnapshot {
 }
 
 export interface TransactionAiClassification {
-  category: string;
+  category: TransactionCategory;
   subCategory: string;
   cadence: TransactionCadence;
   confidence: number;
@@ -38,7 +39,7 @@ export interface FirestoreMerchantRuleDoc {
   id: string;
   pattern: string;
   matchType: 'exact' | 'contains' | 'regex';
-  category: string;
+  category: TransactionCategory;
   subCategory: string;
   cadence: Exclude<TransactionCadence, 'unknown'>;
   enabled: boolean;
