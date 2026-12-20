@@ -15,7 +15,9 @@ RUN npm ci --ignore-scripts
 
 COPY shared/src ./shared/src
 COPY scraper-service/src ./scraper-service/src
-RUN npm run build
+# Only the two packages this image needs; the root `npm run build` also compiles the
+# other workspaces, whose sources are not copied in (that broke builds from a0f1035 on).
+RUN npx tsc -p shared/tsconfig.json && npx tsc -p scraper-service/tsconfig.json
 
 # --- Runtime stage ---
 # Official Puppeteer image includes Chromium and system shared libraries.
