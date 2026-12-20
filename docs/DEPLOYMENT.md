@@ -123,7 +123,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
-| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Code written and unit-tested; console setup and first deploy pending |
+| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Deployed 2026-12-20 (Identity Platform upgraded, Google sign-in on, first admin added); sign-in test pending |
 
 ## Next Steps (as of 2026-12-20)
 
@@ -142,6 +142,8 @@ Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.te
 
 ## Gotchas Learned
 
+* On Windows the Firebase CLI turns `/` in predeploy commands into `\`, so `npm run build -w @finance-lab/functions` fails; the hooks use the folder names (`-w functions`, `-w dashboard`).
+* The first functions deploy also needs a cleanup policy for the `gcf-artifacts` repo in me-west1 (set 2026-12-20: delete images older than 1 day, via `firebase functions:artifacts:setpolicy`); without it the deploy reports an error after the functions are created.
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`), so it must not depend on workspace packages; `gcp-build` is empty because `lib/` is compiled locally by the predeploy hook.
 
 * The Docker build context must be the repo root (the Dockerfile copies the root lockfile and `shared/`).
