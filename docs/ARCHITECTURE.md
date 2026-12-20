@@ -14,10 +14,10 @@
    * Supports local inspection/evals and cloud observability.
 4. **Web Dashboard (`dashboard/`)**
    * React + Vite single-page app on Firebase Hosting. Planned tabs: Review (inbox of rule suggestions and uncertain categories, ADR-009), Overview, Transactions, Rules, Ask (Genkit agent with read-only tools).
-   * Google sign-in limited to an allowlist with `admin` and `viewer` roles (ADR-008). Reads Firestore directly under security rules; never writes.
+   * Google sign-in limited to accounts an admin created ahead of time, with `admin` and `viewer` roles in a custom claim (ADR-008). Reads Firestore directly under security rules; never writes.
    * UI components only render; session state, role checks and config parsing live in plain modules (`dashboard/src/auth/session.ts`, `dashboard/src/firebase/config.ts`) with unit tests.
 5. **Cloud Functions (`functions/`, me-west1)**
-   * Blocking functions `allowListedSignUp` / `allowListedSignIn` enforce the allowlist and set the role claim. Next: admin-only user management for the Admin tab (list, add, change role, remove). Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
+   * Blocking functions `refuseSignUp` / `requireRoleOnSignIn`: only pre-created accounts with a `role` claim can sign in (ADR-008). Next: admin-only user management for the Admin tab (list, add, change role, remove). Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
 
 ## End-to-End Flow
 

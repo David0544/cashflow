@@ -1,67 +1,40 @@
 // Cloud Functions entry point (deployed to me-west1). Exports the two Identity Platform
-// blocking functions that limit dashboard sign-in to emails listed in `allowed_users`.
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+// blocking functions that limit dashboard sign-in to accounts an admin created ahead of
+// time with a `role` custom claim (ADR-008).
 import * as logger from 'firebase-functions/logger';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { beforeUserCreated, beforeUserSignedIn, HttpsError } from 'firebase-functions/v2/identity';
-import { ALLOWED_USERS, decideAccess, normalizeEmail, parseAllowedUser, type Role } from './access.js';
+import { decideSignIn } from './access.js';
 
 setGlobalOptions({ region: 'me-west1' });
-initializeApp();
 
-interface BlockingUser {
-  email?: string;
-  emailVerified: boolean;
+function refuse(email: string | undefined, reason: string): never {
+  logger.warn('Sign-in refused', { email, reason });
+  throw new HttpsError('permission-denied', 'This account is not authorized.');
 }
 
 /**
- * Looks up the role stored for an email in `allowed_users`. Returns undefined when the
- * email is missing, has no document, or the document's role is unknown (logged, since
- * that usually means a typo in the console).
+ * Runs before Firebase creates an account from a sign-in. Always refuses: allowed users'
+ * accounts already exist (an admin creates them), so a sign-in that would create a new
+ * account comes from an unlisted email, and no account is created for it. Accounts
+ * created with the Admin SDK or the Firebase CLI do not trigger this function.
  */
-async function storedRole(email: string | undefined): Promise<Role | undefined> {
-  if (!email) {
-    return undefined;
-  }
-  const snapshot = await getFirestore().collection(ALLOWED_USERS).doc(normalizeEmail(email)).get();
-  const role = parseAllowedUser(snapshot.data());
-  if (snapshot.exists && !role) {
-    logger.warn('allowed_users entry has an unknown role; treated as not allowed', { email });
-  }
-  return role;
-}
-
-/**
- * Returns the role for a signing-in user, or throws `permission-denied`, which makes
- * Firebase abort the sign-up or sign-in. Reads Firestore on every call (sign-ins are
- * rare), so access changes apply without a deploy. Refusals are logged with the reason.
- */
-async function requireRole(user: BlockingUser | undefined): Promise<Role> {
-  const decision = decideAccess(user ?? { emailVerified: false }, await storedRole(user?.email));
-  if (!decision.allowed) {
-    logger.warn('Sign-in refused', { email: user?.email, reason: decision.reason });
-    throw new HttpsError('permission-denied', 'This account is not authorized.');
-  }
-  return decision.role;
-}
-
-/**
- * Runs before Firebase creates an account (a user's first sign-in). Refuses emails not in
- * `allowed_users`, so no Auth account is ever created for them.
- */
-export const allowListedSignUp = beforeUserCreated(async (event) => {
-  await requireRole(event.data);
+export const refuseSignUp = beforeUserCreated((event) => {
+  refuse(event.data?.email, 'no account was created for this email');
 });
 
 /**
- * Runs before every sign-in, including the first. Refuses emails no longer in
- * `allowed_users`, and otherwise writes the stored role to the account as the `role`
- * custom claim. Every ID token then carries it, which is what security rules and the
- * dashboard read. A session that is already open is not re-checked; see
+ * Runs before every sign-in to an existing account. Allows it only when the account has
+ * a valid `role` claim. Google sign-in attaches to the pre-created account with the same
+ * email on first use. A session that is already open is not re-checked; see
  * scripts/revoke-access.ts.
  */
-export const allowListedSignIn = beforeUserSignedIn(async (event) => {
-  const role = await requireRole(event.data);
-  return { customClaims: { role } };
+export const requireRoleOnSignIn = beforeUserSignedIn((event) => {
+  const decision = decideSignIn({
+    emailVerified: event.data?.emailVerified ?? false,
+    customClaims: event.data?.customClaims
+  });
+  if (!decision.allowed) {
+    refuse(event.data?.email, decision.reason);
+  }
 });

@@ -85,10 +85,10 @@ One-time setup (Firebase Console, project `cashflow-517913`):
 1. **Web app** (done 2026-12-20: `cashflow-dashboard`, config committed in `dashboard/.env`): Project settings → Your apps → Add app → Web (no Hosting checkbox needed), or `firebase apps:create web cashflow-dashboard`. Put its config in `dashboard/.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`); `firebase apps:sdkconfig web <appId>` prints the values. The web config identifies the project and is not a secret.
 2. **Google sign-in:** Authentication → Sign-in method → Google → Enable.
 3. **Identity Platform:** Authentication → Settings → upgrade to Firebase Authentication with Identity Platform (required for blocking functions; free at this scale; cannot be undone).
-4. **First admin:** Firestore → Start collection `allowed_users` → Document ID = your email in lowercase → field `role` (string) = `admin`. Add a viewer the same way with `viewer`, or later from the Admin tab.
+4. **Users:** create each allowed account ahead of time with its role claim. Until the Admin tab exists: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>` (the CLI's own sign-in is enough; no `gcloud`). The account appears with no provider; Google attaches on first sign-in.
 5. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
 
-Change access: edit `allowed_users` (applies at the next sign-in). Remove someone now: delete their document, then `npm run revoke-access -w functions -- <email>` (needs `gcloud auth application-default login`; their session ends within an hour).
+Remove someone: delete the account in Authentication → Users, or keep it and run `npm run revoke-access -w functions -- <email>` (clears the role, needs `gcloud auth application-default login`); an open session ends within an hour.
 
 Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173` against the real project (`localhost` is an authorized Auth domain by default).
 
@@ -123,7 +123,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
-| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Deployed 2026-12-20 (Identity Platform upgraded, Google sign-in on, first admin added); sign-in test pending |
+| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Deployed 2026-12-20 (Identity Platform upgraded, Google sign-in on, admin account pre-created); switched to pre-created accounts with a role claim, admin sign-in test pending |
 
 ## Next Steps (as of 2026-12-20)
 
@@ -134,7 +134,7 @@ Pick up here in a new session. The user runs anything that needs their Google si
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
 5. **Dashboard step 1 (step 15):** console setup and deploy, see "Dashboard and Functions" above; then test sign-in with the admin email, the viewer email and an unlisted account (must be refused, and no user created under Authentication → Users).
-6. **Admin tab:** admin-only callable functions to list, add, change role (sets the claim and ends sessions) and remove users (clears the claim, ends sessions, deletes the Auth account); guard against removing or demoting yourself or the last admin; logic in plain tested modules.
+6. **Admin tab:** admin-only callable functions to list (status from `lastSignInTime`: invited or active), add (create the account with a role claim), change role (sets the claim and ends sessions) and remove users (deletes the Auth account); guard against removing or demoting yourself or the last admin; logic in plain tested modules.
 7. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
 8. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
 
@@ -154,5 +154,5 @@ Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.te
 * Claude Code's safety check blocks commands that run `nas-update.sh` (it contains `docker rm`), so the user runs `nas-update.test.sh` locally when a local run is needed.
 * Adding a new npm workspace: run a plain `npm install` first; `npm install -w <new>` before that fails with "Cannot read properties of null (reading 'location')".
 * Genkit flows' inferred types reference Genkit's nested Zod copy, so `declaration: true` fails (TS2883); `categorizer/tsconfig.json` and `tsconfig.test.json` turn declarations off.
-* Once, every test file failed at `describe` with "Cannot read properties of undefined (reading 'config')": a corrupted `node_modules/.vitest-cache`. `npx vitest run --no-cache` confirms it; moving that folder away fixes it.
+* Once, every test file failed at `describe` with "Cannot read properties of undefined (reading 'config')": a corrupted `node_modules/.vitest-cache`. moving that folder away fixes it. It happened again on 2026-12-20 (also with `--no-cache`); that time `node_modules/.vite` and `node_modules/.vite-temp` had to be moved away too.
 * The scraper's Dockerfile copies only the `shared` and `scraper-service` package files; `npm ci` still succeeds with the `categorizer` workspace missing and keeps Genkit out of the image (checked 2026-12-17).

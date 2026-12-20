@@ -1,42 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { decideAccess, normalizeEmail, parseAllowedUser } from './access.js';
+import { decideSignIn, isRole } from './access.js';
 
-describe('normalizeEmail', () => {
-  it('trims and lowercases', () => {
-    expect(normalizeEmail(' Owner@Gmail.com ')).toBe('owner@gmail.com');
+describe('isRole', () => {
+  it('accepts only the exact role names', () => {
+    expect(isRole('admin')).toBe(true);
+    expect(isRole('viewer')).toBe(true);
+    expect(isRole('Admin')).toBe(false);
+    expect(isRole(undefined)).toBe(false);
   });
 });
 
-describe('parseAllowedUser', () => {
-  it('reads a known role', () => {
-    expect(parseAllowedUser({ role: 'admin' })).toBe('admin');
-    expect(parseAllowedUser({ role: 'viewer', addedBy: 'x' })).toBe('viewer');
-  });
-
-  it.each([undefined, null, {}, { role: 'Admin' }, { role: true }])('rejects %j', (data) => {
-    expect(parseAllowedUser(data)).toBeUndefined();
-  });
-});
-
-describe('decideAccess', () => {
-  const verified = { email: 'family@gmail.com', emailVerified: true };
-
-  it('allows a verified email that has a role', () => {
-    expect(decideAccess(verified, 'viewer')).toEqual({ allowed: true, role: 'viewer' });
-  });
-
-  it('refuses an email without a stored role', () => {
-    expect(decideAccess(verified, undefined)).toEqual({ allowed: false, reason: 'email not on the access list' });
-  });
-
-  it('refuses an unverified email even with a role', () => {
-    expect(decideAccess({ ...verified, emailVerified: false }, 'admin')).toEqual({
-      allowed: false,
-      reason: 'email not verified'
+describe('decideSignIn', () => {
+  it('allows a verified account with a role claim', () => {
+    expect(decideSignIn({ emailVerified: true, customClaims: { role: 'viewer' } })).toEqual({
+      allowed: true,
+      role: 'viewer'
     });
   });
 
-  it('refuses an account without an email', () => {
-    expect(decideAccess({ emailVerified: true }, 'admin')).toMatchObject({ allowed: false });
+  it.each([undefined, {}, { role: 'owner' }, { role: true }])('refuses claims %j', (customClaims) => {
+    expect(decideSignIn({ emailVerified: true, customClaims })).toEqual({
+      allowed: false,
+      reason: 'account has no role'
+    });
+  });
+
+  it('refuses an unverified email even with a role', () => {
+    expect(decideSignIn({ emailVerified: false, customClaims: { role: 'admin' } })).toEqual({
+      allowed: false,
+      reason: 'email not verified'
+    });
   });
 });

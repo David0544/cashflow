@@ -1,8 +1,8 @@
-// Ends a user's access now instead of at their next sign-in.
+// Ends a user's access without deleting the account: clears the role claim, so the next
+// sign-in is refused, and revokes refresh tokens, so the open session ends too.
 // Usage (repo root): npm run revoke-access -w functions -- <email>
-// Delete the email's allowed_users document first, or the next sign-in restores the role.
 // The current ID token stays valid until it expires (at most an hour); after that the
-// session cannot refresh and the user is signed out.
+// session cannot refresh and the user is signed out. Backup for the Admin tab.
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
