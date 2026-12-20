@@ -82,6 +82,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 * NAS second run: `startDate` = first run start − 14 days, 27 upserted, transaction count stayed 132 (IDs stable, no duplicates).
 * Cloud Build with `cloudbuild.yaml`: test step passed, image pushed with `:<sha>` and `:latest`.
 * `nas-update.sh` on the NAS (2026-12-17): run as root and through the cron line's minimal `PATH`; reported "nothing to do" (the running image matched `latest`); registry login removed from Docker's config afterwards. The swap and rollback paths are covered by `nas-update.test.sh` only so far.
+* First real image swap by the 05:00 cron (2026-12-18): `sha256:4099…` → `sha256:dc7f…`, container came up on the new image without rollback; the next two daily runs reported "nothing to do". Docker's "password will be stored unencrypted" warning on login is expected: the script logs out right after the pull.
 * Scrape through the cron line (2026-12-17): `status: ok`, 3 accounts, 27 upserted, `startDate` = previous run − 14 days.
 
 ## Status
@@ -99,7 +100,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
 | 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Done (2026-12-17): Cloud Run service, old trigger, `gcr.io` repo and old images deleted; cleanup policy added |
 | 11 | NAS update script (login, pull a tag, recreate the container) | Done; installed as root-only (`700`) on the NAS |
-| 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first automatic run and first real image swap pending |
+| 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first real image swap verified 2026-12-18 |
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet. Dashboard not started |
@@ -109,7 +110,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 Pick up here in a new session. The user runs anything that needs their Google sign-in, the NAS or the GCP Console, and pastes the output back.
 
 1. **Check the first automatic NAS runs** (File Station → `cashflow-secrets`, SSH is off):
-   * `update.log`: daily 05:00 entries since 2026-12-18. After the a0f1035 push the image probably changed (shared gained the category list), so one entry should read `now runs ...:latest`: the first real image swap. If so, record it under Verified and mark 11a fully done.
+   * `update.log`: checked 2026-12-20, swap verified (see Verified).
    * `run.log`: first automatic scrape on 2026-12-19 06:00, expect `"status":"ok"`. If so, mark 7 fully done.
 2. **First real categorizer run** (one-time setup in `categorizer/README.md`: enable the Vertex AI API, install the Google Cloud CLI, `gcloud auth application-default login`, quota project). Then `npm run categorize -w categorizer -- --dry-run --limit 10` and review the categories. If Vertex rejects `gemini-4-hydrogen` (not in Genkit 1.45's model list), set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. **Save categories** for all existing transactions (run without `--dry-run`).
