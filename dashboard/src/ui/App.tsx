@@ -1,6 +1,6 @@
 import { useSession } from '../auth/useSession.js';
-import { HomeScreen } from './HomeScreen.js';
 import { NoAccessScreen } from './NoAccessScreen.js';
+import { Shell } from './Shell.js';
 import { SignInScreen } from './SignInScreen.js';
 
 export function App() {
@@ -14,6 +14,6 @@ export function App() {
     case 'noAccess':
       return <NoAccessScreen email={session.email} onSignOut={signOut} />;
     case 'signedIn':
-      return <HomeScreen user={session.user} onSignOut={signOut} />;
+      return <Shell user={session.user} onSignOut={signOut} />;
   }
 }

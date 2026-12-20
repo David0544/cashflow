@@ -13,11 +13,11 @@
    * Runs structured-output flows (e.g., transaction categorization with Zod) and tool-calling agent flows for querying and analyzing financial data.
    * Supports local inspection/evals and cloud observability.
 4. **Web Dashboard (`dashboard/`)**
-   * React + Vite single-page app on Firebase Hosting. Planned tabs: Review (inbox of rule suggestions and uncertain categories, ADR-009), Overview, Transactions, Rules, Ask (Genkit agent with read-only tools).
+   * React + Vite single-page app on Firebase Hosting. Tabs today: Home and Admin (admins only: list users with status invited / active / disabled, add, change role, disable or enable, delete). Planned tabs: Review (inbox of rule suggestions and uncertain categories, ADR-009), Overview, Transactions, Rules, Ask (Genkit agent with read-only tools).
    * Google sign-in limited to accounts an admin created ahead of time, with `admin` and `viewer` roles in a custom claim (ADR-008). Reads Firestore directly under security rules; never writes.
    * UI components only render; session state, role checks and config parsing live in plain modules (`dashboard/src/auth/session.ts`, `dashboard/src/firebase/config.ts`) with unit tests.
 5. **Cloud Functions (`functions/`, me-west1)**
-   * Blocking function `refuseSignUp`: refuses every account a sign-in would create, so only accounts an admin pre-created can sign in (ADR-008). Next: admin-only user management for the Admin tab (list, add, change role, remove). Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
+   * Blocking function `refuseSignUp`: refuses every account a sign-in would create, so only accounts an admin pre-created can sign in (ADR-008). Admin-only callable functions `listUsers`, `addUser`, `setUserRole`, `setUserDisabled`, `deleteUser` behind the Admin tab; they check the caller's current account (not the token) and refuse changes to your own account. Their request and response types (`functions/src/users/api.ts`) are imported by the dashboard. Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
 
 ## End-to-End Flow
 

@@ -88,7 +88,7 @@ One-time setup (Firebase Console, project `cashflow-517913`):
 4. **Users:** create each allowed account ahead of time with its role claim. Until the Admin tab exists: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>` (the CLI's own sign-in is enough; no `gcloud`). The account appears with no provider; Google attaches on first sign-in.
 5. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
 
-Suspend someone: Authentication → Users → ⋮ → Disable account (Enable undoes it). Remove someone: Delete account. Either way an open session ends within an hour.
+Manage users from the dashboard's Admin tab (add, change role, disable or enable, delete); the Firebase Console's Users page works too. A disabled or deleted user's open session ends within an hour.
 
 Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173` against the real project (`localhost` is an authorized Auth domain by default).
 
@@ -136,7 +136,7 @@ Pick up here in a new session. The user runs anything that needs their Google si
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
 5. **Dashboard step 1 (step 15):** console setup and deploy, see "Dashboard and Functions" above; then test sign-in with the admin email, the viewer email and an unlisted account (must be refused, and no user created under Authentication → Users).
-6. **Admin tab:** admin-only callable functions to list (status from `lastSignInTime`: invited or active), add (create the account with a role claim), change role (sets the claim and ends sessions) and remove users (deletes the Auth account); guard against removing or demoting yourself or the last admin; logic in plain tested modules.
+6. **Admin tab:** built 2026-12-20; test it after deploy (add a viewer, change a role, disable and enable, delete, and check that your own row cannot be changed).
 7. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
 8. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
 

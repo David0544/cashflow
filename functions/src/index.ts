@@ -2,13 +2,15 @@
 //
 // Dashboard access (ADR-008): an admin creates each allowed user's account ahead of time
 // with a `role` custom claim, and Google sign-in attaches to it on first use. The only
-// gate needed here is refusing accounts that a sign-in would create. Suspending a user is
-// Auth's own Disable switch, which Firebase enforces without code.
+// gate needed at sign-in is refusing accounts that a sign-in would create. Suspending a
+// user is Auth's own Disable switch, which Firebase enforces without code.
+import { initializeApp } from 'firebase-admin/app';
 import * as logger from 'firebase-functions/logger';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { beforeUserCreated, HttpsError } from 'firebase-functions/v2/identity';
 
 setGlobalOptions({ region: 'me-west1' });
+initializeApp();
 
 /**
  * Identity Platform blocking function: runs before Firebase creates an account from a
@@ -19,3 +21,5 @@ export const refuseSignUp = beforeUserCreated((event) => {
   logger.warn('Sign-up refused', { email: event.data?.email });
   throw new HttpsError('permission-denied', 'This account is not authorized.');
 });
+
+export { addUser, deleteUser, listUsers, setUserDisabled, setUserRole } from './users/handlers.js';

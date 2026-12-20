@@ -1,10 +1,11 @@
 // Pure session logic: no Firebase or React imports, so it is unit-tested in Node.
 
-// Roles live in each account's `role` custom claim, set by an admin (ADR-008).
-export const ROLES = ['admin', 'viewer'] as const;
-export type Role = (typeof ROLES)[number];
+import { ROLES, type Role } from '../../../functions/src/users/api.js';
+
+export type { Role };
 
 export interface SignedInUser {
+  uid: string;
   displayName: string;
   email: string;
   role: Role;
@@ -24,7 +25,7 @@ export function roleFromClaims(claims: Record<string, unknown>): Role | undefine
 }
 
 export function toSession(
-  user: { displayName: string | null; email: string | null } | null,
+  user: { uid: string; displayName: string | null; email: string | null } | null,
   claims: Record<string, unknown>
 ): Session {
   if (!user) {
@@ -35,7 +36,7 @@ export function toSession(
   if (!role) {
     return { status: 'noAccess', email };
   }
-  return { status: 'signedIn', user: { displayName: user.displayName || email, email, role } };
+  return { status: 'signedIn', user: { uid: user.uid, displayName: user.displayName || email, email, role } };
 }
 
 export function canEdit(user: SignedInUser): boolean {

@@ -13,7 +13,7 @@ describe('roleFromClaims', () => {
 });
 
 describe('toSession', () => {
-  const user = { displayName: 'Dana', email: 'dana@gmail.com' };
+  const user = { uid: 'u1', displayName: 'Dana', email: 'dana@gmail.com' };
 
   it('is signed out without a user', () => {
     expect(toSession(null, {})).toEqual({ status: 'signedOut' });
@@ -22,7 +22,7 @@ describe('toSession', () => {
   it('is signed in with a valid role', () => {
     expect(toSession(user, { role: 'viewer' })).toEqual({
       status: 'signedIn',
-      user: { displayName: 'Dana', email: 'dana@gmail.com', role: 'viewer' }
+      user: { uid: 'u1', displayName: 'Dana', email: 'dana@gmail.com', role: 'viewer' }
     });
   });
 
@@ -31,15 +31,15 @@ describe('toSession', () => {
   });
 
   it('falls back to the email when there is no display name', () => {
-    const session = toSession({ displayName: null, email: 'dana@gmail.com' }, { role: 'admin' });
+    const session = toSession({ uid: 'u1', displayName: null, email: 'dana@gmail.com' }, { role: 'admin' });
     expect(session).toMatchObject({ user: { displayName: 'dana@gmail.com' } });
   });
 });
 
 describe('canEdit', () => {
   it('allows only admins', () => {
-    expect(canEdit({ displayName: 'a', email: 'a', role: 'admin' })).toBe(true);
-    expect(canEdit({ displayName: 'v', email: 'v', role: 'viewer' })).toBe(false);
+    expect(canEdit({ uid: 'a', displayName: 'a', email: 'a', role: 'admin' })).toBe(true);
+    expect(canEdit({ uid: 'v', displayName: 'v', email: 'v', role: 'viewer' })).toBe(false);
   });
 });
 
