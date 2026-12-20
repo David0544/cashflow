@@ -95,6 +95,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 ## Verified
 
 * Dashboard sign-in (2026-12-20): an account pre-created with `firebase auth:import` (email, `emailVerified`, `role` claim, no provider) kept its UID and role when its owner first signed in with Google; Google was attached as its provider.
+* Dashboard access and Admin tab (2026-12-20, tested by the user): admin signs in and manages users; a user added from the Admin tab signs in with Google; an unlisted Google account is refused and no account is created for it.
 
 * Local live scrape from the dev PC (`scraper-service/scripts/local-scrape.mjs`): 3 cards, purchases negative, so no `invertSign`.
 * Cloud Run: secret and Firestore access work; Isracard navigation fails (IP block).
@@ -125,7 +126,8 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
-| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID) and admin signed in. Viewer and stranger tests pending |
+| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID); admin, added user and stranger tests passed |
+| 16 | Dashboard Admin tab: list users (invited / active / disabled), add, change role, disable or enable, delete through admin-only Functions | Done 2026-12-20, tested |
 
 ## Next Steps (as of 2026-12-20)
 
@@ -135,10 +137,8 @@ Pick up here in a new session. The user runs anything that needs their Google si
 2. **First real categorizer run** (one-time setup in `categorizer/README.md`: enable the Vertex AI API, install the Google Cloud CLI, `gcloud auth application-default login`, quota project). Then `npm run categorize -w categorizer -- --dry-run --limit 10` and review the categories. If Vertex rejects `gemini-4-hydrogen` (not in Genkit 1.45's model list), set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
-5. **Dashboard step 1 (step 15):** console setup and deploy, see "Dashboard and Functions" above; then test sign-in with the admin email, the viewer email and an unlisted account (must be refused, and no user created under Authentication → Users).
-6. **Admin tab:** built 2026-12-20; test it after deploy (add a viewer, change a role, disable and enable, delete, and check that your own row cannot be changed).
-7. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
-8. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
+5. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
+6. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
 
 Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.test.sh` were syntax-checked but the test was not run locally; Cloud Build runs it on push.
 
