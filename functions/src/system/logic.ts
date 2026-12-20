@@ -22,17 +22,20 @@ export interface CloudBuildMessage {
   startTime?: string;
   finishTime?: string;
   logUrl?: string;
+  /** Set when a trigger started the build; empty for Firebase's own deploy builds. */
+  buildTriggerId?: string;
   steps?: CloudBuildStep[];
   substitutions?: Record<string, string>;
 }
 
 /**
  * Converts a Cloud Build notification into a `build` event, or null for a build that has
- * not finished yet (or a message without an id). The commit comes from the trigger's
- * COMMIT_SHA; a build started by hand has none.
+ * not finished yet, a message without an id, or a build no trigger started. The project's
+ * only trigger builds the scraper image; `firebase deploy` also packages each function with
+ * Cloud Build, and those builds have no trigger, so they are not scraper builds.
  */
 export function buildEventFromMessage(build: CloudBuildMessage): SystemEventDoc | null {
-  if (!build.id || !build.status || !FINAL_STATUSES.has(build.status)) {
+  if (!build.id || !build.buildTriggerId || !build.status || !FINAL_STATUSES.has(build.status)) {
     return null;
   }
   const failed = build.steps?.find((step) => step.status && !['SUCCESS', 'QUEUED', 'CANCELLED'].includes(step.status));

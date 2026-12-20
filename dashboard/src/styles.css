@@ -208,3 +208,19 @@ button.link {
   color: #0969da;
   cursor: pointer;
 }
+
+/* A wrapping row of labeled fields with the submit button aligned to the inputs. */
+.form-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: #656d76;
+}

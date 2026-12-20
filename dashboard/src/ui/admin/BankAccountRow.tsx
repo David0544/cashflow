@@ -106,7 +106,7 @@ export function BankAccountRow({ account, lastScrape, pending, onUpdateLogin, on
       {editing && company && (
         <tr>
           <td colSpan={5}>
-            <form className="add-user" onSubmit={submit} autoComplete="off">
+            <form className="form-row" onSubmit={submit} autoComplete="off">
               <LoginFieldInputs company={company} values={values} onChange={setValues} optional />
               <button type="submit" disabled={pending}>
                 Save login

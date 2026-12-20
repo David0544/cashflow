@@ -8,6 +8,7 @@ const finished: CloudBuildMessage = {
   startTime: '2026-12-20T18:35:00.000Z',
   finishTime: '2026-12-20T18:41:30.000Z',
   logUrl: 'https://console.cloud.google.com/cloud-build/builds/b1',
+  buildTriggerId: 'trigger-1',
   steps: [
     { id: 'test', status: 'SUCCESS' },
     { id: 'build', status: 'SUCCESS' }
@@ -48,8 +49,12 @@ describe('buildEventFromMessage', () => {
     expect(buildEventFromMessage({ ...finished, status })).toBeNull();
   });
 
+  it('ignores a build no trigger started, such as a functions deploy', () => {
+    expect(buildEventFromMessage({ ...finished, buildTriggerId: undefined })).toBeNull();
+  });
+
   it('keeps a build without commit or times', () => {
-    const event = buildEventFromMessage({ id: 'b2', status: 'TIMEOUT' });
+    const event = buildEventFromMessage({ id: 'b2', status: 'TIMEOUT', buildTriggerId: 'trigger-1' });
     expect(event).toMatchObject({ imageVersion: null, ok: false, details: { durationMs: null, logUrl: null } });
   });
 });

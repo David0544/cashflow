@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemEvent } from '../../../functions/src/system/api.js';
-import { companyById, COMPANY_OPTIONS, filledFields, lastScrapeOf, loginLines } from './bank-accounts-view.js';
+import {
+  companyById,
+  COMPANY_OPTIONS,
+  filledFields,
+  lastScrapeOf,
+  loginLines,
+  suggestAccountName,
+  toAccountName
+} from './bank-accounts-view.js';
 
 function scrape(atIso: string, results: Record<string, unknown>): SystemEvent {
   return {
@@ -66,5 +74,25 @@ describe('loginLines', () => {
 
   it('falls back to keys for a company not offered here', () => {
     expect(loginLines(undefined, { email: 'a@b.c' })).toEqual([{ label: 'email', value: 'a@b.c' }]);
+  });
+});
+
+describe('toAccountName', () => {
+  it('lowercases and turns spaces and dashes into _', () => {
+    expect(toAccountName('Cal David')).toBe('cal_david');
+    expect(toAccountName('max-family  2')).toBe('max_family_2');
+  });
+
+  it('drops characters a name cannot hold and caps the length', () => {
+    expect(toAccountName('cal/דוד!')).toBe('cal');
+    expect(toAccountName('x'.repeat(50))).toHaveLength(40);
+  });
+});
+
+describe('suggestAccountName', () => {
+  it('uses the company id, numbered when taken', () => {
+    expect(suggestAccountName('visaCal', [])).toBe('visacal');
+    expect(suggestAccountName('visaCal', ['visacal'])).toBe('visacal_2');
+    expect(suggestAccountName('visaCal', ['visacal', 'visacal_2'])).toBe('visacal_3');
   });
 });

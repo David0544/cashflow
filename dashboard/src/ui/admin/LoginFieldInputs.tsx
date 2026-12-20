@@ -9,25 +9,29 @@ interface Props {
   optional?: boolean;
 }
 
-/** One input per login field of a company; passwords masked, with Show/Hide. */
+/** One labeled input per login field of a company; passwords masked, with Show/Hide. */
 export function LoginFieldInputs({ company, values, onChange, optional = false }: Props) {
   return (
     <>
       {company.fields.map((field) => {
-        const placeholder = optional ? `${field.label} (unchanged)` : field.label;
         const value = values[field.key] ?? '';
         const set = (next: string) => onChange({ ...values, [field.key]: next });
-        return field.secret ? (
-          <PasswordInput key={field.key} placeholder={placeholder} required={!optional} value={value} onChange={set} />
-        ) : (
-          <input
-            key={field.key}
-            autoComplete="off"
-            placeholder={placeholder}
-            required={!optional}
-            value={value}
-            onChange={(event) => set(event.target.value)}
-          />
+        const placeholder = optional ? 'unchanged' : '';
+        return (
+          <label key={field.key} className="field">
+            <span>{field.label}</span>
+            {field.secret ? (
+              <PasswordInput placeholder={placeholder} required={!optional} value={value} onChange={set} />
+            ) : (
+              <input
+                autoComplete="off"
+                placeholder={placeholder}
+                required={!optional}
+                value={value}
+                onChange={(event) => set(event.target.value)}
+              />
+            )}
+          </label>
         );
       })}
     </>

@@ -54,7 +54,7 @@ export function BankAccountsSection({ accounts, events, error, pending, add, upd
           </tbody>
         </table>
       )}
-      <AddBankAccountForm pending={pending} onAdd={add} />
+      <AddBankAccountForm existingIds={accounts?.map((account) => account.id) ?? []} pending={pending} onAdd={add} />
     </section>
   );
 }
