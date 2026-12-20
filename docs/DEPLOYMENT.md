@@ -64,6 +64,8 @@ Manual run: `curl -X POST http://127.0.0.1:8090/run-scrape`. Logs: `docker logs 
 
 Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot), then `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`.
 
+QNAP's cron counts `*/3` in the day-of-month field from 0, so this runs on days 3, 6, 9, …, 30 (not 1, 4, 7, …); a month boundary gives a 4-day gap, which the 14-day scrape overlap absorbs.
+
 ```
 0 6 */3 * * (date; /sbin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
 ```
@@ -83,6 +85,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 * Cloud Build with `cloudbuild.yaml`: test step passed, image pushed with `:<sha>` and `:latest`.
 * `nas-update.sh` on the NAS (2026-12-17): run as root and through the cron line's minimal `PATH`; reported "nothing to do" (the running image matched `latest`); registry login removed from Docker's config afterwards. The swap and rollback paths are covered by `nas-update.test.sh` only so far.
 * First real image swap by the 05:00 cron (2026-12-18): `sha256:4099…` → `sha256:dc7f…`, container came up on the new image without rollback; the next two daily runs reported "nothing to do". Docker's "password will be stored unencrypted" warning on login is expected: the script logs out right after the pull.
+* First automatic scrape (2026-12-18 06:00): `status: ok`, 3 accounts, 27 upserted, `startDate` = previous run − 14 days. It ran on the 18th, not the 19th, which revealed the day-of-month quirk above.
 * Scrape through the cron line (2026-12-17): `status: ok`, 3 accounts, 27 upserted, `startDate` = previous run − 14 days.
 
 ## Status
@@ -95,7 +98,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 4 | Runtime service account and its three scoped grants | Done |
 | 5 | Cloud Run deploy and test | Done (blocked by Isracard IP filtering; ADR-005) |
 | 6 | NAS container running, two manual runs verified | Done |
-| 7 | NAS cron schedule every 3 days | Done (06:00, days 1, 4, 7, …); line verified by hand, first automatic run pending |
+| 7 | NAS cron schedule every 3 days | Done (06:00, days 3, 6, 9, …, 30); first automatic run verified 2026-12-18 |
 | 8 | Turn off SSH on the NAS (or restrict it to the LAN) after setup | Done (2026-12-17); turn it on only for maintenance |
 | 9 | Commit `scripts/local-scrape.mjs`, `.gitignore` (`.local/`) and these docs | Done (7f43d68) |
 | 10 | GCP cleanup: delete the unused Cloud Run service `cashflow`, the auto-created Cloud Run trigger (if still present), the `gcr.io` repo in `us`, untagged image digests; add an Artifact Registry cleanup policy (keep ~3) | Done (2026-12-17): Cloud Run service, old trigger, `gcr.io` repo and old images deleted; cleanup policy added |
@@ -109,9 +112,7 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 
 Pick up here in a new session. The user runs anything that needs their Google sign-in, the NAS or the GCP Console, and pastes the output back.
 
-1. **Check the first automatic NAS runs** (File Station → `cashflow-secrets`, SSH is off):
-   * `update.log`: checked 2026-12-20, swap verified (see Verified).
-   * `run.log`: first automatic scrape on 2026-12-19 06:00, expect `"status":"ok"`. If so, mark 7 fully done.
+1. **NAS runs:** verified 2026-12-20 (swap and first automatic scrape). Optionally glance at `run.log` (File Station → `cashflow-secrets`) after the next scrape on 2026-12-21 06:00.
 2. **First real categorizer run** (one-time setup in `categorizer/README.md`: enable the Vertex AI API, install the Google Cloud CLI, `gcloud auth application-default login`, quota project). Then `npm run categorize -w categorizer -- --dry-run --limit 10` and review the categories. If Vertex rejects `gemini-4-hydrogen` (not in Genkit 1.45's model list), set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
