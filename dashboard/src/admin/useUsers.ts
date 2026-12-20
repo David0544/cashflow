@@ -10,12 +10,13 @@ import { describeCallError } from './users-view.js';
 export function useUsers() {
   const [users, setUsers] = useState<UserSummary[]>();
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  // True while a request to the functions runs; the screens disable their controls meanwhile.
+  const [pending, setPending] = useState(false);
 
-  // Runs one action (or none, to just load), then reloads the list. While it runs, `busy`
+  // Runs one action (or none, to just load), then reloads the list. While it runs, `pending`
   // disables the buttons so two changes cannot overlap.
   const run = useCallback(async (action?: () => Promise<unknown>): Promise<boolean> => {
-    setBusy(true);
+    setPending(true);
     setError(undefined);
     try {
       await action?.();
@@ -25,7 +26,7 @@ export function useUsers() {
       setError(describeCallError(caught));
       return false;
     } finally {
-      setBusy(false);
+      setPending(false);
     }
   }, []);
 
@@ -37,7 +38,7 @@ export function useUsers() {
   return {
     users,
     error,
-    busy,
+    pending,
     add: (email: string, role: Role) => run(() => service.addUser({ email, role })),
     setRole: (uid: string, role: Role) => run(() => service.setUserRole({ uid, role })),
     setDisabled: (uid: string, disabled: boolean) => run(() => service.setUserDisabled({ uid, disabled })),

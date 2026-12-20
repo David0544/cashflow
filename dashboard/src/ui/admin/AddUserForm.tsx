@@ -2,12 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { ROLES, type Role } from '../../../../functions/src/users/api.js';
 
 interface Props {
-  busy: boolean;
+  pending: boolean;
   onAdd: (email: string, role: Role) => Promise<boolean>;
 }
 
 /** Email and role inputs with an Add button; clears the email after a successful add. */
-export function AddUserForm({ busy, onAdd }: Props) {
+export function AddUserForm({ pending, onAdd }: Props) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('viewer');
 
@@ -34,7 +34,7 @@ export function AddUserForm({ busy, onAdd }: Props) {
           </option>
         ))}
       </select>
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={pending}>
         Add user
       </button>
     </form>

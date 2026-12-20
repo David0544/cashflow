@@ -8,7 +8,7 @@ interface Props {
 
 /** Admin tab: the user table and the add-user form. `currentUid` marks your own row. */
 export function AdminScreen({ currentUid }: Props) {
-  const { users, error, busy, add, setRole, setDisabled, remove } = useUsers();
+  const { users, error, pending, add, setRole, setDisabled, remove } = useUsers();
 
   return (
     <main className="page">
@@ -18,7 +18,7 @@ export function AdminScreen({ currentUid }: Props) {
       </p>
       {error && <p className="error">{error}</p>}
       {users === undefined ? (
-        <p className="muted">{busy ? 'Loading…' : ''}</p>
+        <p className="muted">{pending ? 'Loading…' : ''}</p>
       ) : (
         <table className="table">
           <thead>
@@ -36,7 +36,7 @@ export function AdminScreen({ currentUid }: Props) {
                 key={user.uid}
                 user={user}
                 currentUid={currentUid}
-                busy={busy}
+                pending={pending}
                 onRoleChange={(role) => setRole(user.uid, role)}
                 onDisabledChange={(disabled) => setDisabled(user.uid, disabled)}
                 onDelete={() => remove(user.uid)}
@@ -45,7 +45,7 @@ export function AdminScreen({ currentUid }: Props) {
           </tbody>
         </table>
       )}
-      <AddUserForm busy={busy} onAdd={add} />
+      <AddUserForm pending={pending} onAdd={add} />
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { canManage, formatDateTime, STATUS_LABELS } from '../../admin/users-view
 interface Props {
   user: UserSummary;
   currentUid: string;
-  busy: boolean;
+  pending: boolean;
   onRoleChange: (role: Role) => void;
   onDisabledChange: (disabled: boolean) => void;
   onDelete: () => void;
@@ -14,7 +14,7 @@ interface Props {
  * One row of the user table: email, role dropdown, status badge, last sign-in, and
  * Disable/Enable and Delete buttons. Your own row shows no controls.
  */
-export function UserRow({ user, currentUid, busy, onRoleChange, onDisabledChange, onDelete }: Props) {
+export function UserRow({ user, currentUid, pending, onRoleChange, onDisabledChange, onDelete }: Props) {
   const manageable = canManage(user, currentUid);
   const disabled = user.status === 'disabled';
 
@@ -27,7 +27,7 @@ export function UserRow({ user, currentUid, busy, onRoleChange, onDisabledChange
       <td>
         <select
           value={user.role ?? ''}
-          disabled={!manageable || busy}
+          disabled={!manageable || pending}
           onChange={(event) => onRoleChange(event.target.value as Role)}
         >
           {user.role === null && <option value="">no role</option>}
@@ -45,12 +45,12 @@ export function UserRow({ user, currentUid, busy, onRoleChange, onDisabledChange
       <td className="actions">
         {manageable && (
           <>
-            <button disabled={busy} onClick={() => onDisabledChange(!disabled)}>
+            <button disabled={pending} onClick={() => onDisabledChange(!disabled)}>
               {disabled ? 'Enable' : 'Disable'}
             </button>
             <button
               className="danger"
-              disabled={busy}
+              disabled={pending}
               onClick={() => window.confirm(`Delete ${user.email}? They will no longer be able to sign in.`) && onDelete()}
             >
               Delete
