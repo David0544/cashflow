@@ -1,4 +1,5 @@
 import type { BankCompany } from '../../../../functions/src/bank-accounts/api.js';
+import { PasswordInput } from './PasswordInput.js';
 
 interface Props {
   company: BankCompany;
@@ -8,24 +9,27 @@ interface Props {
   optional?: boolean;
 }
 
-/**
- * One input per login field of a company. Passwords use a password input with
- * autocomplete "new-password", so browsers do not offer to save them as a login for this site.
- */
+/** One input per login field of a company; passwords masked, with Show/Hide. */
 export function LoginFieldInputs({ company, values, onChange, optional = false }: Props) {
   return (
     <>
-      {company.fields.map((field) => (
-        <input
-          key={field.key}
-          type={field.secret ? 'password' : 'text'}
-          autoComplete={field.secret ? 'new-password' : 'off'}
-          placeholder={optional ? `${field.label} (unchanged)` : field.label}
-          required={!optional}
-          value={values[field.key] ?? ''}
-          onChange={(event) => onChange({ ...values, [field.key]: event.target.value })}
-        />
-      ))}
+      {company.fields.map((field) => {
+        const placeholder = optional ? `${field.label} (unchanged)` : field.label;
+        const value = values[field.key] ?? '';
+        const set = (next: string) => onChange({ ...values, [field.key]: next });
+        return field.secret ? (
+          <PasswordInput key={field.key} placeholder={placeholder} required={!optional} value={value} onChange={set} />
+        ) : (
+          <input
+            key={field.key}
+            autoComplete="off"
+            placeholder={placeholder}
+            required={!optional}
+            value={value}
+            onChange={(event) => set(event.target.value)}
+          />
+        );
+      })}
     </>
   );
 }

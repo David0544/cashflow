@@ -4,11 +4,12 @@
 import '../setup.js';
 import * as logger from 'firebase-functions/logger';
 import { adminCallable } from '../admin-callable.js';
-import type { BankAccountSummary } from './api.js';
+import type { BankAccountSummary, RevealBankLoginResponse } from './api.js';
 import {
   addAccount,
+  loginOf,
+  parseAccountIdRequest,
   parseAddRequest,
-  parseRemoveRequest,
   parseUpdateLoginRequest,
   removeAccount,
   toBankAccountSummary,
@@ -51,7 +52,19 @@ export const updateBankLogin = adminCallable(async (data): Promise<BankAccountSu
 
 /** Removes an account from scraping. Its transactions already in Firestore stay. */
 export const removeBankAccount = adminCallable(async (data): Promise<void> => {
-  const { id } = parseRemoveRequest(data);
+  const { id } = parseAccountIdRequest(data);
   await writeAccounts(removeAccount(await readAccounts(), id));
   logger.info('Bank account removed', { id });
+}, RUN_AS);
+
+/**
+ * Returns one account's full login, passwords included, for the Show button. Separate
+ * from the list so a password leaves the server only when an admin asks for it, and each
+ * time is logged with who asked.
+ */
+export const revealBankLogin = adminCallable(async (data, callerUid): Promise<RevealBankLoginResponse> => {
+  const { id } = parseAccountIdRequest(data);
+  const login = loginOf(await readAccounts(), id);
+  logger.info('Bank login revealed', { id, callerUid });
+  return login;
 }, RUN_AS);

@@ -175,3 +175,36 @@ section {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
 }
+
+.password-input {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.login {
+  display: inline-grid;
+  gap: 0.1rem;
+  margin: 0;
+}
+
+.login div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.login dt {
+  color: #656d76;
+}
+
+.login dd {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #0969da;
+  cursor: pointer;
+}

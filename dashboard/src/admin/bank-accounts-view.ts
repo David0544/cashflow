@@ -34,6 +34,29 @@ export const COMPANY_OPTIONS: readonly BankCompany[] = [...BANK_COMPANIES].sort(
   a.name.localeCompare(b.name)
 );
 
+/** A revealed login hides itself again after this long. */
+export const REVEAL_SECONDS = 30;
+
+export interface LoginLine {
+  label: string;
+  value: string;
+}
+
+/**
+ * A revealed login as label/value lines, in the order the bank's form asks for them.
+ * Stored keys the company table does not know (or an unknown company) follow, by key.
+ */
+export function loginLines(company: BankCompany | undefined, credentials: Record<string, string>): LoginLine[] {
+  const known = company?.fields.filter((field) => field.key in credentials) ?? [];
+  const knownKeys = new Set(known.map((field) => field.key));
+  return [
+    ...known.map((field) => ({ label: field.label, value: credentials[field.key] })),
+    ...Object.keys(credentials)
+      .filter((key) => !knownKeys.has(key))
+      .map((key) => ({ label: key, value: credentials[key] }))
+  ];
+}
+
 /** Only the fields the user typed something into, for a partial login update. */
 export function filledFields(values: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ''));

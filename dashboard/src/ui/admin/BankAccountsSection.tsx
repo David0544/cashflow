@@ -1,6 +1,6 @@
 import type { BankAccountSummary } from '../../../../functions/src/bank-accounts/api.js';
 import type { SystemEvent } from '../../../../functions/src/system/api.js';
-import { lastScrapeOf } from '../../admin/bank-accounts-view.js';
+import { lastScrapeOf, REVEAL_SECONDS } from '../../admin/bank-accounts-view.js';
 import { AddBankAccountForm } from './AddBankAccountForm.js';
 import { BankAccountRow } from './BankAccountRow.js';
 
@@ -13,15 +13,17 @@ interface Props {
   add: (id: string, companyId: string, credentials: Record<string, string>) => Promise<boolean>;
   updateLogin: (id: string, credentials: Record<string, string>) => Promise<boolean>;
   remove: (id: string) => void;
+  reveal: (id: string) => Promise<Record<string, string> | undefined>;
 }
 
 /** Admin tab's Bank accounts section: the accounts the scraper logs in to, and the add form. */
-export function BankAccountsSection({ accounts, events, error, pending, add, updateLogin, remove }: Props) {
+export function BankAccountsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal }: Props) {
   return (
     <section>
       <h2>Bank accounts</h2>
       <p className="muted">
-        Logins are stored in Secret Manager and never shown again. Changes apply from the next scrape.
+        Logins are stored in Secret Manager and shown masked; Show reveals one for {REVEAL_SECONDS} seconds.
+        Changes apply from the next scrape.
       </p>
       {error && <p className="error">{error}</p>}
       {accounts === undefined ? (
@@ -46,6 +48,7 @@ export function BankAccountsSection({ accounts, events, error, pending, add, upd
                 pending={pending}
                 onUpdateLogin={(credentials) => updateLogin(account.id, credentials)}
                 onRemove={() => remove(account.id)}
+                onReveal={() => reveal(account.id)}
               />
             ))}
           </tbody>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemEvent } from '../../../functions/src/system/api.js';
-import { COMPANY_OPTIONS, filledFields, lastScrapeOf } from './bank-accounts-view.js';
+import { companyById, COMPANY_OPTIONS, filledFields, lastScrapeOf, loginLines } from './bank-accounts-view.js';
 
 function scrape(atIso: string, results: Record<string, unknown>): SystemEvent {
   return {
@@ -50,5 +50,21 @@ describe('COMPANY_OPTIONS / filledFields', () => {
 
   it('keeps only fields with a value', () => {
     expect(filledFields({ username: '', password: 'new' })).toEqual({ password: 'new' });
+  });
+});
+
+describe('loginLines', () => {
+  it('labels fields in the bank form order, unknown keys last', () => {
+    const login = { password: 'p', extra: 'x', id: '123', card6Digits: '654321' };
+    expect(loginLines(companyById('isracard'), login)).toEqual([
+      { label: 'ID number', value: '123' },
+      { label: 'Card last 6 digits', value: '654321' },
+      { label: 'Password', value: 'p' },
+      { label: 'extra', value: 'x' }
+    ]);
+  });
+
+  it('falls back to keys for a company not offered here', () => {
+    expect(loginLines(undefined, { email: 'a@b.c' })).toEqual([{ label: 'email', value: 'a@b.c' }]);
   });
 });

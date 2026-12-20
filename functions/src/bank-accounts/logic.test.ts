@@ -4,7 +4,8 @@ import {
   addAccount,
   maskValue,
   parseAddRequest,
-  parseRemoveRequest,
+  loginOf,
+  parseAccountIdRequest,
   parseStoredAccounts,
   parseUpdateLoginRequest,
   removeAccount,
@@ -150,7 +151,16 @@ describe('addAccount / updateLogin / removeAccount', () => {
     expectRequestError(() => removeAccount([isracard, max], 'nope'), 'not-found');
   });
 
-  it('parses a remove request', () => {
-    expect(parseRemoveRequest({ id: 'max_family' })).toEqual({ id: 'max_family' });
+  it('parses a request naming one account', () => {
+    expect(parseAccountIdRequest({ id: 'max_family' })).toEqual({ id: 'max_family' });
+    expectRequestError(() => parseAccountIdRequest({}), 'invalid-argument');
+  });
+
+  it('returns a copy of one account login, or not-found', () => {
+    const login = loginOf([isracard, max], 'max_family');
+    expect(login).toEqual({ username: 'family', password: 'secret-2' });
+    login.password = 'changed';
+    expect(max.credentials.password).toBe('secret-2');
+    expectRequestError(() => loginOf([max], 'nope'), 'not-found');
   });
 });

@@ -166,8 +166,8 @@ export function parseUpdateLoginRequest(data: unknown, accounts: StoredAccount[]
   return { id: account.id, credentials: readCredentials(body.credentials, company, false) };
 }
 
-/** Validates a removeBankAccount request: an account name. */
-export function parseRemoveRequest(data: unknown): RemoveBankAccountRequest {
+/** Validates a request that names one account (remove, reveal). */
+export function parseAccountIdRequest(data: unknown): RemoveBankAccountRequest {
   return { id: readAccountId(asObject(data)) };
 }
 
@@ -177,6 +177,11 @@ function findAccount(accounts: StoredAccount[], id: string): StoredAccount {
     throw new RequestError('not-found', `There is no account named ${id}.`);
   }
   return account;
+}
+
+/** One account's stored login fields, passwords included, for revealBankLogin. */
+export function loginOf(accounts: StoredAccount[], id: string): Record<string, string> {
+  return { ...findAccount(accounts, id).credentials };
 }
 
 /** The list with a new account appended. Names are unique: they key the account's data. */

@@ -5,6 +5,8 @@ import {
   type AddBankAccountRequest,
   type BankAccountSummary,
   type RemoveBankAccountRequest,
+  type RevealBankLoginRequest,
+  type RevealBankLoginResponse,
   type UpdateBankLoginRequest
 } from '../../../functions/src/bank-accounts/api.js';
 import { functions } from '../firebase/app.js';
@@ -25,3 +27,6 @@ export const updateBankLogin = (request: UpdateBankLoginRequest) =>
 /** Removes an account from scraping; its data already in Firestore stays. */
 export const removeBankAccount = (request: RemoveBankAccountRequest) =>
   call<RemoveBankAccountRequest, void>(BANK_ACCOUNT_FUNCTIONS.remove, request);
+/** One account's full login, passwords included; the function logs every call. */
+export const revealBankLogin = (request: RevealBankLoginRequest) =>
+  call<RevealBankLoginRequest, RevealBankLoginResponse>(BANK_ACCOUNT_FUNCTIONS.reveal, request);

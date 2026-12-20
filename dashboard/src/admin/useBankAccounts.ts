@@ -5,7 +5,8 @@ import { describeCallError } from './users-view.js';
 
 /**
  * Bank account list and actions for the Admin tab, built like useUsers: every action
- * reloads the list afterwards, and actions resolve to true on success.
+ * reloads the list afterwards, and actions resolve to true on success. `reveal` changes
+ * nothing, so it skips the reload and resolves to the login, or undefined on failure.
  */
 export function useBankAccounts() {
   const [accounts, setAccounts] = useState<BankAccountSummary[]>();
@@ -40,6 +41,15 @@ export function useBankAccounts() {
       run(() => service.addBankAccount({ id, companyId, credentials })),
     updateLogin: (id: string, credentials: Record<string, string>) =>
       run(() => service.updateBankLogin({ id, credentials })),
-    remove: (id: string) => run(() => service.removeBankAccount({ id }))
+    remove: (id: string) => run(() => service.removeBankAccount({ id })),
+    reveal: async (id: string): Promise<Record<string, string> | undefined> => {
+      setError(undefined);
+      try {
+        return await service.revealBankLogin({ id });
+      } catch (caught) {
+        setError(describeCallError(caught));
+        return undefined;
+      }
+    }
   };
 }

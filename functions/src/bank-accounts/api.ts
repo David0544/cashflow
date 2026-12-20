@@ -1,14 +1,15 @@
 // Contract of the admin-only bank account functions, shared with the dashboard
 // (dashboard/src/admin imports it). Kept free of imports so either side can compile it.
 //
-// Login passwords are write-only: requests carry them in, responses never carry them out.
+// Lists carry logins masked and never a password; a full login leaves the server only
+// through revealBankLogin, one account at a time, when an admin asks for it.
 
 /** One login field a bank's sign-in form asks for. */
 export interface LoginField {
   /** Key israeli-bank-scrapers expects in `credentials`. */
   key: string;
   label: string;
-  /** Typed into a password input and never shown back, not even masked. */
+  /** Typed into a password input, masked by default; never in the account list. */
   secret: boolean;
 }
 
@@ -91,10 +92,18 @@ export interface RemoveBankAccountRequest {
   id: string;
 }
 
+export interface RevealBankLoginRequest {
+  id: string;
+}
+
+/** Every stored login field of the account, by key, passwords included. */
+export type RevealBankLoginResponse = Record<string, string>;
+
 /** Names of the deployed callable functions, as the dashboard calls them. */
 export const BANK_ACCOUNT_FUNCTIONS = {
   list: 'listBankAccounts',
   add: 'addBankAccount',
   updateLogin: 'updateBankLogin',
-  remove: 'removeBankAccount'
+  remove: 'removeBankAccount',
+  reveal: 'revealBankLogin'
 } as const;
