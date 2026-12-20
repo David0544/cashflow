@@ -1,6 +1,7 @@
 // Pure: turns Vite env vars into a Firebase config. The web config is not a secret
 // (it only identifies the project); access is enforced by Auth and security rules.
 
+/** The four values the Firebase web SDK needs to find the project. */
 export interface FirebaseWebConfig {
   apiKey: string;
   authDomain: string;
@@ -15,7 +16,7 @@ const ENV_KEYS: Record<keyof FirebaseWebConfig, string> = {
   appId: 'VITE_FIREBASE_APP_ID'
 };
 
-// Fails at startup with the missing names, instead of an obscure Auth error later.
+/** Builds the config from VITE_FIREBASE_* variables. Fails at startup with the missing names, instead of an obscure Auth error later. */
 export function readFirebaseConfig(env: Record<string, string | undefined>): FirebaseWebConfig {
   const entries = Object.entries(ENV_KEYS).map(([key, name]) => [key, env[name]?.trim() ?? ''] as const);
   const missing = entries.filter(([, value]) => value === '').map(([key]) => ENV_KEYS[key as keyof FirebaseWebConfig]);

@@ -10,6 +10,10 @@ interface Props {
   onDelete: () => void;
 }
 
+/**
+ * One row of the user table: email, role dropdown, status badge, last sign-in, and
+ * Disable/Enable and Delete buttons. Your own row shows no controls.
+ */
 export function UserRow({ user, currentUid, busy, onRoleChange, onDisabledChange, onDelete }: Props) {
   const manageable = canManage(user, currentUid);
   const disabled = user.status === 'disabled';

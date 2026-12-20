@@ -6,6 +6,7 @@ interface Props {
   onAdd: (email: string, role: Role) => Promise<boolean>;
 }
 
+/** Email and role inputs with an Add button; clears the email after a successful add. */
 export function AddUserForm({ busy, onAdd }: Props) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('viewer');

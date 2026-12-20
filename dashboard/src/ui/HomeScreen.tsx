@@ -4,6 +4,7 @@ interface Props {
   user: SignedInUser;
 }
 
+/** Home tab: a greeting for now; the Overview content comes later. */
 export function HomeScreen({ user }: Props) {
   return (
     <main className="centered">

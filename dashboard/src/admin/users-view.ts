@@ -1,6 +1,7 @@
 // Pure display rules for the Admin tab. No Firebase or React imports; tested in Node.
 import type { UserStatus, UserSummary } from '../../../functions/src/users/api.js';
 
+/** Text shown in the status badge for each account status. */
 export const STATUS_LABELS: Record<UserStatus, string> = {
   invited: 'Invited',
   active: 'Active',

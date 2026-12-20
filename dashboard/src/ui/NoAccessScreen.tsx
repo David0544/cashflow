@@ -3,6 +3,7 @@ interface Props {
   onSignOut: () => void;
 }
 
+/** Shown to a signed-in account without a role: it can only sign out. */
 export function NoAccessScreen({ email, onSignOut }: Props) {
   return (
     <main className="centered">

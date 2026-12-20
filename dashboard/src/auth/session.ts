@@ -4,6 +4,7 @@ import { ROLES, type Role } from '../../../functions/src/users/api.js';
 
 export type { Role };
 
+/** The signed-in person as the screens need them. */
 export interface SignedInUser {
   uid: string;
   displayName: string;
@@ -11,6 +12,7 @@ export interface SignedInUser {
   role: Role;
 }
 
+/** Everything the app can be in, from the user's point of view; App.tsx picks a screen per status. */
 export type Session =
   | { status: 'loading' }
   | { status: 'signedOut' }
@@ -19,11 +21,13 @@ export type Session =
   // without a role. Security rules deny such accounts all data as well.
   | { status: 'noAccess'; email: string };
 
+/** Reads the `role` custom claim from a token; undefined when it is missing or unknown. */
 export function roleFromClaims(claims: Record<string, unknown>): Role | undefined {
   const role = claims.role;
   return typeof role === 'string' && (ROLES as readonly string[]).includes(role) ? (role as Role) : undefined;
 }
 
+/** Turns a Firebase user and its token claims into a Session. */
 export function toSession(
   user: { uid: string; displayName: string | null; email: string | null } | null,
   claims: Record<string, unknown>
@@ -39,6 +43,7 @@ export function toSession(
   return { status: 'signedIn', user: { uid: user.uid, displayName: user.displayName || email, email, role } };
 }
 
+/** Whether the user may change things (approve, edit); viewers only read. */
 export function canEdit(user: SignedInUser): boolean {
   return user.role === 'admin';
 }

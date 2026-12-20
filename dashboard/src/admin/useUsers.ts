@@ -12,6 +12,8 @@ export function useUsers() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
+  // Runs one action (or none, to just load), then reloads the list. While it runs, `busy`
+  // disables the buttons so two changes cannot overlap.
   const run = useCallback(async (action?: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
     setError(undefined);
@@ -27,6 +29,7 @@ export function useUsers() {
     }
   }, []);
 
+  // Load the list once when the Admin tab opens.
   useEffect(() => {
     void run();
   }, [run]);

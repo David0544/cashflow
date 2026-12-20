@@ -6,6 +6,7 @@ interface Props {
   currentUid: string;
 }
 
+/** Admin tab: the user table and the add-user form. `currentUid` marks your own row. */
 export function AdminScreen({ currentUid }: Props) {
   const { users, error, busy, add, setRole, setDisabled, remove } = useUsers();
 

@@ -9,6 +9,7 @@ interface Props {
   onSignOut: () => void;
 }
 
+/** Frame for a signed-in user: top bar with tabs, name and sign-out, and the current tab's screen. */
 export function Shell({ user, onSignOut }: Props) {
   const [tab, setTab] = useTab(user.role);
 

@@ -2,8 +2,10 @@
 // shared link keeps it.
 import type { Role } from './auth/session.js';
 
+/** Every tab the app has; each one maps to a screen in ui/Shell.tsx. */
 export type Tab = 'home' | 'admin';
 
+/** Text shown on each tab button. */
 export const TAB_LABELS: Record<Tab, string> = {
   home: 'Home',
   admin: 'Admin'
@@ -20,6 +22,7 @@ export function tabFromHash(hash: string, role: Role): Tab {
   return tabsFor(role).find((tab) => tab === name) ?? 'home';
 }
 
+/** The URL hash for a tab, e.g. "#/admin"; the inverse of tabFromHash. */
 export function hashFor(tab: Tab): string {
   return `#/${tab}`;
 }

@@ -3,6 +3,7 @@ import { NoAccessScreen } from './NoAccessScreen.js';
 import { Shell } from './Shell.js';
 import { SignInScreen } from './SignInScreen.js';
 
+/** Top-level screen switch: shows the screen that matches the session status. */
 export function App() {
   const { session, signInError, signIn, signOut } = useSession();
 

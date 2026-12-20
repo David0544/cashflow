@@ -3,8 +3,11 @@ import { GoogleAuthProvider, onIdTokenChanged, signInWithPopup, signOut as fireb
 import { auth } from '../firebase/app.js';
 import { describeSignInError, toSession, type Session } from './session.js';
 
-// onIdTokenChanged (not onAuthStateChanged) so a refreshed token with a new role
-// claim updates the session too.
+/**
+ * Calls onChange with the current session now and on every change: sign-in, sign-out and
+ * token refresh. Returns a function that stops listening. Uses onIdTokenChanged (not
+ * onAuthStateChanged) so a refreshed token with a new role claim updates the session too.
+ */
 export function watchSession(onChange: (session: Session) => void): () => void {
   return onIdTokenChanged(auth, async (user) => {
     const claims = user ? (await user.getIdTokenResult()).claims : {};
@@ -22,6 +25,7 @@ export async function signInWithGoogle(): Promise<string | undefined> {
   }
 }
 
+/** Signs out of the dashboard on this browser; watchSession then reports signedOut. */
 export function signOut(): Promise<void> {
   return firebaseSignOut(auth);
 }
