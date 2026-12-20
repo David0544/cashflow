@@ -1,5 +1,6 @@
 // Admin-only callable functions behind the dashboard's Admin tab. Each one checks the
 // caller, parses the request with the pure rules in logic.ts, then calls Firebase Auth.
+import '../setup.js';
 import { getAuth } from 'firebase-admin/auth';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import type { UserSummary } from './api.js';

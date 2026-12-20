@@ -146,6 +146,7 @@ Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.te
 
 * On Windows the Firebase CLI turns `/` in predeploy commands into `\`, so `npm run build -w @finance-lab/functions` fails; the hooks use the folder names (`-w functions`, `-w dashboard`).
 * The first functions deploy also needs a cleanup policy for the `gcf-artifacts` repo in me-west1 (set 2026-12-20: delete images older than 1 day, via `firebase functions:artifacts:setpolicy`); without it the deploy reports an error after the functions are created.
+* Functions must import `functions/src/setup.ts` first: ES module imports run before the importing file's own code, so a `setGlobalOptions` call in `index.ts` came too late for functions defined in imported modules, and the first Admin tab deploy (2026-12-20) put them in us-central1. They were moved to me-west1; the `gcf-artifacts` repo left in us-central1 has a 1-day cleanup policy, so it empties itself.
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`), so it must not depend on workspace packages; `gcp-build` is empty because `lib/` is compiled locally by the predeploy hook.
 
 * The Docker build context must be the repo root (the Dockerfile copies the root lockfile and `shared/`).
