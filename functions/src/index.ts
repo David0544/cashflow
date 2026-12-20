@@ -20,3 +20,4 @@ export const refuseSignUp = beforeUserCreated((event) => {
 
 export { addUser, deleteUser, listUsers, setUserDisabled, setUserRole } from './users/handlers.js';
 export { listSystemEvents, recordBuild } from './system/handlers.js';
+export { addBankAccount, listBankAccounts, removeBankAccount, updateBankLogin } from './bank-accounts/handlers.js';

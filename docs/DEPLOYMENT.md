@@ -23,6 +23,7 @@ QNAP: container "cashflow-scraper" ◀──────────────
 |---|---|---|
 | Firestore | `(default)`, Standard edition, me-west1 | Firebase project linked to the same GCP project (Blaze plan) |
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`; current config id `isracard_main` (Isracard needs `id`, `card6Digits`, `password`; `invertSign` not needed) |
+| Bank accounts service account | `bank-accounts-fn@cashflow-517913.iam.gserviceaccount.com` | Runs only the four bank account functions. Secret Accessor and Secret Version Manager on `BANK_CREDENTIALS` only; Firebase Authentication Viewer (project), for the admin check. No keys. The default compute account, which runs the other functions and Cloud Build, has no access to the secret |
 | Runtime service account | `cashflow-scraper-runtime@cashflow-517913.iam.gserviceaccount.com` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS` only; Artifact Registry Reader on `cloud-run-source-deploy` only. One JSON key, stored only on the NAS |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow`, tagged with the commit SHA; `latest` moves to each build that passes tests. Cleanup policies: Delete (older than 30 days) + Keep (5 most recent versions); Keep wins, so `latest` and the last 4 rollback targets always stay |
 | Cloud Build trigger | Push to `main`, config file `scraper-service/cloudbuild.yaml` | Runs typecheck, tests and the `nas-update.sh` test, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`; a failing step pushes nothing. No deploy step. Runs as the default compute service account |
@@ -86,7 +87,13 @@ One-time setup (Firebase Console, project `cashflow-517913`):
 2. **Google sign-in:** Authentication → Sign-in method → Google → Enable.
 3. **Identity Platform:** Authentication → Settings → upgrade to Firebase Authentication with Identity Platform (required for blocking functions; free at this scale; cannot be undone).
 4. **Users:** create each allowed account ahead of time with its role claim. Until the Admin tab exists: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>` (the CLI's own sign-in is enough; no `gcloud`). The account appears with no provider; Google attaches on first sign-in.
-5. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
+5. **Bank accounts service account** (before the first deploy of the bank account functions, which fails without it). Google Cloud Console, project `cashflow-517913`:
+   1. IAM & Admin → Service Accounts → Create service account. Name `bank-accounts-fn`; skip the optional role and user steps (no project roles there, no keys).
+   2. Security → Secret Manager → `BANK_CREDENTIALS` → Permissions → Grant access. Principal `bank-accounts-fn@cashflow-517913.iam.gserviceaccount.com`; roles **Secret Manager Secret Accessor** and **Secret Manager Secret Version Manager**.
+   3. IAM & Admin → IAM → Grant access. Same principal; role **Firebase Authentication Viewer** (reads the caller's account for the admin check).
+6. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
+
+Manage the scraper's bank and card logins from the Admin tab's Bank accounts section (add, change login, remove). Each change saves a new version of `BANK_CREDENTIALS` and destroys the older ones; the next scrape uses it. Logins can be written but never read back; the list shows a masked login and the last scrape result. A new account is verified only by its first scrape on the NAS (the cloud cannot log in to the banks, ADR-005).
 
 Manage users from the dashboard's Admin tab (add, change role, disable or enable, delete); the Firebase Console's Users page works too. A disabled or deleted user's open session ends within an hour.
 
@@ -129,6 +136,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID); admin, added user and stranger tests passed |
 | 16 | Dashboard Admin tab: list users (invited / active / disabled), add, change role, disable or enable, delete through admin-only Functions | Done 2026-12-20, tested |
 | 17 | System history in the Admin tab (`system_events`: builds via `recordBuild`, scraper starts and scrapes) and `IMAGE_VERSION` in the scraper image | Built 2026-12-20; deploy, push and first events pending |
+| 18 | Bank accounts in the Admin tab: list (masked), add, change login, remove, through admin-only Functions running as `bank-accounts-fn` (ADR-010) | Built 2026-12-20; service account setup, deploy and first test pending |
 
 ## Next Steps (as of 2026-12-20)
 

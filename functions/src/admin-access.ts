@@ -1,10 +1,10 @@
-// Pure checks shared by every admin-only callable function (users, system history).
+// Pure checks shared by every admin-only callable function (users, system history, bank accounts).
 // No Firebase imports, so they are unit-tested in admin-access.test.ts.
 
 /** A request the caller must fix; handlers turn it into an HttpsError with the same code. */
 export class RequestError extends Error {
   constructor(
-    readonly code: 'invalid-argument' | 'permission-denied' | 'failed-precondition',
+    readonly code: 'invalid-argument' | 'permission-denied' | 'failed-precondition' | 'not-found' | 'already-exists',
     message: string
   ) {
     super(message);
