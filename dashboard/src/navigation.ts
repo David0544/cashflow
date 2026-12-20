@@ -22,6 +22,16 @@ export function tabFromHash(hash: string, role: Role): Tab {
   return tabsFor(role).find((tab) => tab === name) ?? 'home';
 }
 
+/**
+ * Tabs to keep mounted: every tab opened so far plus the current one, limited to what the
+ * role may open. A tab is built on its first visit only and then kept (hidden) while
+ * another tab shows, so its data is not fetched again on every switch.
+ */
+export function openedTabs(previous: readonly Tab[], current: Tab, role: Role): Tab[] {
+  const allowed = tabsFor(role);
+  return allowed.filter((tab) => tab === current || previous.includes(tab));
+}
+
 /** The URL hash for a tab, e.g. "#/admin"; the inverse of tabFromHash. */
 export function hashFor(tab: Tab): string {
   return `#/${tab}`;

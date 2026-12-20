@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { SignedInUser } from '../auth/session.js';
-import { TAB_LABELS, tabsFor } from '../navigation.js';
+import { openedTabs, TAB_LABELS, tabsFor, type Tab } from '../navigation.js';
 import { useTab } from '../useTab.js';
 import { AdminScreen } from './admin/AdminScreen.js';
 import { HomeScreen } from './HomeScreen.js';
@@ -12,6 +13,9 @@ interface Props {
 /** Frame for a signed-in user: top bar with tabs, name and sign-out, and the current tab's screen. */
 export function Shell({ user, onSignOut }: Props) {
   const [tab, setTab] = useTab(user.role);
+  // Tabs opened so far stay mounted (hidden when not shown), so they keep their data.
+  const [opened, setOpened] = useState<Tab[]>([tab]);
+  useEffect(() => setOpened((previous) => openedTabs(previous, tab, user.role)), [tab, user.role]);
 
   return (
     <>
@@ -30,7 +34,16 @@ export function Shell({ user, onSignOut }: Props) {
         </span>
         <button onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'admin' ? <AdminScreen currentUid={user.uid} /> : <HomeScreen user={user} />}
+      {opened.includes('home') && (
+        <div hidden={tab !== 'home'}>
+          <HomeScreen user={user} />
+        </div>
+      )}
+      {opened.includes('admin') && (
+        <div hidden={tab !== 'admin'}>
+          <AdminScreen currentUid={user.uid} />
+        </div>
+      )}
     </>
   );
 }

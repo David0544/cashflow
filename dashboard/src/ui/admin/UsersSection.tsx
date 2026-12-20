@@ -1,14 +1,23 @@
-import { useUsers } from '../../admin/useUsers.js';
+import type { Role, UserSummary } from '../../../../functions/src/users/api.js';
 import { AddUserForm } from './AddUserForm.js';
 import { UserRow } from './UserRow.js';
 
 interface Props {
   currentUid: string;
+  users?: UserSummary[];
+  error?: string;
+  pending: boolean;
+  add: (email: string, role: Role) => Promise<boolean>;
+  setRole: (uid: string, role: Role) => void;
+  setDisabled: (uid: string, disabled: boolean) => void;
+  remove: (uid: string) => void;
 }
 
-/** Admin tab's Users section: the user table and the add-user form. `currentUid` marks your own row. */
-export function UsersSection({ currentUid }: Props) {
-  const { users, error, pending, add, setRole, setDisabled, remove } = useUsers();
+/**
+ * Admin tab's Users section: the user table and the add-user form. `currentUid` marks your
+ * own row. Data and actions come from AdminScreen.
+ */
+export function UsersSection({ currentUid, users, error, pending, add, setRole, setDisabled, remove }: Props) {
 
   return (
     <section>

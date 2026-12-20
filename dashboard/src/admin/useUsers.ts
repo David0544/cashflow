@@ -39,6 +39,7 @@ export function useUsers() {
     users,
     error,
     pending,
+    refresh: () => run(),
     add: (email: string, role: Role) => run(() => service.addUser({ email, role })),
     setRole: (uid: string, role: Role) => run(() => service.setUserRole({ uid, role })),
     setDisabled: (uid: string, disabled: boolean) => run(() => service.setUserDisabled({ uid, disabled })),
