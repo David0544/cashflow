@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserSummary } from '../../../functions/src/users/api.js';
-import { canManage, describeCallError, formatDateTime } from './users-view.js';
-
-describe('formatDateTime', () => {
-  it('formats a date and time', () => {
-    expect(formatDateTime('2026-12-20T12:02:00.000Z', 'UTC')).toBe('20/12/2026, 12:02');
-  });
-
-  it('shows a dash when there is no date', () => {
-    expect(formatDateTime(null)).toBe('—');
-  });
-});
+import { canManage, describeCallError } from './users-view.js';
 
 describe('canManage', () => {
   const user = { uid: 'u2' } as UserSummary;

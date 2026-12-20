@@ -1,51 +1,16 @@
-import { useUsers } from '../../admin/useUsers.js';
-import { AddUserForm } from './AddUserForm.js';
-import { UserRow } from './UserRow.js';
+import { SystemSection } from './SystemSection.js';
+import { UsersSection } from './UsersSection.js';
 
 interface Props {
   currentUid: string;
 }
 
-/** Admin tab: the user table and the add-user form. `currentUid` marks your own row. */
+/** Admin tab (admins only): system status and history first, then user management. */
 export function AdminScreen({ currentUid }: Props) {
-  const { users, error, pending, add, setRole, setDisabled, remove } = useUsers();
-
   return (
     <main className="page">
-      <h1>Users</h1>
-      <p className="muted">
-        Only these accounts can sign in. A new user is <em>invited</em> until their first Google sign-in.
-      </p>
-      {error && <p className="error">{error}</p>}
-      {users === undefined ? (
-        <p className="muted">{pending ? 'Loading…' : ''}</p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Last sign-in</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => (
-              <UserRow
-                key={user.uid}
-                user={user}
-                currentUid={currentUid}
-                pending={pending}
-                onRoleChange={(role) => setRole(user.uid, role)}
-                onDisabledChange={(disabled) => setDisabled(user.uid, disabled)}
-                onDelete={() => remove(user.uid)}
-              />
-            ))}
-          </tbody>
-        </table>
-      )}
-      <AddUserForm pending={pending} onAdd={add} />
+      <SystemSection />
+      <UsersSection currentUid={currentUid} />
     </main>
   );
 }

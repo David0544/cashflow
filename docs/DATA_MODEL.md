@@ -59,6 +59,23 @@ Date is always included because some sources reuse identifiers across installmen
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 
+### `system_events`
+
+History shown in the dashboard's Admin tab (System section): builds, scraper container starts and scrape runs. Kept forever (a few hundred documents a year); the Admin tab pages through it, 50 at a time. Read only through the admin-only `listSystemEvents` function. Types: `FirestoreSystemEventDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/system/api.ts`).
+
+**Document ID** — `build-<Cloud Build id>` for builds (a redelivered notification overwrites); auto ID otherwise.
+
+* `kind` (`build` | `container_start` | `scrape`)
+* `atIso` (string): when it happened (build or scrape finish, container start)
+* `imageVersion` (string | null): git commit; builds take it from the trigger's `COMMIT_SHA`, the scraper from its `IMAGE_VERSION` build argument
+* `ok` (boolean): build passed / every scrape config succeeded; always true for a start
+* `details` (map), by kind:
+  * `build`: `buildId`, `status` (Cloud Build final status), `failedStep` (first failed step id or null), `durationMs`, `logUrl` — written by the `recordBuild` function from Cloud Build's `cloud-builds` Pub/Sub notifications
+  * `container_start`: empty — written by the scraper when its server starts (image swap or NAS reboot)
+  * `scrape`: `startedAtIso`, `durationMs`, `results` (per config id: the `/run-scrape` result), `error` (when the run failed before any config) — written by the scraper after each run
+
+Composite indexes (`firestore.indexes.json`): `kind` + `atIso` desc (latest container start) and `kind` + `ok` + `atIso` desc (last successful scrape).
+
 ### `scrape_state`
 
 One document per account config (`scrape_state/{configId}`), written after that config's results are fully persisted. Drives where its next scrape starts.

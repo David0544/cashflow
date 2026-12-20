@@ -1,5 +1,6 @@
 import { ROLES, type Role, type UserSummary } from '../../../../functions/src/users/api.js';
-import { canManage, formatDateTime, STATUS_LABELS } from '../../admin/users-view.js';
+import { canManage, STATUS_LABELS } from '../../admin/users-view.js';
+import { formatDateTime } from '../../format.js';
 
 interface Props {
   user: UserSummary;

@@ -1,3 +1,4 @@
+import type { ScrapeConfigResult } from '@finance-lab/shared';
 import type { AccountScraperConfig } from './config.js';
 import type { PersistSummary } from './firestore.js';
 import { ScrapeWindowConfig, resolveStartDate } from './scrape-window.js';
@@ -20,9 +21,8 @@ export interface RunScrapeDeps {
   now(): Date;
 }
 
-export type ConfigRunResult =
-  | ({ status: 'ok'; startDate: string } & PersistSummary)
-  | { status: 'error'; message: string };
+// Same shape as stored in scrape events, so a run's results go to system_events as-is.
+export type ConfigRunResult = ScrapeConfigResult;
 
 // Configs run sequentially to keep Chromium memory predictable, and one failing config
 // never stops the rest. Its scrape state is left alone so the next run covers the gap.

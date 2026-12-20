@@ -42,5 +42,8 @@ WORKDIR /workspace/scraper-service
 
 ENV NODE_ENV=production
 ENV PORT=8080
+# Git commit of this build, recorded in the Admin tab's history (system_events).
+ARG IMAGE_VERSION=
+ENV IMAGE_VERSION=$IMAGE_VERSION
 
 CMD ["node", "dist/index.js"]

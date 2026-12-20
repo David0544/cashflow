@@ -128,6 +128,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
 | 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID); admin, added user and stranger tests passed |
 | 16 | Dashboard Admin tab: list users (invited / active / disabled), add, change role, disable or enable, delete through admin-only Functions | Done 2026-12-20, tested |
+| 17 | System history in the Admin tab (`system_events`: builds via `recordBuild`, scraper starts and scrapes) and `IMAGE_VERSION` in the scraper image | Built 2026-12-20; deploy, push and first events pending |
 
 ## Next Steps (as of 2026-12-20)
 
@@ -147,6 +148,7 @@ Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.te
 * On Windows the Firebase CLI turns `/` in predeploy commands into `\`, so `npm run build -w @finance-lab/functions` fails; the hooks use the folder names (`-w functions`, `-w dashboard`).
 * The first functions deploy also needs a cleanup policy for the `gcf-artifacts` repo in me-west1 (set 2026-12-20: delete images older than 1 day, via `firebase functions:artifacts:setpolicy`); without it the deploy reports an error after the functions are created.
 * Functions must import `functions/src/setup.ts` first: ES module imports run before the importing file's own code, so a `setGlobalOptions` call in `index.ts` came too late for functions defined in imported modules, and the first Admin tab deploy (2026-12-20) put them in us-central1. They were moved to me-west1; the `gcf-artifacts` repo left in us-central1 has a 1-day cleanup policy, so it empties itself.
+* A test run sometimes fails every file at `describe` ("reading 'config'") right after files were edited, even with the module cache off; running it again passes, and it never happened in Cloud Build. Cause not found (no editor test runner is involved).
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`), so it must not depend on workspace packages; `gcp-build` is empty because `lib/` is compiled locally by the predeploy hook.
 
 * The Docker build context must be the repo root (the Dockerfile copies the root lockfile and `shared/`).

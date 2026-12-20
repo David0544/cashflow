@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertActiveAdmin,
   assertNotSelf,
   parseAddUser,
   parseDeleteUser,
   parseSetUserDisabled,
   parseSetUserRole,
-  RequestError,
   toUserSummary,
   type AuthUserLike
 } from './logic.js';
+import { RequestError } from '../admin-access.js';
 
 function codeOf(action: () => unknown): string | undefined {
   try {
@@ -50,20 +49,6 @@ describe('other request parsers', () => {
     expect(codeOf(() => parseSetUserRole({ uid: '', role: 'admin' }))).toBe('invalid-argument');
     expect(codeOf(() => parseSetUserDisabled({ uid: 'u1', disabled: 'yes' }))).toBe('invalid-argument');
     expect(codeOf(() => parseDeleteUser({}))).toBe('invalid-argument');
-  });
-});
-
-describe('assertActiveAdmin', () => {
-  it('accepts an enabled admin', () => {
-    expect(codeOf(() => assertActiveAdmin({ disabled: false, customClaims: { role: 'admin' } }))).toBeUndefined();
-  });
-
-  it.each([
-    { disabled: false, customClaims: { role: 'viewer' } },
-    { disabled: false, customClaims: undefined },
-    { disabled: true, customClaims: { role: 'admin' } }
-  ])('refuses %j', (caller) => {
-    expect(codeOf(() => assertActiveAdmin(caller))).toBe('permission-denied');
   });
 });
 

@@ -1,6 +1,7 @@
 import {
   FirestoreAccountDoc,
   FirestoreScrapeStateDoc,
+  FirestoreSystemEventDoc,
   FirestoreTransactionDoc,
   buildAccountDocId,
   normalizeTransactions
@@ -190,4 +191,9 @@ export async function recordScrapeSuccess(params: {
     { ...state, updatedAt: FieldValue.serverTimestamp() },
     { merge: true }
   );
+}
+
+/** Adds one entry to the Admin tab's history (`system_events`, auto ID). */
+export async function recordSystemEvent(event: FirestoreSystemEventDoc): Promise<void> {
+  await db.collection('system_events').add(event);
 }

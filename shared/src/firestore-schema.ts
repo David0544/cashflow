@@ -53,3 +53,52 @@ export interface FirestoreInsightDoc {
   createdAtIso: string;
   periodKey: string;
 }
+
+// Stored in `system_events/{autoId}`: one history of builds, scraper container starts and
+// scrape runs, shown in the dashboard's Admin tab. Kept forever (a few hundred a year).
+// The functions keep a copy of these shapes in functions/src/system/api.ts.
+export type SystemEventKind = 'build' | 'container_start' | 'scrape';
+
+interface SystemEventBase {
+  // When it happened: a build's or scrape's finish time, a container's start time.
+  atIso: string;
+  // Git commit the event belongs to; null when unknown (e.g. a local run).
+  imageVersion: string | null;
+  // Whether it succeeded; queried to find the last successful scrape.
+  ok: boolean;
+}
+
+export interface BuildEventDetails {
+  buildId: string;
+  // Cloud Build's final status: SUCCESS, FAILURE, TIMEOUT, CANCELLED, ...
+  status: string;
+  // Id of the first step that failed, e.g. "test"; null when none did.
+  failedStep: string | null;
+  durationMs: number | null;
+  logUrl: string | null;
+}
+
+export type ScrapeConfigResult =
+  | {
+      status: 'ok';
+      startDate: string;
+      accountsUpdated: number;
+      transactionsUpserted: number;
+      transactionsSkipped: number;
+      stalePendingRemoved: number;
+    }
+  | { status: 'error'; message: string };
+
+export interface ScrapeEventDetails {
+  startedAtIso: string;
+  durationMs: number;
+  // Per bank/card config id.
+  results: Record<string, ScrapeConfigResult>;
+  // Set when the run failed before any config ran (e.g. credentials could not be read).
+  error?: string;
+}
+
+export type FirestoreSystemEventDoc =
+  | (SystemEventBase & { kind: 'build'; details: BuildEventDetails })
+  | (SystemEventBase & { kind: 'container_start'; details: Record<string, never> })
+  | (SystemEventBase & { kind: 'scrape'; details: ScrapeEventDetails });

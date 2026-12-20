@@ -8,14 +8,6 @@ export const STATUS_LABELS: Record<UserStatus, string> = {
   disabled: 'Disabled'
 };
 
-/** Short date and time, e.g. "20/12/2026, 14:02"; "—" when there is none. */
-export function formatDateTime(iso: string | null, timeZone?: string): string {
-  if (!iso) {
-    return '—';
-  }
-  return new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone });
-}
-
 /**
  * Whether the current admin may change this row. The functions refuse changes to your
  * own account; hiding the controls here only avoids a pointless error.

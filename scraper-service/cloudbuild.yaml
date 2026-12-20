@@ -20,6 +20,8 @@ steps:
       - build
       - -f
       - scraper-service/Dockerfile
+      - --build-arg
+      - IMAGE_VERSION=$COMMIT_SHA
       - -t
       - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:$COMMIT_SHA
       - -t

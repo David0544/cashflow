@@ -9,16 +9,7 @@ import {
   type SetUserRoleRequest,
   type UserSummary
 } from './api.js';
-
-/** A request the caller must fix; handlers turn it into an HttpsError with the same code. */
-export class RequestError extends Error {
-  constructor(
-    readonly code: 'invalid-argument' | 'permission-denied' | 'failed-precondition',
-    message: string
-  ) {
-    super(message);
-  }
-}
+import { RequestError } from '../admin-access.js';
 
 /** The parts of an Auth user record these rules read (matches firebase-admin's UserRecord). */
 export interface AuthUserLike {
@@ -95,17 +86,6 @@ export function parseSetUserDisabled(data: unknown): SetUserDisabledRequest {
 /** Validates a deleteUser request: target uid. */
 export function parseDeleteUser(data: unknown): DeleteUserRequest {
   return { uid: readUid(asObject(data)) };
-}
-
-/**
- * Throws unless the caller's current account is an enabled admin. Checked against the
- * account itself, not the token's copy of the claim, which can be up to an hour old: a
- * demoted or disabled admin loses access immediately.
- */
-export function assertActiveAdmin(caller: Pick<AuthUserLike, 'disabled' | 'customClaims'>): void {
-  if (caller.disabled || caller.customClaims?.role !== 'admin') {
-    throw new RequestError('permission-denied', 'Only an admin can manage users.');
-  }
 }
 
 /**
