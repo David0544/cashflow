@@ -103,6 +103,8 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 
 * Dashboard sign-in (2026-12-20): an account pre-created with `firebase auth:import` (email, `emailVerified`, `role` claim, no provider) kept its UID and role when its owner first signed in with Google; Google was attached as its provider.
 * Dashboard access and Admin tab (2026-12-20, tested by the user): admin signs in and manages users; a user added from the Admin tab signs in with Google; an unlisted Google account is refused and no account is created for it.
+* Bank accounts in the Admin tab (2026-12-20, tested by the user): deployed with the functions running as `bank-accounts-fn` (Secret Accessor and Secret Version Manager on `BANK_CREDENTIALS`, Firebase Authentication Viewer on the project); `isracard_main` listed with a masked login.
+* `recordBuild` skips builds without a trigger (2026-12-20): the two `firebase deploy` builds before the fix appear in the history without a version; deploys after it should add none.
 
 * Local live scrape from the dev PC (`scraper-service/scripts/local-scrape.mjs`): 3 cards, purchases negative, so no `invertSign`.
 * Cloud Run: secret and Firestore access work; Isracard navigation fails (IP block).
@@ -135,8 +137,8 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
 | 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID); admin, added user and stranger tests passed |
 | 16 | Dashboard Admin tab: list users (invited / active / disabled), add, change role, disable or enable, delete through admin-only Functions | Done 2026-12-20, tested |
-| 17 | System history in the Admin tab (`system_events`: builds via `recordBuild`, scraper starts and scrapes) and `IMAGE_VERSION` in the scraper image | Built 2026-12-20; deploy, push and first events pending |
-| 18 | Bank accounts in the Admin tab: list (masked), show, add, change login, remove, through admin-only Functions running as `bank-accounts-fn` (ADR-010) | Built 2026-12-20; service account setup, deploy and first test pending |
+| 17 | System history in the Admin tab (`system_events`: builds via `recordBuild`, scraper starts and scrapes) and `IMAGE_VERSION` in the scraper image | Deployed 2026-12-20; build events verified (`7c4c7fa`). First start and scrape events expected 2026-12-21 05:00 and 06:00 |
+| 18 | Bank accounts in the Admin tab: list (masked), show, add, change login, remove, through admin-only Functions running as `bank-accounts-fn` (ADR-010) | Deployed and tested by the user 2026-12-20 (`bank-accounts-fn` created with its three grants). First scrape of an account added from the tab expected 2026-12-21 06:00 |
 
 ## Next Steps (as of 2026-12-20)
 
