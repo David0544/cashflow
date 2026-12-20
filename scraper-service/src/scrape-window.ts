@@ -11,7 +11,7 @@ export interface ScrapeWindowConfig {
 }
 
 export const DEFAULT_SCRAPE_WINDOW: ScrapeWindowConfig = {
-  overlapDays: 14,
+  overlapDays: 7,
   firstRunLookbackDays: 60,
   maxLookbackDays: 365
 };

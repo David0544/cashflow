@@ -64,7 +64,7 @@ Manual run: `curl -X POST http://127.0.0.1:8090/run-scrape`. Logs: `docker logs 
 
 Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot), then `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`.
 
-QNAP's cron counts `*/3` in the day-of-month field from 0, so this runs on days 3, 6, 9, …, 30 (not 1, 4, 7, …); a month boundary gives a 4-day gap, which the 14-day scrape overlap absorbs.
+QNAP's cron counts `*/3` in the day-of-month field from 0, so this runs on days 3, 6, 9, …, 30 (not 1, 4, 7, …); a month boundary gives a 4-day gap, which the 7-day scrape overlap absorbs. The overlap was 14 days until 2026-12-20, so the runs recorded below start 14 days back.
 
 ```
 0 6 */3 * * (date; /sbin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1

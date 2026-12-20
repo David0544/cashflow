@@ -36,6 +36,6 @@ These apply if the image is deployed to Cloud Run again; the Cloud Run service w
 * **Memory:** `--memory 2Gi` for Chromium (see ADR-001).
 * **Runtime identity:** the service account needs Secret Manager accessor on `BANK_CREDENTIALS` and Firestore write access. The project ID comes from the metadata server; `GOOGLE_CLOUD_PROJECT` is only needed to override it (e.g. local runs).
 * **Schedule:** frequency is the Cloud Scheduler cron (e.g. `0 6 */3 * *` for roughly every 3 days). It does not affect coverage: each run scrapes from the account's last success minus the overlap, so irregular gaps are filled.
-* **Scrape range env vars (optional):** `SCRAPE_OVERLAP_DAYS` (14), `SCRAPE_FIRST_RUN_LOOKBACK_DAYS` (60), `SCRAPE_MAX_LOOKBACK_DAYS` (365). Invalid values stop the container at startup.
+* **Scrape range env vars (optional):** `SCRAPE_OVERLAP_DAYS` (7), `SCRAPE_FIRST_RUN_LOOKBACK_DAYS` (60), `SCRAPE_MAX_LOOKBACK_DAYS` (365). Invalid values stop the container at startup.
 * **Manual runs:** `/run-scrape` takes no parameters, so a manual trigger (e.g. a dashboard button that runs the Cloud Scheduler job immediately) behaves exactly like a scheduled one.
 * **Puppeteer image:** the Dockerfile base image tag must equal the puppeteer version pinned by `israeli-bank-scrapers`; bump both together.

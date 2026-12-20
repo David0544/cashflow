@@ -12,7 +12,7 @@ describe('resolveStartDate', () => {
   it('starts the overlap period before the last successful run', () => {
     const start = resolveStartDate('2026-12-13T06:00:00.000Z', NOW, DEFAULT_SCRAPE_WINDOW);
 
-    expect(start.toISOString()).toBe('2026-11-29T06:00:00.000Z');
+    expect(start.toISOString()).toBe('2026-12-06T06:00:00.000Z');
   });
 
   it('uses the first-run lookback when the account was never scraped', () => {
@@ -36,7 +36,7 @@ describe('resolveStartDate', () => {
   it('never shrinks the window below the overlap for a future timestamp', () => {
     const start = resolveStartDate('2027-03-01T00:00:00.000Z', NOW, DEFAULT_SCRAPE_WINDOW);
 
-    expect(start.toISOString()).toBe('2026-12-02T06:00:00.000Z');
+    expect(start.toISOString()).toBe('2026-12-09T06:00:00.000Z');
   });
 });
 
@@ -47,8 +47,8 @@ describe('readScrapeWindowConfig', () => {
 
   it('reads overrides from env vars', () => {
     expect(
-      readScrapeWindowConfig({ SCRAPE_OVERLAP_DAYS: '7', SCRAPE_FIRST_RUN_LOOKBACK_DAYS: ' 90 ' })
-    ).toEqual({ ...DEFAULT_SCRAPE_WINDOW, overlapDays: 7, firstRunLookbackDays: 90 });
+      readScrapeWindowConfig({ SCRAPE_OVERLAP_DAYS: '10', SCRAPE_FIRST_RUN_LOOKBACK_DAYS: ' 90 ' })
+    ).toEqual({ ...DEFAULT_SCRAPE_WINDOW, overlapDays: 10, firstRunLookbackDays: 90 });
   });
 
   it('rejects non-positive, fractional, and inconsistent values', () => {

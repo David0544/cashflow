@@ -61,7 +61,7 @@ describe('runScrape', () => {
 
     expect(d.scrapeAccount).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'leumi_main' }),
-      new Date('2026-11-29T06:00:00.000Z')
+      new Date('2026-12-06T06:00:00.000Z')
     );
     expect(results.max_card).toMatchObject({ startDate: '2026-10-17T06:00:00.000Z' });
   });

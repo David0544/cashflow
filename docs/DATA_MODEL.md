@@ -68,7 +68,7 @@ One document per account config (`scrape_state/{configId}`), written after that 
 * `lastStartDateIso` (string): range start that scrape used, for debugging gaps
 * `updatedAt` (timestamp)
 
-Next start date = `lastSuccessAtIso` − overlap (default 14 days), or now − first-run lookback (default 60 days) when there is no state, capped at now − max lookback (default 365 days).
+Next start date = `lastSuccessAtIso` − overlap (default 7 days), or now − first-run lookback (default 60 days) when there is no state, capped at now − max lookback (default 365 days).
 
 ### `merchant_rules`
 
