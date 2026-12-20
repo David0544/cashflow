@@ -3,7 +3,14 @@
 # Nothing real is touched: the fake only writes text files in a temp folder
 # ($TMPDIR/nas-update-test, reused each run). "Containers" and "images" are just lines there.
 # Run: bash scraper-service/scripts/nas-update.test.sh (Git Bash on Windows). Exits 1 on any failure.
+#
+# How it works: a fake `docker` script is put first on PATH, so nas-update.sh calls it
+# instead of the real one. Each test case sets a few variables describing the NAS
+# (which image is running, which images start correctly), runs the update script,
+# and compares its exit code and the docker calls it made with what is expected.
 set -u
+
+# --- Setup: temp folder, fake key file ----------------------------------------
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="${TMPDIR:-/tmp}/nas-update-test"
@@ -11,8 +18,14 @@ SRC="$HERE/nas-update.sh"
 mkdir -p "$WORK/bin"
 : > "$WORK/key.json"
 
-# Fake docker. $STATE holds the container's image ID, or "none" if there is no container.
+# --- Fake docker -------------------------------------------------------------
+# $STATE holds the container's image ID, or "none" if there is no container.
 # $LOG records the calls that matter: run <image>, rmi <id>, logout.
+# Its behaviour comes from the test case's variables:
+#   NEW        image ID the pull produces (`docker image inspect`)
+#   RUNNING    whether the existing container is running (`docker inspect ... State`)
+#   READY_IDS  image IDs that start correctly; others never print the ready line
+#   FAIL_PULL  1 = `docker pull` fails
 cat > "$WORK/bin/docker" <<'EOF'
 #!/bin/sh
 cur=$(cat "$STATE")
@@ -41,12 +54,17 @@ esac
 EOF
 chmod +x "$WORK/bin/docker"
 
-# Same script, but with the test key path and no 1s waits.
+# --- Script under test -------------------------------------------------------
+# A copy of nas-update.sh with the test key path and no 1s waits (so a failed start
+# takes no time instead of 30 seconds).
 sed -e "s#/share/cashflow-secrets/gcp-key.json#$WORK/key.json#" -e 's/sleep 1/:/' "$SRC" > "$WORK/nas-update.sh"
 
+# --- Test runner ------------------------------------------------------------
 pass=0
 fail=0
-# check <name> <expected exit> <expected log, ;-separated> <env...> [-- tag]
+# check <name> <expected exit> <expected calls, ;-separated> <VAR=value...> [-- tag]
+# PREV is the image the container runs before the update (empty = no container).
+# Every case must also log out of the registry at least once.
 check() {
   name="$1"; want_exit="$2"; want_log="$3"; shift 3
   envs=(); tag=()
@@ -54,11 +72,13 @@ check() {
     if [ "$1" = "--" ]; then shift; tag=("$@"); break; fi
     envs+=("$1"); shift
   done
+  # Reset: empty call log, container state from PREV.
   : > "$WORK/log"
   env "${envs[@]}" STATE="$WORK/state" sh -c 'echo "${PREV:-none}" > "$STATE"'
   out=$(env PATH="$WORK/bin:$PATH" LOG="$WORK/log" STATE="$WORK/state" "${envs[@]}" \
         sh "$WORK/nas-update.sh" "${tag[@]}" 2>&1)
   got_exit=$?
+  # Logouts are checked separately: the script may log out once or twice (trap).
   got_log=$(grep -v '^logout$' "$WORK/log" | paste -sd ';' -)
   logged_out=$(grep -c '^logout$' "$WORK/log")
   if [ "$got_exit" = "$want_exit" ] && [ "$got_log" = "$want_log" ] && [ "$logged_out" -ge 1 ]; then
@@ -73,6 +93,8 @@ check() {
   fi
 }
 
+# --- Test cases ---------------------------------------------------------------
+#      name                         exit  expected calls               NAS state
 check "already up to date"         0 ""                            NEW=sha256:B PREV=sha256:B RUNNING=true  READY_IDS=sha256:B
 check "same image, stopped"        0 "run sha256:B"                NEW=sha256:B PREV=sha256:B RUNNING=false READY_IDS=sha256:B
 check "new image starts"           0 "run sha256:B;rmi sha256:A"   NEW=sha256:B PREV=sha256:A RUNNING=true  READY_IDS="sha256:A sha256:B"

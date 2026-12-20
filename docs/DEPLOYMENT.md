@@ -102,7 +102,22 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first automatic run and first real image swap pending |
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
-| 14 | Genkit categorization flows, web dashboard | Categorizer built and unit-tested (local CLI, ADR-007); next: first real run, then automation. Dashboard not started |
+| 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet. Dashboard not started |
+
+## Next Steps (as of 2026-12-20)
+
+Pick up here in a new session. The user runs anything that needs their Google sign-in, the NAS or the GCP Console, and pastes the output back.
+
+1. **Check the first automatic NAS runs** (File Station → `cashflow-secrets`, SSH is off):
+   * `update.log`: daily 05:00 entries since 2026-12-18. After the a0f1035 push the image probably changed (shared gained the category list), so one entry should read `now runs ...:latest`: the first real image swap. If so, record it under Verified and mark 11a fully done.
+   * `run.log`: first automatic scrape on 2026-12-19 06:00, expect `"status":"ok"`. If so, mark 7 fully done.
+2. **First real categorizer run** (one-time setup in `categorizer/README.md`: enable the Vertex AI API, install the Google Cloud CLI, `gcloud auth application-default login`, quota project). Then `npm run categorize -w categorizer -- --dry-run --limit 10` and review the categories. If Vertex rejects `gemini-4-hydrogen` (not in Genkit 1.45's model list), set `CATEGORIZER_MODEL=gemini-3.8-flash`.
+3. **Save categories** for all existing transactions (run without `--dry-run`).
+4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
+5. **Merchant rules** (`merchant_rules` collection, DATA_MODEL.md) checked before the model, then **automate** categorization after each scrape (options discussed: Firebase Function on a `scrape_state` write, or a NAS cron step).
+6. **Dashboard**, then the "scrape now" button (step 13).
+
+Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.test.sh` were syntax-checked but the test was not run locally; Cloud Build runs it on push.
 
 ## Gotchas Learned
 
@@ -111,3 +126,8 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 * TypeScript 7's `tsc` cannot run on the Puppeteer image's Node 20, hence the two-stage Dockerfile.
 * Console-created service account IDs derive from the display name (`cashflow-scraper-runtime`, not `scraper-runtime`).
 * A Cloud Run service created as "continuously deploy from a repository" owns its own build trigger; create services from an existing image instead.
+* Claude Code's safety check blocks commands that run `nas-update.sh` (it contains `docker rm`), so the user runs `nas-update.test.sh` locally when a local run is needed.
+* Adding a new npm workspace: run a plain `npm install` first; `npm install -w <new>` before that fails with "Cannot read properties of null (reading 'location')".
+* Genkit flows' inferred types reference Genkit's nested Zod copy, so `declaration: true` fails (TS2883); `categorizer/tsconfig.json` and `tsconfig.test.json` turn declarations off.
+* Once, every test file failed at `describe` with "Cannot read properties of undefined (reading 'config')": a corrupted `node_modules/.vitest-cache`. `npx vitest run --no-cache` confirms it; moving that folder away fixes it.
+* The scraper's Dockerfile copies only the `shared` and `scraper-service` package files; `npm ci` still succeeds with the `categorizer` workspace missing and keeps Genkit out of the image (checked 2026-12-17).
