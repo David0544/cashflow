@@ -82,13 +82,13 @@ Deployed from the dev PC with the Firebase CLI (`firebase.json`, `.firebaserc` a
 
 One-time setup (Firebase Console, project `cashflow-517913`):
 
-1. **Web app:** Project settings → Your apps → Add app → Web (no Hosting checkbox needed), or `firebase apps:create web cashflow-dashboard`. Put its config in `dashboard/.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`); `firebase apps:sdkconfig web <appId>` prints the values. The web config identifies the project and is not a secret.
+1. **Web app** (done 2026-12-20: `cashflow-dashboard`, config committed in `dashboard/.env`): Project settings → Your apps → Add app → Web (no Hosting checkbox needed), or `firebase apps:create web cashflow-dashboard`. Put its config in `dashboard/.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`); `firebase apps:sdkconfig web <appId>` prints the values. The web config identifies the project and is not a secret.
 2. **Google sign-in:** Authentication → Sign-in method → Google → Enable.
 3. **Identity Platform:** Authentication → Settings → upgrade to Firebase Authentication with Identity Platform (required for blocking functions; free at this scale; cannot be undone).
-4. **Allowlist:** Firestore → collection `config`, document `access`, field `users` (map): `<email>` → `admin` or `viewer`.
+4. **First admin:** Firestore → Start collection `allowed_users` → Document ID = your email in lowercase → field `role` (string) = `admin`. Add a viewer the same way with `viewer`, or later from the Admin tab.
 5. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
 
-Change access: edit `config/access` (applies at the next sign-in). Remove someone now: delete their entry, then `npm run revoke-access -w functions -- <email>` (needs `gcloud auth application-default login`; their session ends within an hour).
+Change access: edit `allowed_users` (applies at the next sign-in). Remove someone now: delete their document, then `npm run revoke-access -w functions -- <email>` (needs `gcloud auth application-default login`; their session ends within an hour).
 
 Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173` against the real project (`localhost` is an authorized Auth domain by default).
 
@@ -134,8 +134,9 @@ Pick up here in a new session. The user runs anything that needs their Google si
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
 5. **Dashboard step 1 (step 15):** console setup and deploy, see "Dashboard and Functions" above; then test sign-in with the admin email, the viewer email and an unlisted account (must be refused, and no user created under Authentication → Users).
-6. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
-7. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
+6. **Admin tab:** admin-only callable functions to list, add, change role (sets the claim and ends sessions) and remove users (clears the claim, ends sessions, deletes the Auth account); guard against removing or demoting yourself or the last admin; logic in plain tested modules.
+7. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
+8. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
 
 Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.test.sh` were syntax-checked but the test was not run locally; Cloud Build runs it on push.
 

@@ -17,7 +17,7 @@
    * Google sign-in limited to an allowlist with `admin` and `viewer` roles (ADR-008). Reads Firestore directly under security rules; never writes.
    * UI components only render; session state, role checks and config parsing live in plain modules (`dashboard/src/auth/session.ts`, `dashboard/src/firebase/config.ts`) with unit tests.
 5. **Cloud Functions (`functions/`, me-west1)**
-   * Blocking functions `allowListedSignUp` / `allowListedSignIn` enforce the allowlist and set the role claim. Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
+   * Blocking functions `allowListedSignUp` / `allowListedSignIn` enforce the allowlist and set the role claim. Next: admin-only user management for the Admin tab (list, add, change role, remove). Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
 
 ## End-to-End Flow
 

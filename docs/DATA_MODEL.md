@@ -59,11 +59,14 @@ Date is always included because some sources reuse identifiers across installmen
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 
-### `config/access`
+### `allowed_users`
 
-Who may sign in to the dashboard (ADR-008). Read only by the blocking functions with the Admin SDK; security rules deny browsers. Edited by hand in the Firebase Console.
+Who may sign in to the dashboard (ADR-008). Read and written only server-side (blocking functions, later the admin-only user management functions); security rules deny browsers.
 
-* `users` (map): lowercase email → role, `admin` (view and approve changes) or `viewer` (read-only). Entries with any other role are ignored; a missing document refuses everyone.
+**Document ID** — the email, trimmed and lowercased.
+
+* `role` (`admin` | `viewer`): `admin` views and approves changes, `viewer` is read-only. Any other value counts as not allowed. Copied to the user's `role` custom claim at each sign-in.
+* `addedBy`, `addedAtIso`, `updatedBy`, `updatedAtIso` (strings, optional): set by the Admin tab; absent on the first admin, which is added by hand in the Firebase Console.
 
 ### `scrape_state`
 
