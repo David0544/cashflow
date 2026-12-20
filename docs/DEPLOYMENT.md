@@ -88,11 +88,13 @@ One-time setup (Firebase Console, project `cashflow-517913`):
 4. **Users:** create each allowed account ahead of time with its role claim. Until the Admin tab exists: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>` (the CLI's own sign-in is enough; no `gcloud`). The account appears with no provider; Google attaches on first sign-in.
 5. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
 
-Remove someone: delete the account in Authentication → Users, or keep it and run `npm run revoke-access -w functions -- <email>` (clears the role, needs `gcloud auth application-default login`); an open session ends within an hour.
+Suspend someone: Authentication → Users → ⋮ → Disable account (Enable undoes it). Remove someone: Delete account. Either way an open session ends within an hour.
 
 Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173` against the real project (`localhost` is an authorized Auth domain by default).
 
 ## Verified
+
+* Dashboard sign-in (2026-12-20): an account pre-created with `firebase auth:import` (email, `emailVerified`, `role` claim, no provider) kept its UID and role when its owner first signed in with Google; Google was attached as its provider.
 
 * Local live scrape from the dev PC (`scraper-service/scripts/local-scrape.mjs`): 3 cards, purchases negative, so no `invertSign`.
 * Cloud Run: secret and Firestore access work; Isracard navigation fails (IP block).
@@ -123,7 +125,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
-| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Deployed 2026-12-20 (Identity Platform upgraded, Google sign-in on, admin account pre-created); switched to pre-created accounts with a role claim, admin sign-in test pending |
+| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID) and admin signed in. Viewer and stranger tests pending |
 
 ## Next Steps (as of 2026-12-20)
 

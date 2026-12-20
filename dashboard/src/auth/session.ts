@@ -1,6 +1,6 @@
 // Pure session logic: no Firebase or React imports, so it is unit-tested in Node.
 
-// Kept in sync by hand with functions/src/access.ts.
+// Roles live in each account's `role` custom claim, set by an admin (ADR-008).
 export const ROLES = ['admin', 'viewer'] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -12,10 +12,10 @@ export interface SignedInUser {
 
 export type Session =
   | { status: 'loading' }
-  | { status: 'signedOut'; error?: string }
+  | { status: 'signedOut' }
   | { status: 'signedIn'; user: SignedInUser }
-  // Signed in but without a usable role claim, e.g. a session that started before the
-  // role was revoked. The blocking functions normally prevent this.
+  // Signed in to an account without a usable role claim, e.g. one an admin created
+  // without a role. Security rules deny such accounts all data as well.
   | { status: 'noAccess'; email: string };
 
 export function roleFromClaims(claims: Record<string, unknown>): Role | undefined {
@@ -44,7 +44,7 @@ export function canEdit(user: SignedInUser): boolean {
 
 /**
  * Message to show after a failed sign-in, or undefined when there is nothing to show
- * (the user closed the popup). A refusal by the blocking functions arrives as a
+ * (the user closed the popup). A refusal by the sign-up blocking function arrives as a
  * generic internal error whose message mentions the blocking function.
  */
 export function describeSignInError(error: { code?: string; message?: string }): string | undefined {
@@ -54,6 +54,8 @@ export function describeSignInError(error: { code?: string; message?: string }):
       return undefined;
     case 'auth/popup-blocked':
       return 'The browser blocked the sign-in window. Allow popups for this site and try again.';
+    case 'auth/user-disabled':
+      return 'This account is disabled. Ask the admin to enable it.';
     case 'auth/network-request-failed':
       return 'Network error. Check the connection and try again.';
   }

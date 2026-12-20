@@ -9,7 +9,6 @@
     "scraper-service/src/**/*.ts",
     "categorizer/src/**/*.ts",
     "functions/src/**/*.ts",
-    "functions/scripts/**/*.ts",
     "vitest.config.ts"
   ]
 }

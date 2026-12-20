@@ -48,6 +48,10 @@ describe('describeSignInError', () => {
     expect(describeSignInError({ code: 'auth/popup-closed-by-user' })).toBeUndefined();
   });
 
+  it('explains a disabled account', () => {
+    expect(describeSignInError({ code: 'auth/user-disabled' })).toBe('This account is disabled. Ask the admin to enable it.');
+  });
+
   it('explains a refusal by the blocking functions', () => {
     const message = describeSignInError({
       code: 'auth/internal-error',

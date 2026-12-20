@@ -10,14 +10,10 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "gcp-build": "",
-    "revoke-access": "tsx scripts/revoke-access.ts"
+    "gcp-build": ""
   },
   "dependencies": {
     "firebase-admin": "^13.10.0",
     "firebase-functions": "^7.4.1"
-  },
-  "devDependencies": {
-    "tsx": "^4.23.16"
   }
 }
