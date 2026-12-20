@@ -12,8 +12,12 @@
    * Categorization runs locally for now: `categorizer/src/cli.ts` categorizes all transactions without an `ai` field using Gemini on Vertex AI (ADR-007). Automation comes after the categories are checked.
    * Runs structured-output flows (e.g., transaction categorization with Zod) and tool-calling agent flows for querying and analyzing financial data.
    * Supports local inspection/evals and cloud observability.
-4. **Web Dashboard**
-   * Displays balances, spending breakdowns, cashflow/anomalies, and an interactive agent interface, protected by Firebase Auth restricted to the owner account.
+4. **Web Dashboard (`dashboard/`)**
+   * React + Vite single-page app on Firebase Hosting. Planned tabs: Review (inbox of rule suggestions and uncertain categories, ADR-009), Overview, Transactions, Rules, Ask (Genkit agent with read-only tools).
+   * Google sign-in limited to an allowlist with `admin` and `viewer` roles (ADR-008). Reads Firestore directly under security rules; never writes.
+   * UI components only render; session state, role checks and config parsing live in plain modules (`dashboard/src/auth/session.ts`, `dashboard/src/firebase/config.ts`) with unit tests.
+5. **Cloud Functions (`functions/`, me-west1)**
+   * Blocking functions `allowListedSignUp` / `allowListedSignIn` enforce the allowlist and set the role claim. Later: admin actions (approve or reject review items) and Genkit flows for the dashboard.
 
 ## End-to-End Flow
 

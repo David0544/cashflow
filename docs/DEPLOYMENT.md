@@ -76,6 +76,22 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 0 5 * * * (date; PATH=/share/CACHEDEV1_DATA/.qpkg/container-station/bin:/usr/local/bin:/usr/bin:/bin:/sbin sh /share/cashflow-secrets/nas-update.sh; echo) >> /share/cashflow-secrets/update.log 2>&1
 ```
 
+## Dashboard and Functions (Firebase)
+
+Deployed from the dev PC with the Firebase CLI (`firebase.json`, `.firebaserc` at the repo root); Cloud Build does not deploy them. Site: `https://cashflow-517913.web.app`.
+
+One-time setup (Firebase Console, project `cashflow-517913`):
+
+1. **Web app:** Project settings → Your apps → Add app → Web (no Hosting checkbox needed), or `firebase apps:create web cashflow-dashboard`. Put its config in `dashboard/.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`); `firebase apps:sdkconfig web <appId>` prints the values. The web config identifies the project and is not a secret.
+2. **Google sign-in:** Authentication → Sign-in method → Google → Enable.
+3. **Identity Platform:** Authentication → Settings → upgrade to Firebase Authentication with Identity Platform (required for blocking functions; free at this scale; cannot be undone).
+4. **Allowlist:** Firestore → collection `config`, document `access`, field `users` (map): `<email>` → `admin` or `viewer`.
+5. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
+
+Change access: edit `config/access` (applies at the next sign-in). Remove someone now: delete their entry, then `npm run revoke-access -w functions -- <email>` (needs `gcloud auth application-default login`; their session ends within an hour).
+
+Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173` against the real project (`localhost` is an authorized Auth domain by default).
+
 ## Verified
 
 * Local live scrape from the dev PC (`scraper-service/scripts/local-scrape.mjs`): 3 cards, purchases negative, so no `invertSign`.
@@ -106,7 +122,8 @@ Auto-update runs daily at 05:00, an hour before scrapes, so a new container neve
 | 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first real image swap verified 2026-12-18 |
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
 | 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
-| 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet. Dashboard not started |
+| 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
+| 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Code written and unit-tested; console setup and first deploy pending |
 
 ## Next Steps (as of 2026-12-20)
 
@@ -116,12 +133,15 @@ Pick up here in a new session. The user runs anything that needs their Google si
 2. **First real categorizer run** (one-time setup in `categorizer/README.md`: enable the Vertex AI API, install the Google Cloud CLI, `gcloud auth application-default login`, quota project). Then `npm run categorize -w categorizer -- --dry-run --limit 10` and review the categories. If Vertex rejects `gemini-4-hydrogen` (not in Genkit 1.45's model list), set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
-5. **Merchant rules** (`merchant_rules` collection, DATA_MODEL.md) checked before the model, then **automate** categorization after each scrape (options discussed: Firebase Function on a `scrape_state` write, or a NAS cron step).
-6. **Dashboard**, then the "scrape now" button (step 13).
+5. **Dashboard step 1 (step 15):** console setup and deploy, see "Dashboard and Functions" above; then test sign-in with the admin email, the viewer email and an unlisted account (must be refused, and no user created under Authentication → Users).
+6. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
+7. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
 
 Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.test.sh` were syntax-checked but the test was not run locally; Cloud Build runs it on push.
 
 ## Gotchas Learned
+
+* `functions/` deploys alone (Cloud Build installs only its own `package.json`), so it must not depend on workspace packages; `gcp-build` is empty because `lib/` is compiled locally by the predeploy hook.
 
 * The Docker build context must be the repo root (the Dockerfile copies the root lockfile and `shared/`).
 * Image names must be lowercase; the default `gcr.io/<project>/github.com/<Owner>/...` name fails and also lands in the `us` multi-region.

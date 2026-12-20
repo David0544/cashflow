@@ -1,0 +1,20 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs22",
+      "predeploy": ["npm run build -w @finance-lab/functions"],
+      "ignore": ["node_modules", "src", "scripts", "tsconfig.json", "**/*.test.*"]
+    }
+  ],
+  "hosting": {
+    "public": "dashboard/dist",
+    "predeploy": ["npm run build -w @finance-lab/dashboard"],
+    "ignore": ["**/.*"],
+    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+  }
+}

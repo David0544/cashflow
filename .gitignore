@@ -3,3 +3,6 @@ dist/
 milestone-1-scaffold/
 .local/
 .genkit/
+functions/lib/
+.firebase/
+*-debug.log

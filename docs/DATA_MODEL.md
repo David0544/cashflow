@@ -49,7 +49,7 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `ai` (object, optional): written only by the categorizer, as a merge of this one field, so scrapes and categorization never overwrite each other. Absent = not categorized yet.
+* `ai` (object, optional; to be renamed `classification` with a `source` field, ADR-009): written only by the categorizer, as a merge of this one field, so scrapes and categorization never overwrite each other. Absent = not categorized yet.
   * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`). IDs are stored values: add new ones rather than renaming.
   * `subCategory` (string): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `cadence` (`recurring` | `one_off` | `unknown`)
@@ -58,6 +58,12 @@ Date is always included because some sources reuse identifiers across installmen
   * `classifiedAtIso` (string)
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
+
+### `config/access`
+
+Who may sign in to the dashboard (ADR-008). Read only by the blocking functions with the Admin SDK; security rules deny browsers. Edited by hand in the Firebase Console.
+
+* `users` (map): lowercase email → role, `admin` (view and approve changes) or `viewer` (read-only). Entries with any other role are ignored; a missing document refuses everyone.
 
 ### `scrape_state`
 

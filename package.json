@@ -5,13 +5,15 @@
   "workspaces": [
     "shared",
     "scraper-service",
-    "categorizer"
+    "categorizer",
+    "functions",
+    "dashboard"
   ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "build": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json && tsc -p categorizer/tsconfig.json",
-    "typecheck": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json --noEmit && tsc -p categorizer/tsconfig.json --noEmit && tsc -p tsconfig.test.json"
+    "build": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json && tsc -p categorizer/tsconfig.json && tsc -p functions/tsconfig.json",
+    "typecheck": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json --noEmit && tsc -p categorizer/tsconfig.json --noEmit && tsc -p functions/tsconfig.json --noEmit && tsc -p dashboard/tsconfig.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
