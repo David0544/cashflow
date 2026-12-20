@@ -1,3 +1,5 @@
+// Cloud Functions entry point (deployed to me-west1). Exports the two Identity Platform
+// blocking functions that limit dashboard sign-in to emails listed in `allowed_users`.
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
@@ -13,6 +15,11 @@ interface BlockingUser {
   emailVerified: boolean;
 }
 
+/**
+ * Looks up the role stored for an email in `allowed_users`. Returns undefined when the
+ * email is missing, has no document, or the document's role is unknown (logged, since
+ * that usually means a typo in the console).
+ */
 async function storedRole(email: string | undefined): Promise<Role | undefined> {
   if (!email) {
     return undefined;
@@ -25,7 +32,11 @@ async function storedRole(email: string | undefined): Promise<Role | undefined> 
   return role;
 }
 
-// Read on every call (sign-ins are rare), so access changes apply without a deploy.
+/**
+ * Returns the role for a signing-in user, or throws `permission-denied`, which makes
+ * Firebase abort the sign-up or sign-in. Reads Firestore on every call (sign-ins are
+ * rare), so access changes apply without a deploy. Refusals are logged with the reason.
+ */
 async function requireRole(user: BlockingUser | undefined): Promise<Role> {
   const decision = decideAccess(user ?? { emailVerified: false }, await storedRole(user?.email));
   if (!decision.allowed) {
@@ -35,14 +46,21 @@ async function requireRole(user: BlockingUser | undefined): Promise<Role> {
   return decision.role;
 }
 
-// Refusing here means no Auth account is ever created for an unlisted email.
+/**
+ * Runs before Firebase creates an account (a user's first sign-in). Refuses emails not in
+ * `allowed_users`, so no Auth account is ever created for them.
+ */
 export const allowListedSignUp = beforeUserCreated(async (event) => {
   await requireRole(event.data);
 });
 
-// Runs on every sign-in, so a removed email cannot sign in again, and the claim always
-// matches allowed_users. The claim is stored on the account and carried by every ID
-// token, which is what security rules and the dashboard read.
+/**
+ * Runs before every sign-in, including the first. Refuses emails no longer in
+ * `allowed_users`, and otherwise writes the stored role to the account as the `role`
+ * custom claim. Every ID token then carries it, which is what security rules and the
+ * dashboard read. A session that is already open is not re-checked; see
+ * scripts/revoke-access.ts.
+ */
 export const allowListedSignIn = beforeUserSignedIn(async (event) => {
   const role = await requireRole(event.data);
   return { customClaims: { role } };
