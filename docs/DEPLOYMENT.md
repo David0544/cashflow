@@ -63,29 +63,29 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 ## Status (as of 2026-12-21)
 
-**Done and verified:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, live system history (builds, starts and scrapes appear without a refresh) and bank accounts (list, Show, add; an account added from the tab, `cal` (Visa Cal), scraped successfully).
+**Deployed and verified (2026-12-21):** Home tab (totals, categories, income / outgoing, accounts with next charge and pending, card names from the Admin tab); Categories tab phases 1–2 (rule workbench, manual categories, `classifyTransaction` trigger, Categorize by AI: 7 transactions categorized by `gemini-4-hydrogen` on Vertex AI, shown with the AI badge); the credentials rename (old `*BankAccount*` functions deleted at deploy); the scrape schedule `1-5,8-31/3`.
+
+**Done and verified earlier:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, live system history (builds, starts and scrapes appear without a refresh) and bank accounts (list, Show, add; an account added from the tab, `cal` (Visa Cal), scraped successfully).
 
 **Scrape commands (ADR-011): working.** On 2026-12-21: functions and rules deployed, NAS updated by hand with `nas-update.sh`, Scrape now ran end to end (row progress, then a "manual" scrape event). The read rule for `commands` needed a second `firebase deploy --only firestore:rules` before the dashboard could follow progress. The live history (`2aad45c`) is deployed too; `listSystemEvents`, which the deploy kept, was deleted with `firebase functions:delete listSystemEvents --region me-west1 --force`.
 
 | Remaining | Status |
 |---|---|
-| Schedule changed to days 1–5 + every 3 days (2026-12-21) | Code done; deploy with `firebase deploy --only functions` |
-| Home tab (totals, categories, income / outgoing, accounts with next charge; date range) and card names in the Admin tab (`renameAccount`) | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`, then check as an admin and as a viewer |
-| Categories tab, phases 1–2 (ADR-012): rule workbench in the browser with Evaluate and history, Apply, transaction list, manual categories, `classifyTransaction` trigger, Categorize by AI (`categorizeWithAi`; needs the Vertex AI API enabled) | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`. The first deploy of a Firestore trigger may ask to enable Eventarc; answer yes. Then Apply once (even with no rules) so existing transactions get `classification` |
 | First scheduled scrape (2026-12-23 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
 
-1. **After 2026-12-23 06:00** (once the new schedule is deployed): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
-2. **First real AI run:** enable the Vertex AI API (Console → APIs & Services → Library → "Vertex AI API" → Enable), deploy functions, then in the Categories tab check ~10 rows and Categorize by AI. If the function log shows Vertex rejecting `gemini-4-hydrogen`, put `CATEGORIZER_MODEL=gemini-3.8-flash` in `functions/.env` and deploy functions again. Then categorize the rest.
+1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
+2. **Categorize everything with AI** in the Categories tab (select all, a month at a time or with the range widened), then correct wrong answers in the dropdown: those manual categories are the labels Evaluate scores against.
 3. **Eval set:** correct the AI's answers in the Categories tab (manual categories are the labels) and compare models with Genkit evals.
-4. **Categories tab (ADR-012)**: phases 1–2 are built; next 3) Adjust rules; 4) AI for unmatched (setting).
+4. **Categories tab (ADR-012)**: phases 1–2 are deployed; next 3) Adjust rules; 4) AI for unmatched (setting).
 5. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.
 
 ## Verified Facts
 
+* Vertex AI (`aiplatform.googleapis.com`, shown in the Console as "Agent Platform API") accepts `gemini-4-hydrogen` at location `global` through Genkit's pass-through model name (2026-12-21); the functions' default compute service account needs no extra role to call it.
 * Isracard rejects Google Cloud egress IPs (Cloud Run test, 2026-12); the same image works from the home IP (ADR-005).
 * Isracard purchases come back negative, so `isracard_main` needs no `invertSign`.
 * Re-scraping is idempotent: a second run over the same range kept 132 transactions (IDs stable).

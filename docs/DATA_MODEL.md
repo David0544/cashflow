@@ -57,7 +57,7 @@ Date is always included because some sources reuse identifiers across installmen
   * `model` (string): model ID that produced it, e.g. `gemini-4-hydrogen`
   * `classifiedAtIso` (string)
 * `manual` (object, optional): an admin's category from the Categories tab (`setManualCategory`): `category`, `setBy` (uid), `setAtIso`. Choosing the AI's own answer removes it.
-* `classification` (object, optional): the category the dashboard shows, derived by precedence manual > rule > AI and written only by the `classifyTransaction` trigger and `applyRules`; never edit it by hand, it is recomputed. `category`, `subCategory` (string | null), `source` (`manual` | `rule` | `ai`), `ruleId` and `ruleSetVersion` (set when `source` is `rule`), `atIso`. Absent = nothing applies. Transactions written before the trigger existed get it at the first Apply.
+* `classification` (object, optional): the category the dashboard shows, derived by precedence manual > rule > AI and written only by the `classifyTransaction` trigger and `applyRules`; never edit it by hand, it is recomputed. `category`, `subCategory` (string | null), `source` (`manual` | `rule` | `ai`), `ruleId` and `ruleSetVersion` (set when `source` is `rule`), `atIso`. Absent = nothing applies. Transactions written before the trigger existed get it at their next write or Apply.
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 
