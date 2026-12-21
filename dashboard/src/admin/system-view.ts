@@ -1,6 +1,6 @@
 // Pure display rules for the Admin tab's system history. No Firebase or React imports;
 // tested in Node.
-import type { SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
+import type { ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
 import { formatDateTime, formatDuration } from '../format.js';
 
 /** Show a warning when the last successful scrape is older than this. The cron runs every 3 days (sometimes 4). */
@@ -46,21 +46,26 @@ export function describeEvent(event: SystemEvent): string {
     }
     case 'container_start':
       return 'Scraper container started on the NAS';
-    case 'scrape': {
-      const { results, error, durationMs } = event.details;
-      if (error) {
-        return `Failed: ${error}`;
-      }
-      const outcomes = Object.entries(results);
-      const failures = outcomes.flatMap(([id, result]) => (result.status === 'error' ? [`${id}: ${result.message}`] : []));
-      if (failures.length > 0) {
-        return failures.join(' · ');
-      }
-      const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
-      const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
-      return `${accounts} accounts · ${upserted} new/updated · ${formatDuration(durationMs)}`;
-    }
+    case 'scrape':
+      return describeScrape(event.details) + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
   }
+}
+
+// Scrapes the NAS cron started (and older events, which have no trigger) get no suffix.
+const TRIGGER_SUFFIX: Record<string, string> = { manual: ' · manual', schedule: ' · scheduled' };
+
+function describeScrape({ results, error, durationMs }: ScrapeEventDetails): string {
+  if (error) {
+    return `Failed: ${error}`;
+  }
+  const outcomes = Object.entries(results);
+  const failures = outcomes.flatMap(([id, result]) => (result.status === 'error' ? [`${id}: ${result.message}`] : []));
+  if (failures.length > 0) {
+    return failures.join(' · ');
+  }
+  const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
+  const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
+  return `${accounts} accounts · ${upserted} new/updated · ${formatDuration(durationMs)}`;
 }
 
 /**

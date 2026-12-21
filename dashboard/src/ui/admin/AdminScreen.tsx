@@ -1,4 +1,5 @@
 import { useBankAccounts } from '../../admin/useBankAccounts.js';
+import { useCommands } from '../../admin/useCommands.js';
 import { useSystemEvents } from '../../admin/useSystemEvents.js';
 import { useUsers } from '../../admin/useUsers.js';
 import { BankAccountsSection } from './BankAccountsSection.js';
@@ -17,6 +18,8 @@ interface Props {
 export function AdminScreen({ currentUid }: Props) {
   const system = useSystemEvents();
   const bankAccounts = useBankAccounts();
+  // A finished scrape adds a history event and changes accounts' last scrape: reload history.
+  const commands = useCommands(() => void system.refresh());
   const users = useUsers();
   const pending = system.pending || bankAccounts.pending || users.pending;
 
@@ -36,7 +39,7 @@ export function AdminScreen({ currentUid }: Props) {
         </button>
       </div>
       <SystemSection {...system} />
-      <BankAccountsSection {...bankAccounts} events={system.events} />
+      <BankAccountsSection {...bankAccounts} events={system.events} commands={commands} />
       <UsersSection {...users} currentUid={currentUid} />
     </main>
   );

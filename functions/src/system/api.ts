@@ -32,6 +32,8 @@ export interface ScrapeEventDetails {
   results: Record<string, ScrapeConfigResult>;
   /** Set when the run failed before any config ran. */
   error?: string;
+  /** What started the run; absent on events written before commands existed. */
+  trigger?: 'http' | 'schedule' | 'manual';
 }
 
 interface SystemEventBase {

@@ -1,7 +1,18 @@
-import type { FirestoreSystemEventDoc } from '@finance-lab/shared';
+import type { FirestoreSystemEventDoc, ScrapeTrigger } from '@finance-lab/shared';
 import express from 'express';
-import { getLastSuccessAtIso, persistScrapedAccounts, recordScrapeSuccess, recordSystemEvent } from './firestore.js';
-import { runScrape } from './run-scrape.js';
+import { createCommandRunner } from './command-runner.js';
+import { createExclusive } from './exclusive.js';
+import {
+  claimCommand,
+  getLastSuccessAtIso,
+  persistScrapedAccounts,
+  recordScrapeSuccess,
+  recordSystemEvent,
+  requeueInterruptedCommands,
+  updateCommand,
+  watchPendingCommands
+} from './firestore.js';
+import { runScrape, type RunScrapeOutcome, type ScrapeSelection } from './run-scrape.js';
 import { readScrapeWindowConfig } from './scrape-window.js';
 import { scrapeAccount } from './scraper.js';
 import { loadAccountConfigs } from './secrets.js';
@@ -20,35 +31,92 @@ async function recordEventSafely(event: FirestoreSystemEventDoc): Promise<void> 
   }
 }
 
+// One scrape at a time, whether the cron's HTTP call or a command started it.
+const exclusive = createExclusive();
+
+/**
+ * Runs a scrape under the lock and records it in the history. A run that skipped every
+ * account as fresh scraped nothing, so it adds no event.
+ */
+function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Promise<RunScrapeOutcome> {
+  return exclusive(async () => {
+    const startedAt = new Date();
+    try {
+      const outcome = await runScrape(
+        {
+          loadAccountConfigs,
+          getLastSuccessAtIso,
+          scrapeAccount,
+          persistScrapedAccounts,
+          recordScrapeSuccess,
+          scrapeWindow,
+          now: () => new Date()
+        },
+        selection
+      );
+      if (Object.keys(outcome.results).length > 0) {
+        await recordEventSafely(
+          scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results: outcome.results, trigger })
+        );
+      }
+      return outcome;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), error: message, trigger }));
+      throw err;
+    }
+  });
+}
+
 const app = express();
 
-// No request parameters: each account's range comes from its own last successful run,
-// so scheduled and manual triggers behave identically.
+// The NAS cron's entry point, kept while scheduled scrapes move to commands. No request
+// parameters: each account's range comes from its own last successful run.
 app.post('/run-scrape', async (_req, res) => {
-  const startedAt = new Date();
   try {
-    const results = await runScrape({
-      loadAccountConfigs,
-      getLastSuccessAtIso,
-      scrapeAccount,
-      persistScrapedAccounts,
-      recordScrapeSuccess,
-      scrapeWindow,
-      now: () => new Date()
-    });
-    await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results }));
+    const { results } = await scrapeAndRecord({}, 'http');
     res.status(200).json({ results });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('Scraper endpoint error:', message);
-    await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), error: message }));
     res.status(500).json({ error: message });
   }
 });
+
+const commandRunner = createCommandRunner({
+  claim: (id) => claimCommand(id, new Date()),
+  update: updateCommand,
+  scrape: scrapeAndRecord,
+  now: () => new Date()
+});
+
+/**
+ * Picks up commands from Firestore. Commands a previous container left running are run
+ * again first. If the listener stops for good, the process exits so Docker's restart
+ * policy (`unless-stopped`) starts a fresh container that listens again.
+ */
+async function listenForCommands(): Promise<void> {
+  const requeued = await requeueInterruptedCommands();
+  if (requeued > 0) {
+    console.log(`Requeued ${requeued} interrupted command(s)`);
+  }
+  watchPendingCommands(
+    (ids) => commandRunner.enqueue(ids),
+    (err) => {
+      console.error('Command listener stopped:', err.message);
+      process.exit(1);
+    }
+  );
+  console.log('Listening for commands');
+}
 
 const port = Number(process.env.PORT) || 8080;
 app.listen(port, () => {
   // nas-update.sh waits for this exact line to decide the new container started.
   console.log(`Scraper service listening on port ${port}`);
   void recordEventSafely(containerStartEvent(imageVersion, new Date()));
+  listenForCommands().catch((err: unknown) => {
+    console.error('Could not start the command listener:', err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
 });

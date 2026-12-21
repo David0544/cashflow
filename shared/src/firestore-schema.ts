@@ -96,6 +96,39 @@ export interface ScrapeEventDetails {
   results: Record<string, ScrapeConfigResult>;
   // Set when the run failed before any config ran (e.g. credentials could not be read).
   error?: string;
+  // What started the run; absent on events written before commands existed.
+  trigger?: ScrapeTrigger;
+}
+
+// `http`: the NAS cron calling POST /run-scrape. `schedule` and `manual`: a command.
+export type ScrapeTrigger = 'http' | 'schedule' | 'manual';
+
+// Stored in `commands/{id}`: work for the scraper on the NAS, which cannot be called from
+// the cloud. Functions create commands; the scraper listens, claims one at a time and
+// writes the outcome. Admins' browsers read them to follow progress (firestore.rules).
+export type CommandStatus = 'pending' | 'running' | 'done' | 'failed' | 'expired';
+
+export interface FirestoreScrapeCommandDoc {
+  type: 'scrape';
+  // Accounts (config ids) to scrape; null means all.
+  accountIds: string[] | null;
+  source: 'schedule' | 'manual';
+  // Uid of the admin who asked; null for the schedule.
+  requestedBy: string | null;
+  requestedAtIso: string;
+  status: CommandStatus;
+  startedAtIso: string | null;
+  finishedAtIso: string | null;
+  // Per account scraped; accounts skipped as fresh are not in it.
+  results: Record<string, ScrapeConfigResult> | null;
+  // Accounts scraped successfully less than this long ago are skipped (not logged in to again).
+  skipFreshWithinMs: number;
+  // A command still pending after this is not run (the NAS was off); null: wait as long as needed.
+  expiresAtIso: string | null;
+  // Accounts left out because they were scraped successfully within the freshness window.
+  skipped: string[] | null;
+  // Set when the whole command failed (e.g. credentials could not be read).
+  error: string | null;
 }
 
 export type FirestoreSystemEventDoc =

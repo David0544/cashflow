@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { BankAccountSummary } from '../../../../functions/src/bank-accounts/api.js';
+import type { ScrapeCommand } from '../../../../functions/src/commands/api.js';
 import {
   companyById,
   filledFields,
@@ -7,8 +8,10 @@ import {
   REVEAL_SECONDS,
   type LastScrape
 } from '../../admin/bank-accounts-view.js';
+import { retryWarning } from '../../admin/commands-view.js';
 import { formatDateTime } from '../../format.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
+import { ScrapeButton } from './ScrapeButton.js';
 
 interface Props {
   account: BankAccountSummary;
@@ -17,14 +20,19 @@ interface Props {
   onUpdateLogin: (credentials: Record<string, string>) => Promise<boolean>;
   onRemove: () => void;
   onReveal: () => Promise<Record<string, string> | undefined>;
+  activeCommand?: ScrapeCommand;
+  now: Date;
+  onScrape: () => Promise<string | undefined>;
 }
 
 /**
- * One account: name, bank, masked login, last scrape result, and Change login / Remove.
+ * One account: name, bank, masked login, last scrape result with Scrape now, and
+ * Change login / Remove. Scrape now asks first when the last scrape failed.
  * Show fetches the full login and hides it again after REVEAL_SECONDS. Change login opens
  * a form under the row; empty fields keep their stored values.
  */
-export function BankAccountRow({ account, lastScrape, pending, onUpdateLogin, onRemove, onReveal }: Props) {
+export function BankAccountRow(props: Props) {
+  const { account, lastScrape, pending, onUpdateLogin, onRemove, onReveal, activeCommand, now, onScrape } = props;
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, string>>();
@@ -85,6 +93,15 @@ export function BankAccountRow({ account, lastScrape, pending, onUpdateLogin, on
               ✗ {formatDateTime(lastScrape.atIso)}
             </span>
           )}
+          <div>
+            <ScrapeButton
+              label="Scrape now"
+              active={activeCommand}
+              now={now}
+              confirmation={retryWarning(account.id, lastScrape)}
+              onRequest={onScrape}
+            />
+          </div>
         </td>
         <td className="actions">
           {company && (

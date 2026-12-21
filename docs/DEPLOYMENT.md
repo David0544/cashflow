@@ -61,7 +61,9 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
   me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cashflow:<commit-sha>
 ```
 
-Manual run: `curl -X POST http://127.0.0.1:8090/run-scrape`. Logs: `docker logs cashflow-scraper`.
+Manual run: Scrape now / Scrape all in the dashboard's Admin tab (Bank accounts), or on the NAS `curl -X POST http://127.0.0.1:8090/run-scrape`. Logs: `docker logs cashflow-scraper`.
+
+Scheduled scrapes move to the cloud (ADR-011): `scheduledScrape` (Cloud Scheduler, 06:00 Israel time on days 1, 4, 7, …, 31) queues a Scrape all command that the container picks up. Once its first run shows in the history as "scheduled", delete the scrape line below from `/etc/config/crontab` and reload cron; keep the update line. Until then both run; the container's lock keeps them from overlapping.
 
 Schedule: the line below goes in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot), then `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`.
 
@@ -91,7 +93,7 @@ One-time setup (Firebase Console, project `cashflow-517913`):
    1. IAM & Admin → Service Accounts → Create service account. Name `bank-accounts-fn`; skip the optional role and user steps (no project roles there, no keys).
    2. Security → Secret Manager → `BANK_CREDENTIALS` → Permissions → Grant access. Principal `bank-accounts-fn@cashflow-517913.iam.gserviceaccount.com`; roles **Secret Manager Secret Accessor** and **Secret Manager Secret Version Manager**.
    3. IAM & Admin → IAM → Grant access. Same principal; role **Firebase Authentication Viewer** (reads the caller's account for the admin check).
-6. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting`. The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
+6. **Deploy:** `firebase deploy --only firestore:rules,functions,hosting` (in PowerShell, quote the list: `--only "firestore:rules,functions,hosting"`, or it splits at the commas). The functions deploy enables the APIs it needs and registers the two blocking functions with Identity Platform.
 
 Manage the scraper's bank and card logins from the Admin tab's Bank accounts section (add, change login, remove). Each change saves a new version of `BANK_CREDENTIALS` and destroys the older ones; the next scrape uses it. The list shows a masked login and the last scrape result; Show reveals one account's login for 30 seconds (each reveal is logged in the function's logs). A new account is verified only by its first scrape on the NAS (the cloud cannot log in to the banks, ADR-005).
 
@@ -133,7 +135,7 @@ Local run: `npm run dev -w @finance-lab/dashboard` serves `http://localhost:5173
 | 11 | NAS update script (login, pull a tag, recreate the container) | Done; installed as root-only (`700`) on the NAS |
 | 11a | Auto-update: `scraper-service/cloudbuild.yaml` (test, then push `:<sha>` and `:latest`); NAS daily cron pulls `:latest`, recreates on change, rolls back if it fails to start | Done (daily 05:00); first real image swap verified 2026-12-18 |
 | 12 | Budget alert (~$5/month) | Done (2026-12-17): `cashflow monthly`, ₪20, project `cashflow-517913` only, email at 50/90/100%, no spend cap |
-| 13 | Dashboard "scrape now": the cloud cannot call the NAS, so likely a Firestore "run request" document the NAS polls (replaces the Cloud Scheduler-based option A) | Design later |
+| 13 | Scrape now / Scrape all and the schedule as Firestore commands the NAS container listens to (ADR-011) | Built 2026-12-21; push, deploy (`firestore:rules,functions,hosting`), NAS update and first test pending; then remove the NAS scrape cron line |
 | 14 | Genkit categorization flows, web dashboard | Categorizer built, unit-tested and pushed (a0f1035; local CLI, ADR-007, `categorizer/README.md`); never run against real Gemini yet |
 | 15 | Dashboard step 1: sign-in and sign-out on an empty app, allowlist blocking functions, `admin`/`viewer` roles, deny-all Firestore rules (ADR-008) | Done 2026-12-20: deployed (one blocking function, `refuseSignUp`); admin account pre-created with `firebase auth:import`, Google sign-in attached to it (same UID); admin, added user and stranger tests passed |
 | 16 | Dashboard Admin tab: list users (invited / active / disabled), add, change role, disable or enable, delete through admin-only Functions | Done 2026-12-20, tested |
@@ -149,7 +151,7 @@ Pick up here in a new session. The user runs anything that needs their Google si
 3. **Save categories** for all existing transactions (run without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions, run the flow over them per model (Hydrogen vs `gemini-3.5-flash-lite`), compare accuracy. Genkit evals are the intended tool.
 5. **Merchant rules and review inbox (ADR-009):** rename `ai` to `classification`; rules engine with tests; AI rule suggestions; `review_items`; then the dashboard Review tab (approve, edit, reject through admin-only Functions) and Firestore read rules with emulator tests.
-6. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a NAS cron step), then the other tabs and "scrape now" (step 13).
+6. **Automate** categorization after each scrape (options: a Function on a `scrape_state` write, or a command step), then the other tabs.
 
 Pending verification: the comment-only edits to `nas-update.sh` / `nas-update.test.sh` were syntax-checked but the test was not run locally; Cloud Build runs it on push.
 

@@ -1,5 +1,6 @@
 import {
   FirestoreAccountDoc,
+  FirestoreScrapeCommandDoc,
   FirestoreScrapeStateDoc,
   FirestoreSystemEventDoc,
   FirestoreTransactionDoc,
@@ -196,4 +197,48 @@ export async function recordScrapeSuccess(params: {
 /** Adds one entry to the Admin tab's history (`system_events`, auto ID). */
 export async function recordSystemEvent(event: FirestoreSystemEventDoc): Promise<void> {
   await db.collection('system_events').add(event);
+}
+
+const commands = db.collection('commands');
+
+/**
+ * Calls `onPending` with the ids of all pending commands, oldest first, now and after
+ * every change. The listener reconnects by itself after network drops; `onError` means it
+ * stopped for good. Returns a function that stops listening.
+ */
+export function watchPendingCommands(onPending: (ids: string[]) => void, onError: (err: Error) => void): () => void {
+  return commands.where('status', '==', 'pending').onSnapshot((snapshot) => {
+    const docs = snapshot.docs.map((doc) => ({ id: doc.id, at: String(doc.get('requestedAtIso') ?? '') }));
+    onPending(docs.sort((a, b) => a.at.localeCompare(b.at)).map((doc) => doc.id));
+  }, onError);
+}
+
+/** Moves a pending command to running in a transaction; null when it is not pending any more. */
+export async function claimCommand(id: string, now: Date): Promise<FirestoreScrapeCommandDoc | null> {
+  const ref = commands.doc(id);
+  return db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    const data = doc.data() as FirestoreScrapeCommandDoc | undefined;
+    if (!data || data.status !== 'pending') {
+      return null;
+    }
+    const claimed = { ...data, status: 'running' as const, startedAtIso: now.toISOString() };
+    tx.update(ref, { status: claimed.status, startedAtIso: claimed.startedAtIso });
+    return claimed;
+  });
+}
+
+export async function updateCommand(id: string, fields: Partial<FirestoreScrapeCommandDoc>): Promise<void> {
+  await commands.doc(id).update(fields);
+}
+
+/**
+ * Returns commands left running by a container that stopped mid-scrape (an image update,
+ * a crash, a NAS reboot) to pending, so they run again. Only one scraper container
+ * exists, so at startup nothing else can be running them.
+ */
+export async function requeueInterruptedCommands(): Promise<number> {
+  const snapshot = await commands.where('status', '==', 'running').get();
+  await Promise.all(snapshot.docs.map((doc) => doc.ref.update({ status: 'pending', startedAtIso: null })));
+  return snapshot.size;
 }

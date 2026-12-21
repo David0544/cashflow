@@ -38,7 +38,7 @@ describe('runScrape', () => {
   it('scrapes every config and records success with the run start time', async () => {
     const d = deps();
 
-    const results = await runScrape(d);
+    const { results } = await runScrape(d);
 
     expect(Object.keys(results)).toEqual(['leumi_main', 'max_card']);
     expect(results.leumi_main).toEqual({
@@ -57,7 +57,7 @@ describe('runScrape', () => {
     const lastSuccess: Record<string, string> = { leumi_main: '2026-12-13T06:00:00.000Z' };
     const d = deps({ getLastSuccessAtIso: vi.fn(async (id: string) => lastSuccess[id]) });
 
-    const results = await runScrape(d);
+    const { results } = await runScrape(d);
 
     expect(d.scrapeAccount).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'leumi_main' }),
@@ -87,7 +87,7 @@ describe('runScrape', () => {
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const results = await runScrape(d);
+    const { results } = await runScrape(d);
 
     expect(results.leumi_main).toEqual({
       status: 'error',
@@ -109,7 +109,7 @@ describe('runScrape', () => {
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const results = await runScrape(d);
+    const { results } = await runScrape(d);
 
     expect(results.leumi_main).toEqual({ status: 'error', message: 'Firestore unavailable' });
     expect(d.recordScrapeSuccess).not.toHaveBeenCalled();
@@ -124,5 +124,24 @@ describe('runScrape', () => {
 
     await expect(runScrape(d)).rejects.toThrow('payload is empty');
     expect(d.scrapeAccount).not.toHaveBeenCalled();
+  });
+
+  it('scrapes only the selected accounts and reports unknown ones', async () => {
+    const d = deps();
+    const { results } = await runScrape(d, { accountIds: ['max_card', 'nope'] });
+    expect(Object.keys(results).sort()).toEqual(['max_card', 'nope']);
+    expect(results.nope).toEqual({ status: 'error', message: 'No account named nope' });
+    expect(d.scrapeAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips accounts scraped successfully within the freshness window', async () => {
+    const lastSuccess: Record<string, string> = {
+      leumi_main: '2026-12-16T05:50:00.000Z', // 10 minutes before NOW: fresh
+      max_card: '2026-12-16T05:30:00.000Z' // 30 minutes before NOW: stale
+    };
+    const d = deps({ getLastSuccessAtIso: vi.fn(async (id: string) => lastSuccess[id]) });
+    const outcome = await runScrape(d, { skipFreshWithinMs: 15 * 60_000 });
+    expect(outcome.skipped).toEqual(['leumi_main']);
+    expect(Object.keys(outcome.results)).toEqual(['max_card']);
   });
 });

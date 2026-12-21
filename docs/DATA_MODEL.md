@@ -72,9 +72,27 @@ History shown in the dashboard's Admin tab (System section): builds, scraper con
 * `details` (map), by kind:
   * `build`: `buildId`, `status` (Cloud Build final status), `failedStep` (first failed step id or null), `durationMs`, `logUrl` — written by the `recordBuild` function from Cloud Build's `cloud-builds` Pub/Sub notifications
   * `container_start`: empty — written by the scraper when its server starts (image swap or NAS reboot)
-  * `scrape`: `startedAtIso`, `durationMs`, `results` (per config id: the `/run-scrape` result), `error` (when the run failed before any config) — written by the scraper after each run
+  * `scrape`: `startedAtIso`, `durationMs`, `results` (per config id: the `/run-scrape` result), `error` (when the run failed before any config), `trigger` (`http`: the NAS cron; `schedule` or `manual`: a command; absent on older events) — written by the scraper after each run that scraped at least one account
 
 Composite indexes (`firestore.indexes.json`): `kind` + `atIso` desc (latest container start) and `kind` + `ok` + `atIso` desc (last successful scrape).
+
+### `commands`
+
+Work for the scraper on the NAS, which the cloud cannot call (ADR-011). Functions create commands (`requestScrape` for Scrape now / Scrape all, `scheduledScrape` every 3 days); the scraper listens to `status == 'pending'`, claims one at a time in a transaction, runs it, and writes the outcome. Admins' browsers read the collection live (`firestore.rules`) to show progress; nothing else reads or writes it. Kept forever (a few documents a week). Types: `FirestoreScrapeCommandDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/commands/api.ts`).
+
+**Document ID** — auto ID.
+
+* `type` (`scrape`; more kinds can join with their own fields)
+* `accountIds` (string[] | null): accounts to scrape; null for all
+* `source` (`manual` | `schedule`), `requestedBy` (admin uid | null), `requestedAtIso`
+* `status`: `pending` → `running` → `done` | `failed`; or `pending` → `expired`. `done` means the command ran: per-account failures are in `results`. `failed` means the run failed as a whole (`error`)
+* `startedAtIso`, `finishedAtIso` (string | null)
+* `skipFreshWithinMs` (number): accounts scraped successfully less than this long ago (15 minutes) are skipped, listed in `skipped`
+* `expiresAtIso` (string | null): a manual command not started by then (10 minutes; the NAS was off) becomes `expired` instead of running late; null for the schedule, which waits for the NAS
+* `results` (map | null): per account scraped, as in scrape events
+* `skipped` (string[] | null), `error` (string | null)
+
+A container that stops mid-command (image update, crash, reboot) leaves it `running`; the next container start returns it to `pending`, so it runs again.
 
 ### `scrape_state`
 

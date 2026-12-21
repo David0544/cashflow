@@ -34,13 +34,24 @@ describe('containerStartEvent', () => {
 
 describe('scrapeEvent', () => {
   it('is ok when every config succeeded', () => {
-    const event = scrapeEvent({ imageVersion: 'abc123', startedAt, finishedAt, results: { isracard_main: okResult } });
+    const event = scrapeEvent({
+      imageVersion: 'abc123',
+      startedAt,
+      finishedAt,
+      results: { isracard_main: okResult },
+      trigger: 'manual'
+    });
     expect(event).toEqual({
       kind: 'scrape',
       atIso: '2026-12-21T04:02:14.000Z',
       imageVersion: 'abc123',
       ok: true,
-      details: { startedAtIso: '2026-12-21T04:00:00.000Z', durationMs: 134000, results: { isracard_main: okResult } }
+      details: {
+        startedAtIso: '2026-12-21T04:00:00.000Z',
+        durationMs: 134000,
+        results: { isracard_main: okResult },
+        trigger: 'manual'
+      }
     });
   });
 
@@ -49,17 +60,18 @@ describe('scrapeEvent', () => {
       imageVersion: null,
       startedAt,
       finishedAt,
-      results: { isracard_main: okResult, max_card: { status: 'error', message: 'Login failed' } }
+      results: { isracard_main: okResult, max_card: { status: 'error', message: 'Login failed' } },
+      trigger: 'http'
     });
     expect(event.ok).toBe(false);
   });
 
   it('is not ok and keeps the message when the run failed before any config', () => {
-    const event = scrapeEvent({ imageVersion: null, startedAt, finishedAt, error: 'Secret not found' });
+    const event = scrapeEvent({ imageVersion: null, startedAt, finishedAt, error: 'Secret not found', trigger: 'http' });
     expect(event).toMatchObject({ ok: false, details: { results: {}, error: 'Secret not found' } });
   });
 
   it('is not ok when there were no configs at all', () => {
-    expect(scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: {} }).ok).toBe(false);
+    expect(scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: {}, trigger: 'http' }).ok).toBe(false);
   });
 });

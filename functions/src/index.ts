@@ -27,3 +27,4 @@ export {
   revealBankLogin,
   updateBankLogin
 } from './bank-accounts/handlers.js';
+export { requestScrape, scheduledScrape } from './commands/handlers.js';

@@ -224,3 +224,11 @@ button.link {
   font-size: 0.85rem;
   color: #656d76;
 }
+
+.scrape {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}

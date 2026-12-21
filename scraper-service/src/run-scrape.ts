@@ -24,20 +24,53 @@ export interface RunScrapeDeps {
 // Same shape as stored in scrape events, so a run's results go to system_events as-is.
 export type ConfigRunResult = ScrapeConfigResult;
 
+/** Which accounts a run covers. The default, `{}`, is every account, none skipped. */
+export interface ScrapeSelection {
+  /** Config ids to scrape; null or absent means all. */
+  accountIds?: string[] | null;
+  /**
+   * Skip an account whose last successful scrape started less than this long ago, so a
+   * repeated request does not log in to the bank again for data that is already fresh.
+   */
+  skipFreshWithinMs?: number;
+}
+
+export interface RunScrapeOutcome {
+  results: Record<string, ConfigRunResult>;
+  /** Accounts left out as fresh (see ScrapeSelection.skipFreshWithinMs). */
+  skipped: string[];
+}
+
 // Configs run sequentially to keep Chromium memory predictable, and one failing config
 // never stops the rest. Its scrape state is left alone so the next run covers the gap.
-export async function runScrape(deps: RunScrapeDeps): Promise<Record<string, ConfigRunResult>> {
+export async function runScrape(deps: RunScrapeDeps, selection: ScrapeSelection = {}): Promise<RunScrapeOutcome> {
   const configs = await deps.loadAccountConfigs();
   const results: Record<string, ConfigRunResult> = {};
+  const skipped: string[] = [];
+
+  const wanted = selection.accountIds ?? null;
+  for (const id of wanted ?? []) {
+    if (!configs.some((config) => config.id === id)) {
+      results[id] = { status: 'error', message: `No account named ${id}` };
+    }
+  }
 
   for (const config of configs) {
+    if (wanted && !wanted.includes(config.id)) {
+      continue;
+    }
     try {
       const startedAt = deps.now();
-      const startDate = resolveStartDate(
-        await deps.getLastSuccessAtIso(config.id),
-        startedAt,
-        deps.scrapeWindow
-      );
+      const lastSuccessAtIso = await deps.getLastSuccessAtIso(config.id);
+      if (
+        selection.skipFreshWithinMs !== undefined &&
+        lastSuccessAtIso &&
+        startedAt.getTime() - Date.parse(lastSuccessAtIso) < selection.skipFreshWithinMs
+      ) {
+        skipped.push(config.id);
+        continue;
+      }
+      const startDate = resolveStartDate(lastSuccessAtIso, startedAt, deps.scrapeWindow);
       const accounts = await deps.scrapeAccount(config, startDate);
       const summary = await deps.persistScrapedAccounts({
         configId: config.id,
@@ -55,5 +88,5 @@ export async function runScrape(deps: RunScrapeDeps): Promise<Record<string, Con
     }
   }
 
-  return results;
+  return { results, skipped };
 }

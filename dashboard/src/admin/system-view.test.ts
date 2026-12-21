@@ -77,6 +77,14 @@ describe('describeEvent', () => {
     expect(describeEvent(failed)).toBe('max_card: Login failed');
   });
 
+  it('marks manual and scheduled scrapes, not cron ones', () => {
+    const at = (trigger: 'http' | 'manual' | 'schedule'): SystemEvent =>
+      ({ ...scrape, details: { ...scrape.details, trigger } }) as SystemEvent;
+    expect(describeEvent(at('manual'))).toBe('3 accounts · 27 new/updated · 2m 14s · manual');
+    expect(describeEvent(at('schedule'))).toMatch(/ · scheduled$/);
+    expect(describeEvent(at('http'))).toBe('3 accounts · 27 new/updated · 2m 14s');
+  });
+
   it('shows a run that failed before any config', () => {
     const failed: SystemEvent = { ...scrape, ok: false, details: { ...scrape.details, results: {}, error: 'Secret not found' } };
     expect(describeEvent(failed)).toBe('Failed: Secret not found');

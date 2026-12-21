@@ -8,5 +8,11 @@ service cloud.firestore {
     match /{document=**} {
       allow read, write: if false;
     }
+
+    // Scrape commands: admins follow "Scrape now" progress live. They hold account names,
+    // statuses and result counts, never credentials. Only Functions and the scraper write.
+    match /commands/{commandId} {
+      allow read: if request.auth != null && request.auth.token.role == 'admin';
+    }
   }
 }

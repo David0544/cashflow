@@ -1,5 +1,5 @@
 // Pure builders for the events the scraper adds to `system_events` (Admin tab history).
-import type { FirestoreSystemEventDoc, ScrapeConfigResult } from '@finance-lab/shared';
+import type { FirestoreSystemEventDoc, ScrapeConfigResult, ScrapeTrigger } from '@finance-lab/shared';
 
 /**
  * Git commit this image was built from. Cloud Build passes it as a Docker build argument
@@ -24,6 +24,7 @@ export function scrapeEvent(params: {
   finishedAt: Date;
   results?: Record<string, ScrapeConfigResult>;
   error?: string;
+  trigger: ScrapeTrigger;
 }): FirestoreSystemEventDoc {
   const results = params.results ?? {};
   const outcomes = Object.values(results);
@@ -37,7 +38,8 @@ export function scrapeEvent(params: {
       startedAtIso: params.startedAt.toISOString(),
       durationMs: params.finishedAt.getTime() - params.startedAt.getTime(),
       results,
-      ...(params.error ? { error: params.error } : {})
+      ...(params.error ? { error: params.error } : {}),
+      trigger: params.trigger
     }
   };
 }

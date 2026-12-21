@@ -95,6 +95,11 @@ function asObject(data: unknown): Record<string, unknown> {
   return data;
 }
 
+/** True for a string that is a valid account name (see ACCOUNT_ID_PATTERN). */
+export function isAccountId(value: unknown): value is string {
+  return typeof value === 'string' && ACCOUNT_ID_PATTERN.test(value);
+}
+
 function readAccountId(body: Record<string, unknown>): string {
   const id = typeof body.id === 'string' ? body.id.trim() : '';
   if (!ACCOUNT_ID_PATTERN.test(id)) {
