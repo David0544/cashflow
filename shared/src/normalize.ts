@@ -73,8 +73,20 @@ export function toSignedAmount(chargedAmount: number, direction: TransactionDire
   return direction === 'credit' ? magnitude : 0;
 }
 
-function normalizeCurrency(currency: string | undefined): string {
-  return currency?.trim().toUpperCase() || 'ILS';
+// Some sources report symbols or local names instead of ISO codes (Visa Cal sends '₪' and
+// '$'); amounts are summed per currency, so every spelling must map to one code.
+const CURRENCY_ALIASES: Record<string, string> = {
+  '₪': 'ILS',
+  NIS: 'ILS',
+  'ש"ח': 'ILS',
+  '$': 'USD',
+  '€': 'EUR',
+  '£': 'GBP'
+};
+
+export function normalizeCurrency(currency: string | undefined): string {
+  const code = currency?.trim().toUpperCase() || 'ILS';
+  return CURRENCY_ALIASES[code] ?? code;
 }
 
 /**

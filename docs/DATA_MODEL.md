@@ -39,7 +39,7 @@ Date is always included because some sources reuse identifiers across installmen
 * `date` (string): transaction date (ISO); transactions with unparseable dates are skipped, not stored
 * `processedDate` (string | null): settlement/processing date
 * `chargedAmount` (number): amount in the source's own sign convention, as scraped
-* `chargedCurrency` (string): billing currency of `chargedAmount`/`signedAmount`, defaults to `ILS`
+* `chargedCurrency` (string): ISO code of the billing currency of `chargedAmount`/`signedAmount`, defaults to `ILS`; symbols some sources send (Visa Cal: `₪`, `$`) are mapped to codes. Documents written before 2026-12-21 may still hold `₪` until re-scraped
 * `signedAmount` (number): normalized amount, negative = money out; use this for aggregation, grouped by `chargedCurrency`
 * `direction` (`debit` | `credit` | `neutral`): derived from type, sign and the account's `invertSign` setting
 * `originalAmount` (number): amount before currency conversion (equals `chargedAmount` for ILS)

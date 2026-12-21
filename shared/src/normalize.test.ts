@@ -4,6 +4,7 @@ import {
   buildAccountDocId,
   buildTransactionId,
   inferTransactionDirection,
+  normalizeCurrency,
   normalizeTransaction,
   normalizeTransactions,
   toSignedAmount
@@ -90,6 +91,21 @@ describe('transaction currency', () => {
 
     expect(normalized.chargedCurrency).toBe('USD');
     expect(normalized.signedAmount).toBe(-40);
+  });
+
+  it('turns symbols and local names into ISO codes', () => {
+    const normalized = normalizeTransaction('cal_1', 'visaCal', {
+      date: '2026-12-10',
+      originalAmount: -40,
+      originalCurrency: '$',
+      chargedAmount: -150,
+      chargedCurrency: ' ₪ ',
+      description: 'AMAZON'
+    });
+
+    expect(normalized.originalCurrency).toBe('USD');
+    expect(normalized.chargedCurrency).toBe('ILS');
+    expect(['nis', 'ש"ח', '€', '£', ''].map((value) => normalizeCurrency(value))).toEqual(['ILS', 'ILS', 'EUR', 'GBP', 'ILS']);
   });
 });
 
