@@ -117,8 +117,8 @@ export interface CategoryRow {
 }
 
 /**
- * Money out per category, largest ILS amount first. Rows without a category (the
- * categorizer has not seen them) form their own row, so the rows always add up.
+ * Money out per category (the shown one: manual, rule or AI), largest ILS amount first.
+ * Rows without a category form their own row, so the rows always add up.
  */
 export function spendingByCategory(transactions: readonly HomeTransaction[]): CategoryRow[] {
   const rows = new Map<CategoryKey, CategoryRow>();
@@ -126,7 +126,7 @@ export function spendingByCategory(transactions: readonly HomeTransaction[]): Ca
     if (tx.direction !== 'debit') {
       continue;
     }
-    const key: CategoryKey = tx.ai?.category ?? UNCATEGORIZED;
+    const key: CategoryKey = tx.classification?.category ?? UNCATEGORIZED;
     const row = rows.get(key) ?? { category: key, amount: {}, count: 0, share: 0 };
     add(row.amount, tx.chargedCurrency, -tx.signedAmount);
     row.count += 1;

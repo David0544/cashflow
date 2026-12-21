@@ -71,6 +71,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 |---|---|
 | Schedule changed to days 1–5 + every 3 days (2026-12-21) | Code done; deploy with `firebase deploy --only functions` |
 | Home tab (totals, categories, income / outgoing, accounts with next charge; date range) and card names in the Admin tab (`renameAccount`) | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`, then check as an admin and as a viewer |
+| Categories tab, phase 1 (ADR-012): rule workbench in the browser with Evaluate and history, Apply, transaction list, manual categories, `classifyTransaction` trigger | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`. The first deploy of a Firestore trigger may ask to enable Eventarc; answer yes. Then Apply once (even with no rules) so existing transactions get `classification` |
 | First scheduled scrape (2026-12-23 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
@@ -79,7 +80,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 2. **First real categorizer run** (setup in `categorizer/README.md`: Vertex AI API, Google Cloud CLI, `gcloud auth application-default login`), then `npm run categorize -w categorizer -- --dry-run --limit 10` and review. If Vertex rejects `gemini-4-hydrogen`, set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. Save categories for all transactions (without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions and compare models with Genkit evals.
-5. **Categories tab (ADR-012)**, in phases: 1) rules with draft/apply, transaction list with filters and manual categories, rules on new transactions; 2) AI from the tab; 3) Adjust rules; 4) AI for unmatched (setting).
+5. **Categories tab (ADR-012)**: phase 1 is built; next 2) AI from the tab (Genkit into Functions); 3) Adjust rules; 4) AI for unmatched (setting).
 6. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.
@@ -102,7 +103,7 @@ Smaller follow-ups: `nas-update.sh` could delete the replaced image after a succ
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`): it cannot import the `shared` workspace package, so its `api.ts` files mirror the shared types (keep both in step). `gcp-build` is empty because `lib/` is compiled locally. The Node version is set only by `engines.node`.
 * The Dockerfile compiles only `shared` and `scraper-service`: the root `npm run build` also compiles packages that are not in the image (`TS5058`), which silently broke every image build for two days in 2026-12. Build failures now show in the Admin tab history.
 * The Docker build context is the repo root; image names must be lowercase; TypeScript 7's `tsc` needs a newer Node than the Puppeteer image, hence the two-stage Dockerfile.
-* Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. Wait ~20s and rerun; if it keeps failing, run one package first (`npx vitest run shared`), then the whole suite (worked twice on 2026-12-21). Never seen in Cloud Build.
+* Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. It shows up most right after a `tsc` or Vite build. Waiting rarely helps; running a single small file first (`npx vitest run shared/src/categories.test.ts`), then the whole suite, cleared it every time on 2026-12-21. Never seen in Cloud Build.
 * Claude Code's safety check blocks running `nas-update.sh` (it contains `docker rm`); the user runs it, or `nas-update.test.sh`, themselves.
 * A new npm workspace needs a plain `npm install` first; `npm install -w <new>` before that fails ("reading 'location'").
 * Genkit flows' inferred types reference Genkit's nested Zod, so `declaration: true` fails (TS2883); `categorizer/tsconfig.json` and `tsconfig.test.json` turn declarations off.

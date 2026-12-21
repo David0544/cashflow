@@ -29,3 +29,4 @@ export {
 } from './bank-accounts/handlers.js';
 export { requestScrape, scheduledScrape } from './commands/handlers.js';
 export { renameAccount } from './account-names/handlers.js';
+export { applyRules, classifyTransaction, setManualCategory } from './categorization/handlers.js';

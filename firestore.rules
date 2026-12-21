@@ -40,5 +40,14 @@ service cloud.firestore {
     match /accounts/{accountId} {
       allow read: if hasRole();
     }
+
+    // Category rules (live and draft) and every applied version: the Categories tab.
+    match /rule_sets/{ruleSetId} {
+      allow read: if isAdmin();
+    }
+
+    match /rule_set_versions/{version} {
+      allow read: if isAdmin();
+    }
   }
 }

@@ -35,7 +35,7 @@ export function TransactionsSection({ title, transactions, labelOf }: Props) {
                   {tx.status === 'pending' && <span className="badge invited">pending</span>}
                   {tx.memo && <div className="muted small">{tx.memo}</div>}
                 </td>
-                <td>{categoryLabel(tx.ai?.category ?? UNCATEGORIZED)}</td>
+                <td>{categoryLabel(tx.classification?.category ?? UNCATEGORIZED)}</td>
                 <td className="muted">{labelOf(tx.accountId)}</td>
                 <td className="amount">{formatAmount(Math.abs(tx.signedAmount), tx.chargedCurrency)}</td>
               </tr>

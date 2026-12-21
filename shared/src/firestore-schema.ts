@@ -18,9 +18,31 @@ export interface TransactionAiClassification {
   classifiedAtIso: string;
 }
 
+// An admin's category for a transaction (ADR-012); wins over rules and AI. Written by
+// functions/src/categorization, whose api.ts holds the same shapes.
+export interface TransactionManualCategory {
+  category: TransactionCategory;
+  setBy: string;
+  setAtIso: string;
+}
+
+// The category the dashboard shows, derived by precedence manual > rule > AI and written
+// only by the functions' trigger and Apply.
+export interface TransactionClassification {
+  category: TransactionCategory;
+  subCategory: string | null;
+  source: 'manual' | 'rule' | 'ai';
+  ruleId: string | null;
+  ruleSetVersion: number | null;
+  atIso: string;
+}
+
 // Stored in `transactions/{txId}` using merge writes so AI fields survive re-scrapes.
 export interface FirestoreTransactionDoc extends NormalizedTransaction {
+  // The model's latest answer, kept even when a rule or manual category wins.
   ai?: TransactionAiClassification;
+  manual?: TransactionManualCategory;
+  classification?: TransactionClassification;
   updatedAtIso: string;
   // Consecutive successful scrapes that omitted this pending doc; deleted at the threshold.
   pendingMissedRuns?: number;
@@ -33,25 +55,6 @@ export interface FirestoreScrapeStateDoc {
   lastSuccessAtIso: string;
   // Range start that scrape used, for debugging gaps.
   lastStartDateIso: string;
-}
-
-export interface FirestoreMerchantRuleDoc {
-  id: string;
-  pattern: string;
-  matchType: 'exact' | 'contains' | 'regex';
-  category: TransactionCategory;
-  subCategory: string;
-  cadence: Exclude<TransactionCadence, 'unknown'>;
-  enabled: boolean;
-}
-
-export interface FirestoreInsightDoc {
-  id: string;
-  kind: 'weekly_summary' | 'anomaly' | 'cashflow_forecast';
-  title: string;
-  summary: string;
-  createdAtIso: string;
-  periodKey: string;
 }
 
 // Stored in `system_events/{autoId}`: one history of builds, scraper container starts and

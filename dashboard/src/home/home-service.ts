@@ -53,6 +53,14 @@ export function watchPending(onChange: (transactions: HomeTransaction[]) => void
   return watchRows(query(collection(firestore, 'transactions'), where('status', '==', 'pending')), onChange, onError);
 }
 
+/**
+ * Every transaction, live: the Categories tab scores rules against the whole history.
+ * A personal history of a few thousand rows is a megabyte or two, read once per visit.
+ */
+export function watchAllTransactions(onChange: (transactions: HomeTransaction[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return watchRows(query(collection(firestore, 'transactions'), orderBy('date', 'desc')), onChange, onError);
+}
+
 /** Calls `onChange` with every account and card now and after each scrape. */
 export function watchAccounts(onChange: (accounts: HomeAccount[]) => void, onError: (error: Error) => void): Unsubscribe {
   return onSnapshot(

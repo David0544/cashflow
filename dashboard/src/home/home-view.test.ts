@@ -40,14 +40,7 @@ function tx(overrides: Partial<HomeTransaction>): HomeTransaction {
 }
 
 function classified(category: 'groceries' | 'restaurants') {
-  return {
-    category,
-    subCategory: '',
-    cadence: 'unknown' as const,
-    confidence: 0.9,
-    model: 'm',
-    classifiedAtIso: '2026-12-21T04:00:00.000Z'
-  };
+  return { category, subCategory: null, source: 'rule' as const, ruleId: 'r', ruleSetVersion: 1, atIso: '2026-12-21T04:00:00.000Z' };
 }
 
 const account: HomeAccount = {
@@ -108,11 +101,11 @@ describe('totals', () => {
 describe('spendingByCategory', () => {
   it('groups money out by category, uncategorized included, largest first', () => {
     const rows = spendingByCategory([
-      tx({ signedAmount: -50, ai: classified('restaurants') }),
-      tx({ signedAmount: -100, ai: classified('groceries') }),
-      tx({ signedAmount: -30, ai: classified('groceries') }),
+      tx({ signedAmount: -50, classification: classified('restaurants') }),
+      tx({ signedAmount: -100, classification: classified('groceries') }),
+      tx({ signedAmount: -30, classification: classified('groceries') }),
       tx({ signedAmount: -20 }),
-      tx({ direction: 'credit', signedAmount: 999, ai: classified('groceries') })
+      tx({ direction: 'credit', signedAmount: 999, classification: classified('groceries') })
     ]);
     expect(rows.map(({ category, amount, count }) => ({ category, amount, count }))).toEqual([
       { category: 'groceries', amount: { ILS: 130 }, count: 2 },

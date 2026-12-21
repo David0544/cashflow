@@ -49,13 +49,15 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `ai` (object, optional; to be renamed `classification` with a `source` field, ADR-009): written only by the categorizer, as a merge of this one field, so scrapes and categorization never overwrite each other. Absent = not categorized yet.
+* `ai` (object, optional): the model's latest answer, written only by the categorizer as a merge of this one field, so scrapes and categorization never overwrite each other. Kept even when a rule or manual category wins (ADR-012). Absent = the model has not seen it.
   * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`). IDs are stored values: add new ones rather than renaming.
   * `subCategory` (string): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `cadence` (`recurring` | `one_off` | `unknown`)
   * `confidence` (number, 0–1): the model's own estimate
   * `model` (string): model ID that produced it, e.g. `gemini-4-hydrogen`
   * `classifiedAtIso` (string)
+* `manual` (object, optional): an admin's category from the Categories tab (`setManualCategory`): `category`, `setBy` (uid), `setAtIso`. Choosing the AI's own answer removes it.
+* `classification` (object, optional): the category the dashboard shows, derived by precedence manual > rule > AI and written only by the `classifyTransaction` trigger and `applyRules`; never edit it by hand, it is recomputed. `category`, `subCategory` (string | null), `source` (`manual` | `rule` | `ai`), `ruleId` and `ruleSetVersion` (set when `source` is `rule`), `atIso`. Absent = nothing applies. Transactions written before the trigger existed get it at the first Apply.
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 
@@ -105,11 +107,14 @@ One document per account config (`scrape_state/{configId}`), written after that 
 
 Next start date = `lastSuccessAtIso` − overlap (default 7 days), or now − first-run lookback (default 60 days) when there is no state, capped at now − max lookback (default 365 days).
 
-## Planned (ADR-012, Categories tab)
+### `rule_sets` and `rule_set_versions`
 
-* `rule_sets/live` and `rule_sets/draft`: `{ version, rules: Rule[], updatedAtIso, updatedBy }`; a few hundred rules fit easily in one document, and one document makes Apply atomic. `Rule`: `{ id, pattern, matchType: 'exact' | 'contains' | 'regex', category, subCategory | null, enabled }`, matched against the normalized description (lowercase, trimmed, whitespace collapsed).
-* `rule_set_versions/{version}`: a copy of each applied set (who, when, rules) for rollback and audit.
-* `settings/categorization`: `{ autoAiForUnmatched: boolean }` (false at first).
-* Transaction fields: `ai` stays the model's latest answer; `manual` `{ category, subCategory | null, setBy, setAtIso }`; `classification` `{ category, subCategory | null, source: 'manual' | 'rule' | 'ai', ruleId?, ruleSetVersion?, atIso }`, derived by precedence manual > rule > AI and read by the dashboard.
+Category rules (ADR-012), read live by admins' browsers (`firestore.rules`) and written only by `applyRules`. Work in progress (rules being edited, evaluation history) stays in the admin's browser (`localStorage`, key `cashflow.categories.workbench.v1`) and is not in Firestore. Types: `RuleSetDoc` in `functions/src/categorization/api.ts`.
 
-Unused draft types (`FirestoreMerchantRuleDoc`, `FirestoreInsightDoc`) in `shared/src/firestore-schema.ts` predate this; reshape or remove them in phase 1.
+* `rule_sets/live`: what classifications use. `version` (number, 1 at the first Apply), `rules`, `updatedAtIso`, `updatedBy` (uid). Absent before the first Apply, which means no rules (version 0). Apply sends the version the work started from and is refused if `live` has moved on, so two admins cannot overwrite each other.
+* `rule_set_versions/{version}`: a copy of every applied set, kept forever, for rollback and audit.
+* A rule: `id` (stable, e.g. `r-1a2b3c4d`), `pattern`, `matchType` (`exact` | `contains` | `regex`), `category`, `subCategory` (string | null), `enabled`. Matched against the description lowercased, trimmed, with whitespace collapsed: exact first, then the longest `contains`, then the first matching regex (case-insensitive). At most 1000 rules, so a set stays far below Firestore's 1 MiB document limit and Apply is one atomic write.
+
+## Planned (ADR-012, later phases)
+
+* `settings/categorization`: `{ autoAiForUnmatched: boolean }` (false at first): call the AI for new transactions no rule matches.
