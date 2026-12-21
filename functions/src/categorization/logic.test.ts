@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { manualCategoryFor, parseApplyRules, parseCategorizeWithAi, parseSetManualCategory } from './logic.js';
+import { manualCategoryFor, parseApplyRules, parseCategorizeWithAi, parseProposeRuleChanges, parseSetManualCategory } from './logic.js';
 
 const valid = { id: 'r1', pattern: ' שופרסל ', matchType: 'contains', category: 'groceries', subCategory: ' ', enabled: true };
 
@@ -68,5 +68,29 @@ describe('parseCategorizeWithAi', () => {
     expect(() => parseCategorizeWithAi({ transactionIds: Array.from({ length: 101 }, (_, i) => `t${i}`) })).toThrow(RequestError);
     expect(() => parseCategorizeWithAi({ transactionIds: ['a/b'] })).toThrow(RequestError);
     expect(() => parseCategorizeWithAi(undefined)).toThrow(RequestError);
+  });
+});
+
+describe('parseProposeRuleChanges', () => {
+  const mismatch = { description: 'שופרסל דיל', label: 'groceries', labelSource: 'ai', count: 2, ruleId: null };
+  const example = { ruleId: 'r1', description: 'שופרסל', label: 'groceries' };
+
+  it('accepts rules, mismatches and examples', () => {
+    expect(parseProposeRuleChanges({ rules: [valid], mismatches: [mismatch], examples: [example] })).toMatchObject({
+      rules: [{ id: 'r1' }],
+      mismatches: [mismatch],
+      examples: [example]
+    });
+  });
+
+  it.each([
+    ['no mismatches', { rules: [], mismatches: [], examples: [] }],
+    ['a mismatch with an unknown label', { rules: [], mismatches: [{ ...mismatch, label: 'food' }], examples: [] }],
+    ['a mismatch with a zero count', { rules: [], mismatches: [{ ...mismatch, count: 0 }], examples: [] }],
+    ['an example without a rule id', { rules: [], mismatches: [mismatch], examples: [{ ...example, ruleId: '' }] }],
+    ['missing examples', { rules: [], mismatches: [mismatch] }],
+    ['invalid rules', { rules: [{ ...valid, category: 'food' }], mismatches: [mismatch], examples: [] }]
+  ])('rejects %s', (_, data) => {
+    expect(() => parseProposeRuleChanges(data)).toThrow(RequestError);
   });
 });

@@ -3,6 +3,7 @@
 // service account; nothing to configure but the API being enabled.
 import { vertexAI } from '@genkit-ai/google-genai';
 import { genkit } from 'genkit';
+import { defineAdjustFlow } from './adjust-flow.js';
 import { defineCategorizeFlow } from './flow.js';
 
 // Override with CATEGORIZER_MODEL in functions/.env, e.g. if Vertex rejects the default.
@@ -12,3 +13,4 @@ const LOCATION = process.env.CATEGORIZER_LOCATION ?? 'global';
 
 export const ai = genkit({ plugins: [vertexAI({ location: LOCATION })] });
 export const categorizeFlow = defineCategorizeFlow(ai, vertexAI.model(MODEL_NAME));
+export const adjustFlow = defineAdjustFlow(ai, vertexAI.model(MODEL_NAME));

@@ -31,6 +31,8 @@ export function CategoriesScreen() {
         {...bench}
         canEvaluate={list.all !== undefined && bench.loaded}
         onEvaluate={() => list.all && bench.evaluate(list.all, list.selected)}
+        canAdjust={list.all !== undefined && bench.loaded && list.selected.size > 0}
+        onAdjust={() => list.all && void bench.adjust(list.all, list.selected)}
         onApply={apply}
       />
       <TransactionsSection

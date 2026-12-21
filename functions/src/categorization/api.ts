@@ -125,8 +125,60 @@ export interface CategorizeWithAiResponse {
   notFoundIds: string[];
 }
 
+/** A selected transaction the rules get wrong, grouped by description, as sent to Adjust. */
+export interface RuleMismatch {
+  description: string;
+  /** What it should be: the manual category if set, else the AI's. */
+  label: Category;
+  labelSource: 'manual' | 'ai';
+  /** Selected transactions with this description and label. */
+  count: number;
+  /** The rule that matches it now (with another category); null when none does. */
+  ruleId: string | null;
+}
+
+/** Another labeled transaction a rule already matches: what a change must not break. */
+export interface RuleExample {
+  ruleId: string;
+  description: string;
+  label: Category;
+}
+
+/** Most mismatches and examples one Adjust call takes, so the prompt stays small. */
+export const MAX_ADJUST_MISMATCHES = 150;
+export const MAX_ADJUST_EXAMPLES = 300;
+
+export interface ProposeRuleChangesRequest {
+  rules: CategoryRule[];
+  mismatches: RuleMismatch[];
+  examples: RuleExample[];
+}
+
+/** One change the model proposes to the rule table, with its reason. */
+export type RuleOperation =
+  | { action: 'add'; pattern: string; matchType: MatchType; category: Category; subCategory: string | null; reason: string }
+  | {
+      action: 'change';
+      ruleId: string;
+      pattern?: string;
+      matchType?: MatchType;
+      category?: Category;
+      subCategory?: string | null;
+      reason: string;
+    }
+  | { action: 'delete'; ruleId: string; reason: string };
+
+export interface ProposeRuleChangesResponse {
+  model: string;
+  /** Valid operations, in the model's order. */
+  operations: RuleOperation[];
+  /** Operations dropped as invalid (unknown rule, bad regex, unknown category, ...). */
+  dropped: number;
+}
+
 export const CATEGORIZATION_FUNCTIONS = {
   applyRules: 'applyRules',
   setManualCategory: 'setManualCategory',
-  categorizeWithAi: 'categorizeWithAi'
+  categorizeWithAi: 'categorizeWithAi',
+  proposeRuleChanges: 'proposeRuleChanges'
 } as const;

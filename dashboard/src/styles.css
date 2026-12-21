@@ -301,6 +301,15 @@ select.manual {
   border-color: #d4a72c;
 }
 
+/* Rules the last Adjust proposed; the reason is in the row's title. */
+tr.proposed-added {
+  background: #e6f4ea;
+}
+
+tr.proposed-changed {
+  background: #fff4d6;
+}
+
 .checkbox {
   display: inline-flex;
   align-items: center;

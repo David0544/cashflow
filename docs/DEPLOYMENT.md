@@ -78,7 +78,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
 2. **Categorize everything with AI** in the Categories tab (select all, a month at a time or with the range widened), then correct wrong answers in the dropdown: those manual categories are the labels Evaluate scores against.
 3. **Eval set:** correct the AI's answers in the Categories tab (manual categories are the labels) and compare models with Genkit evals.
-4. **Categories tab (ADR-012)**: phases 1–2 are deployed; next 3) Adjust rules; 4) AI for unmatched (setting).
+4. **Categories tab (ADR-012)**: phases 1–2 are deployed; phase 3 (Adjust rules, `proposeRuleChanges`) is built and tested, not deployed yet (`firebase deploy --only functions,hosting`); next 4) AI for unmatched (setting).
 5. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.

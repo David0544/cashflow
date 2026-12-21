@@ -11,6 +11,8 @@ import {
   type ApplyRulesResponse,
   type CategorizeWithAiRequest,
   type CategorizeWithAiResponse,
+  type ProposeRuleChangesRequest,
+  type ProposeRuleChangesResponse,
   type RuleSetDoc,
   type SetManualCategoryRequest
 } from '../../../functions/src/categorization/api.js';
@@ -46,5 +48,14 @@ export async function categorizeWithAi(transactionIds: string[]): Promise<Catego
     await httpsCallable<CategorizeWithAiRequest, CategorizeWithAiResponse>(functions, CATEGORIZATION_FUNCTIONS.categorizeWithAi, {
       timeout: 300_000
     })({ transactionIds })
+  ).data;
+}
+
+/** Asks the model for rule operations that fix the mismatches; nothing is stored. */
+export async function proposeRuleChanges(request: ProposeRuleChangesRequest): Promise<ProposeRuleChangesResponse> {
+  return (
+    await httpsCallable<ProposeRuleChangesRequest, ProposeRuleChangesResponse>(functions, CATEGORIZATION_FUNCTIONS.proposeRuleChanges, {
+      timeout: 120_000
+    })(request)
   ).data;
 }

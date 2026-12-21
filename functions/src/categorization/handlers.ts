@@ -13,12 +13,14 @@ import {
   RULE_SETS_COLLECTION,
   type ApplyRulesResponse,
   type CategorizeWithAiResponse,
+  type ProposeRuleChangesResponse,
+  type RuleOperation,
   type Classification,
   type RuleSetDoc
 } from './api.js';
 import { aiFieldFor, categorizeInBatches } from './ai/batches.js';
 import type { TransactionInput } from './ai/schemas.js';
-import { manualCategoryFor, parseApplyRules, parseCategorizeWithAi, parseSetManualCategory } from './logic.js';
+import { manualCategoryFor, parseApplyRules, parseCategorizeWithAi, parseProposeRuleChanges, parseSetManualCategory } from './logic.js';
 import { compileRules, deriveClassification, sameClassification, type ClassifiableTransaction, type CompiledRules } from './rules.js';
 
 const TRANSACTIONS = 'transactions';
@@ -156,6 +158,25 @@ export const categorizeWithAi = adminCallable(
   },
   // A model call takes seconds; 100 transactions are 4 calls, 2 at a time.
   { timeoutSeconds: 300, memory: '512MiB' }
+);
+
+/**
+ * Admin-only: the model proposes rule operations (add, change, delete) for the selected
+ * transactions the table's rules get wrong. Nothing is stored: the dashboard applies them
+ * to its local table for review, and Evaluate scores them (ADR-012). Only descriptions
+ * and categories are sent, no amounts, dates or accounts.
+ */
+export const proposeRuleChanges = adminCallable(
+  async (data, callerUid): Promise<ProposeRuleChangesResponse> => {
+    const request = parseProposeRuleChanges(data);
+    const { adjustFlow, MODEL_NAME } = await import('./ai/genkit.js');
+    const { operations, dropped } = (await adjustFlow(request)) as { operations: RuleOperation[]; dropped: number };
+    const counts = { add: 0, change: 0, delete: 0 };
+    operations.forEach((op) => (counts[op.action] += 1));
+    logger.info('Rule changes proposed', { ...counts, dropped, mismatches: request.mismatches.length, callerUid });
+    return { model: MODEL_NAME, operations, dropped };
+  },
+  { timeoutSeconds: 120, memory: '512MiB' }
 );
 
 /**

@@ -4,12 +4,17 @@ import { RequestError } from '../admin-access.js';
 import {
   CATEGORIES,
   MATCH_TYPES,
+  MAX_ADJUST_EXAMPLES,
+  MAX_ADJUST_MISMATCHES,
   MAX_AI_TRANSACTIONS,
   MAX_PATTERN_LENGTH,
   MAX_RULES,
   MAX_SUBCATEGORY_LENGTH,
   type Category,
-  type CategoryRule
+  type CategoryRule,
+  type ProposeRuleChangesRequest,
+  type RuleExample,
+  type RuleMismatch
 } from './api.js';
 import { buildRegex } from './rules.js';
 
@@ -121,4 +126,36 @@ export function parseCategorizeWithAi(data: unknown): string[] {
     invalid('A transaction id is not valid.');
   }
   return [...new Set(ids)];
+}
+
+const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= max;
+const isRuleRef = (value: unknown): value is string | null => value === null || (typeof value === 'string' && RULE_ID_PATTERN.test(value));
+
+/** Validates a proposeRuleChanges request: the table's rules, the mismatches and the examples. */
+export function parseProposeRuleChanges(data: unknown): ProposeRuleChangesRequest {
+  const { rules, mismatches, examples } = (data ?? {}) as { rules?: unknown; mismatches?: unknown; examples?: unknown };
+  if (!Array.isArray(mismatches) || mismatches.length === 0 || mismatches.length > MAX_ADJUST_MISMATCHES) {
+    invalid(`Send 1 to ${MAX_ADJUST_MISMATCHES} mismatches.`);
+  }
+  if (!Array.isArray(examples) || examples.length > MAX_ADJUST_EXAMPLES) {
+    invalid(`Send at most ${MAX_ADJUST_EXAMPLES} examples.`);
+  }
+  const parsedMismatches = mismatches.map((raw: unknown): RuleMismatch => {
+    const { description, label, labelSource, count, ruleId } = (raw ?? {}) as Record<string, unknown>;
+    if (!isText(description, 500) || !isCategory(label) || (labelSource !== 'manual' && labelSource !== 'ai')) {
+      invalid('A mismatch is not valid.');
+    }
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || !isRuleRef(ruleId)) {
+      invalid('A mismatch is not valid.');
+    }
+    return { description, label, labelSource, count, ruleId };
+  });
+  const parsedExamples = examples.map((raw: unknown): RuleExample => {
+    const { ruleId, description, label } = (raw ?? {}) as Record<string, unknown>;
+    if (typeof ruleId !== 'string' || !RULE_ID_PATTERN.test(ruleId) || !isText(description, 500) || !isCategory(label)) {
+      invalid('An example is not valid.');
+    }
+    return { ruleId, description, label };
+  });
+  return { rules: parseRules(rules), mismatches: parsedMismatches, examples: parsedExamples };
 }

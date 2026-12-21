@@ -2,12 +2,15 @@ import { newRuleId, type CategoryRule } from '../../categories/categories-view.j
 import { describeScore } from '../../categories/evaluation.js';
 import type { useWorkbench } from '../../categories/useWorkbench.js';
 import { formatDateTime } from '../../format.js';
-import { RuleRow } from './RuleRow.js';
+import { RuleRow, type RuleMark } from './RuleRow.js';
 
 type Props = ReturnType<typeof useWorkbench> & {
   /** False until every transaction has loaded; Evaluate scores the whole history. */
   canEvaluate: boolean;
   onEvaluate: () => void;
+  /** False while no transaction is checked: Adjust works on the checked ones. */
+  canAdjust: boolean;
+  onAdjust: () => void;
   /** Asks for confirmation (with what would change), then applies. */
   onApply: () => void;
 };
@@ -15,11 +18,14 @@ type Props = ReturnType<typeof useWorkbench> & {
 /**
  * The rules table and its workbench, kept in this browser: Evaluate scores the rules
  * against every transaction and saves the result in the history, ◀ ▶ opens earlier
- * evaluations with their rules, and only Apply sends rules to the server.
+ * evaluations with their rules, and only Apply sends rules to the server. Adjust asks the
+ * model to change the table for the checked rows the rules get wrong; its changes are
+ * highlighted (reason on hover) until the table is replaced.
  */
 export function RulesSection(props: Props) {
-  const { loaded, rules, baseVersion, liveVersion, liveMoved, pendingChanges, evaluations, cursor, edited, busy, error, message } = props;
-  const { edit, back, forward, loadLive, canEvaluate, onEvaluate, onApply } = props;
+  const { loaded, rules, baseVersion, liveVersion, liveMoved, pendingChanges, evaluations, cursor, edited, busy, adjusting, proposal, error, message } = props;
+  const { edit, back, forward, loadLive, canEvaluate, onEvaluate, canAdjust, onAdjust, onApply } = props;
+  const restorable = proposal?.deleted.filter(({ rule }) => !rules.some((current) => current.id === rule.id)) ?? [];
   const { added, removed, changed } = pendingChanges;
   const differsFromLive = added + removed + changed > 0;
   const opened = cursor === null ? undefined : evaluations[cursor];
@@ -34,6 +40,13 @@ export function RulesSection(props: Props) {
             onClick={() => edit([...rules, { id: newRuleId(rules), pattern: '', matchType: 'contains', category: 'other', subCategory: null, enabled: true }])}
           >
             Add rule
+          </button>
+          <button
+            disabled={!canAdjust || adjusting}
+            onClick={onAdjust}
+            title="Ask the AI to change the rules so they give the checked transactions their label (manual, else AI)"
+          >
+            {adjusting ? 'Adjusting…' : 'Adjust rules (AI)'}
           </button>
           <button disabled={!canEvaluate} onClick={onEvaluate}>
             Evaluate
@@ -73,6 +86,18 @@ export function RulesSection(props: Props) {
       )}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
+      {restorable.length > 0 && (
+        <ul className="muted">
+          {restorable.map(({ rule, reason }) => (
+            <li key={rule.id}>
+              Deleted: <span dir="auto">{rule.pattern}</span> ({rule.matchType}) → {rule.category}. {reason}{' '}
+              <button className="link" onClick={() => edit([...rules, rule])}>
+                Restore
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {!loaded ? (
         <p className="muted">Loading…</p>
@@ -92,11 +117,26 @@ export function RulesSection(props: Props) {
           </thead>
           <tbody>
             {rules.map((rule, index) => (
-              <RuleRow key={rule.id} rule={rule} onChange={(next) => update(index, next)} onDelete={() => edit(rules.filter((_, i) => i !== index))} />
+              <RuleRow
+                key={rule.id}
+                rule={rule}
+                mark={markOf(rule.id, proposal)}
+                onChange={(next) => update(index, next)}
+                onDelete={() => edit(rules.filter((_, i) => i !== index))}
+              />
             ))}
           </tbody>
         </table>
       )}
     </section>
   );
+}
+
+function markOf(id: string, proposal: Props['proposal']): RuleMark | undefined {
+  const added = proposal?.added.get(id);
+  if (added !== undefined) {
+    return { kind: 'added', reason: added };
+  }
+  const changed = proposal?.changed.get(id);
+  return changed === undefined ? undefined : { kind: 'changed', reason: changed };
 }

@@ -2,16 +2,24 @@ import { MATCH_TYPES, MAX_PATTERN_LENGTH, MAX_SUBCATEGORY_LENGTH } from '../../.
 import type { CategoryRule } from '../../categories/categories-view.js';
 import { CategorySelect } from './CategorySelect.js';
 
+/** A rule the last Adjust added or changed, with the model's reason. */
+export interface RuleMark {
+  kind: 'added' | 'changed';
+  reason: string;
+}
+
 interface Props {
   rule: CategoryRule;
+  mark?: RuleMark;
   onChange: (rule: CategoryRule) => void;
   onDelete: () => void;
 }
 
 /** One editable rule; every change goes to the local draft. */
-export function RuleRow({ rule, onChange, onDelete }: Props) {
+export function RuleRow({ rule, mark, onChange, onDelete }: Props) {
+  const className = [rule.enabled ? '' : 'muted', mark ? `proposed-${mark.kind}` : ''].join(' ').trim() || undefined;
   return (
-    <tr className={rule.enabled ? undefined : 'muted'}>
+    <tr className={className} title={mark && `AI ${mark.kind}: ${mark.reason}`}>
       <td>
         <input type="checkbox" checked={rule.enabled} onChange={(event) => onChange({ ...rule, enabled: event.target.checked })} />
       </td>
