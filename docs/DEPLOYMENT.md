@@ -63,7 +63,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 ## Status (as of 2026-12-21)
 
-**Done and verified:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, system history (build events verified) and bank accounts (list, Show, add verified by the user).
+**Done and verified:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, live system history (builds, starts and scrapes appear without a refresh) and bank accounts (list, Show, add; an account added from the tab, `cal` (Visa Cal), scraped successfully).
 
 **Scrape commands (ADR-011): working.** On 2026-12-21: functions and rules deployed, NAS updated by hand with `nas-update.sh`, Scrape now ran end to end (row progress, then a "manual" scrape event). The read rule for `commands` needed a second `firebase deploy --only firestore:rules` before the dashboard could follow progress. The live history (`2aad45c`) is deployed too; `listSystemEvents`, which the deploy kept, was deleted with `firebase functions:delete listSystemEvents --region me-west1 --force`.
 
@@ -73,7 +73,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 ## Next Steps
 
-1. Finish the scrape commands rollout above. If the deploy reports Cloud Scheduler unavailable in me-west1, set a supported region on `scheduledScrape` only.
+1. **After 2026-12-22 06:00:** check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
 2. **First real categorizer run** (setup in `categorizer/README.md`: Vertex AI API, Google Cloud CLI, `gcloud auth application-default login`), then `npm run categorize -w categorizer -- --dry-run --limit 10` and review. If Vertex rejects `gemini-4-hydrogen`, set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. Save categories for all transactions (without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions and compare models with Genkit evals.
