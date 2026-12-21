@@ -131,8 +131,9 @@ export function TransactionsSection(props: Props) {
                     <input type="checkbox" checked={selected.has(tx.id)} onChange={(event) => select([tx.id], event.target.checked)} />
                   </td>
                   <td>{formatDay(tx.date)}</td>
-                  <td dir="auto">
-                    {tx.description}{' '}
+                  <td>
+                    {/* Only the text follows its own direction; the button stays after it. */}
+                    <span dir="auto">{tx.description}</span>{' '}
                     <button className="link" title="Add a rule for this description to the draft" onClick={() => onAddRule(tx)}>
                       + rule
                     </button>
