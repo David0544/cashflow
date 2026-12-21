@@ -65,11 +65,10 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 **Done and verified:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, system history (build events verified) and bank accounts (list, Show, add verified by the user).
 
-**Scrape commands (ADR-011): working.** On 2026-12-21: functions and rules deployed, NAS updated by hand with `nas-update.sh`, Scrape now ran end to end (row progress, then a "manual" scrape event). The read rule for `commands` needed a second `firebase deploy --only firestore:rules` before the dashboard could follow progress.
+**Scrape commands (ADR-011): working.** On 2026-12-21: functions and rules deployed, NAS updated by hand with `nas-update.sh`, Scrape now ran end to end (row progress, then a "manual" scrape event). The read rule for `commands` needed a second `firebase deploy --only firestore:rules` before the dashboard could follow progress. The live history (`2aad45c`) is deployed too; `listSystemEvents`, which the deploy kept, was deleted with `firebase functions:delete listSystemEvents --region me-west1 --force`.
 
 | Remaining | Status |
 |---|---|
-| Deploy the live history (`2aad45c`: `firestore:rules` for `system_events`, hosting, deleting `listSystemEvents`) | Not confirmed yet |
 | First scheduled scrape (2026-12-22 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
