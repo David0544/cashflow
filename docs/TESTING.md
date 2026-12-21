@@ -14,14 +14,14 @@
 * `npm run build -w dashboard` / `npm run build -w functions` — what the Firebase predeploy hooks run.
 * `bash scraper-service/scripts/nas-update.test.sh` — the NAS update script against a fake `docker` (update, no-op, rollback, failed pull). On Windows: Git Bash, or `& "C:\Program Files\Git\bin\bash.exe" scraper-service/scripts/nas-update.test.sh`. Cloud Build runs it too.
 * `node scraper-service/scripts/local-scrape.mjs [lookbackDays]` — live scrape from the dev PC with no Firestore writes; prints only counts. Needs `npm run build` and `scraper-service/.local/credentials.json` (same JSON as `BANK_CREDENTIALS`; git-ignored).
-* `npm run categorize -w categorizer -- --dry-run --limit 10` — real model, prints answers without saving (setup in `categorizer/README.md`). `npm run dev -w categorizer` opens the Genkit Dev UI.
+* `npm run genkit -w functions` — the Genkit Dev UI on the categorizing flow: run it on hand-written transactions against the real model and inspect each call's trace. Needs `gcloud auth application-default login` and `$env:GOOGLE_CLOUD_PROJECT = "cashflow-517913"`.
 
 ## Test Doubles by Package
 
 * **scraper-service:** `firestore.test.ts` swaps `firebase-admin` for the in-memory `src/testing/fake-firestore.ts` (merge writes, batches, `==` queries, `serverTimestamp`/`delete`; extend it when the service uses more). `runScrape` and `createCommandRunner` take injected dependencies; `index.ts` only wires real ones. `scraper.test.ts` mocks `israeli-bank-scrapers`. `bank-companies.test.ts` checks the Admin tab's bank list against the library's `SCRAPERS` table.
 * **functions:** each module's `logic.ts` (request parsing, decisions, document shapes) is tested; `handlers.ts` and `secret-store.ts` are thin and untested.
 * **dashboard:** `*-view.ts`, `session.ts`, `navigation.ts`, `format.ts` are tested in Node; services, hooks and components are not (no DOM tests).
-* **categorizer:** `prompt` and `reconcile` directly; `flow.test.ts` runs the real Genkit flow against a fake model (`ai.defineModel`); `run.test.ts` injects fakes into `categorizeUncategorized`.
+* **AI categorization (`functions/src/categorization/ai/`):** `prompt`, `reconcile` and `batches` directly; `flow.test.ts` runs the real Genkit flow against a fake model (`ai.defineModel`).
 
 ## Not Covered Yet
 

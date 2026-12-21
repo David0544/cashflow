@@ -1,4 +1,4 @@
-import { TRANSACTION_CATEGORIES } from '@finance-lab/shared';
+import { CATEGORIES } from '../api.js';
 import { z } from 'genkit';
 
 // Only what the model needs: no account or card identifiers leave Firestore.
@@ -14,7 +14,7 @@ export type TransactionInput = z.infer<typeof TransactionInputSchema>;
 
 export const CategorizationSchema = z.object({
   id: z.string().describe('The id of the input transaction, copied exactly'),
-  category: z.enum(TRANSACTION_CATEGORIES),
+  category: z.enum(CATEGORIES),
   subCategory: z.string().describe('Short English label, e.g. "Supermarket", "Netflix", "Fuel"'),
   cadence: z.enum(['recurring', 'one_off', 'unknown']),
   confidence: z.number().min(0).max(1)

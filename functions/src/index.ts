@@ -21,12 +21,12 @@ export const refuseSignUp = beforeUserCreated((event) => {
 export { addUser, deleteUser, listUsers, setUserDisabled, setUserRole } from './users/handlers.js';
 export { recordBuild } from './system/handlers.js';
 export {
-  addBankAccount,
-  listBankAccounts,
-  removeBankAccount,
-  revealBankLogin,
-  updateBankLogin
-} from './bank-accounts/handlers.js';
+  addCredential,
+  listCredentials,
+  removeCredential,
+  revealCredential,
+  updateCredential
+} from './credentials/handlers.js';
 export { requestScrape, scheduledScrape } from './commands/handlers.js';
 export { renameAccount } from './account-names/handlers.js';
-export { applyRules, classifyTransaction, setManualCategory } from './categorization/handlers.js';
+export { applyRules, categorizeWithAi, classifyTransaction, setManualCategory } from './categorization/handlers.js';

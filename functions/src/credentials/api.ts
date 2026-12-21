@@ -1,8 +1,8 @@
-// Contract of the admin-only bank account functions, shared with the dashboard
+// Contract of the admin-only account credential functions, shared with the dashboard
 // (dashboard/src/admin imports it). Kept free of imports so either side can compile it.
 //
 // Lists carry logins masked and never a password; a full login leaves the server only
-// through revealBankLogin, one account at a time, when an admin asks for it.
+// through revealCredential, one account at a time, when an admin asks for it.
 
 /** One login field a bank's sign-in form asks for. */
 export interface LoginField {
@@ -65,7 +65,7 @@ export const BANK_COMPANIES: readonly BankCompany[] = [
 ];
 
 /** One account as the Admin tab lists it: no password, and the login masked. */
-export interface BankAccountSummary {
+export interface CredentialSummary {
   /** The account's name; also the prefix of its Firestore document ids, so it never changes. */
   id: string;
   companyId: string;
@@ -75,35 +75,35 @@ export interface BankAccountSummary {
   maskedLogin: string;
 }
 
-export interface AddBankAccountRequest {
+export interface AddCredentialRequest {
   id: string;
   companyId: string;
   /** Every login field of the company, by key. */
   credentials: Record<string, string>;
 }
 
-export interface UpdateBankLoginRequest {
+export interface UpdateCredentialRequest {
   id: string;
   /** Fields to replace; a field left out keeps its stored value. */
   credentials: Record<string, string>;
 }
 
-export interface RemoveBankAccountRequest {
+export interface RemoveCredentialRequest {
   id: string;
 }
 
-export interface RevealBankLoginRequest {
+export interface RevealCredentialRequest {
   id: string;
 }
 
 /** Every stored login field of the account, by key, passwords included. */
-export type RevealBankLoginResponse = Record<string, string>;
+export type RevealCredentialResponse = Record<string, string>;
 
 /** Names of the deployed callable functions, as the dashboard calls them. */
-export const BANK_ACCOUNT_FUNCTIONS = {
-  list: 'listBankAccounts',
-  add: 'addBankAccount',
-  updateLogin: 'updateBankLogin',
-  remove: 'removeBankAccount',
-  reveal: 'revealBankLogin'
+export const CREDENTIAL_FUNCTIONS = {
+  list: 'listCredentials',
+  add: 'addCredential',
+  updateLogin: 'updateCredential',
+  remove: 'removeCredential',
+  reveal: 'revealCredential'
 } as const;

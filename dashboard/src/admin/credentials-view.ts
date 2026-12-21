@@ -1,6 +1,6 @@
-// Pure display rules for the Admin tab's Bank accounts section. No Firebase or React
+// Pure display rules for the Admin tab's Account credentials section. No Firebase or React
 // imports; tested in Node.
-import { BANK_COMPANIES, type BankCompany } from '../../../functions/src/bank-accounts/api.js';
+import { BANK_COMPANIES, type BankCompany } from '../../../functions/src/credentials/api.js';
 import type { ScrapeConfigResult, SystemEvent } from '../../../functions/src/system/api.js';
 
 export interface LastScrape {
@@ -34,7 +34,7 @@ export const COMPANY_OPTIONS: readonly BankCompany[] = [...BANK_COMPANIES].sort(
   a.name.localeCompare(b.name)
 );
 
-// Same rule as the functions (functions/src/bank-accounts/logic.ts): the name is part of
+// Same rule as the functions (functions/src/credentials/logic.ts): the name is part of
 // Firestore document ids, which are case-sensitive, so one lowercase form avoids "Cal" and
 // "cal" becoming two accounts.
 const NAME_MAX_LENGTH = 40;

@@ -10,11 +10,18 @@
   "scripts": {
     "build": "node -e \"require('fs').rmSync('lib', { recursive: true, force: true })\" && tsc",
     "typecheck": "tsc --noEmit",
-    "gcp-build": ""
+    "gcp-build": "",
+    "genkit": "genkit start -- tsx --watch src/categorization/ai/dev.ts"
   },
   "dependencies": {
+    "@genkit-ai/google-genai": "^1.45.0",
     "@google-cloud/secret-manager": "^5.6.0",
     "firebase-admin": "^13.10.0",
-    "firebase-functions": "^7.4.1"
+    "firebase-functions": "^7.4.1",
+    "genkit": "^1.45.0"
+  },
+  "devDependencies": {
+    "genkit-cli": "^1.46.0",
+    "tsx": "^4.23.16"
   }
 }

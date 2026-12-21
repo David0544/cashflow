@@ -1,8 +1,8 @@
-import type { TransactionCategory } from '@finance-lab/shared';
+import type { Category } from '../api.js';
 import type { TransactionInput } from './schemas.js';
 
 // Typed as a Record so adding a category without a description fails to compile.
-const CATEGORY_GUIDE: Record<TransactionCategory, string> = {
+const CATEGORY_GUIDE: Record<Category, string> = {
   groceries: 'supermarkets, grocery and convenience stores, markets (e.g. Shufersal, Rami Levy, Victory, AM:PM)',
   restaurants: 'restaurants, cafes, bars, fast food, food delivery (e.g. Wolt, 10bis, Cibus)',
   transport: 'fuel, parking, tolls, public transport, taxis, car maintenance (e.g. Paz, Delek, Pango, Rav-Kav, Gett, Kvish 6)',

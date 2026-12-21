@@ -4,6 +4,7 @@ import { RequestError } from '../admin-access.js';
 import {
   CATEGORIES,
   MATCH_TYPES,
+  MAX_AI_TRANSACTIONS,
   MAX_PATTERN_LENGTH,
   MAX_RULES,
   MAX_SUBCATEGORY_LENGTH,
@@ -89,7 +90,7 @@ function parseRules(rules: unknown): CategoryRule[] {
 /** Validates a setManualCategory request. */
 export function parseSetManualCategory(data: unknown): { transactionId: string; category: Category | null } {
   const { transactionId, category } = (data ?? {}) as { transactionId?: unknown; category?: unknown };
-  if (typeof transactionId !== 'string' || transactionId === '' || transactionId.length > 200 || transactionId.includes('/')) {
+  if (!isTransactionId(transactionId)) {
     invalid('transactionId is not a valid transaction.');
   }
   if (category !== null && !isCategory(category)) {
@@ -104,4 +105,20 @@ export function parseSetManualCategory(data: unknown): { transactionId: string; 
  */
 export function manualCategoryFor(chosen: Category | null, aiCategory: Category | undefined): Category | null {
   return chosen === null || chosen === aiCategory ? null : chosen;
+}
+
+function isTransactionId(value: unknown): value is string {
+  return typeof value === 'string' && value !== '' && value.length <= 200 && !value.includes('/');
+}
+
+/** Validates a categorizeWithAi request: 1 to MAX_AI_TRANSACTIONS ids, repeats dropped. */
+export function parseCategorizeWithAi(data: unknown): string[] {
+  const ids = (data as { transactionIds?: unknown } | null | undefined)?.transactionIds;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_AI_TRANSACTIONS) {
+    invalid(`Send 1 to ${MAX_AI_TRANSACTIONS} transaction ids.`);
+  }
+  if (!ids.every(isTransactionId)) {
+    invalid('A transaction id is not valid.');
+  }
+  return [...new Set(ids)];
 }

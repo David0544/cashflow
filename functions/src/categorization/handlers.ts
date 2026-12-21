@@ -12,10 +12,13 @@ import {
   RULE_SET_VERSIONS_COLLECTION,
   RULE_SETS_COLLECTION,
   type ApplyRulesResponse,
+  type CategorizeWithAiResponse,
   type Classification,
   type RuleSetDoc
 } from './api.js';
-import { manualCategoryFor, parseApplyRules, parseSetManualCategory } from './logic.js';
+import { aiFieldFor, categorizeInBatches } from './ai/batches.js';
+import type { TransactionInput } from './ai/schemas.js';
+import { manualCategoryFor, parseApplyRules, parseCategorizeWithAi, parseSetManualCategory } from './logic.js';
 import { compileRules, deriveClassification, sameClassification, type ClassifiableTransaction, type CompiledRules } from './rules.js';
 
 const TRANSACTIONS = 'transactions';
@@ -97,6 +100,63 @@ export const setManualCategory = adminCallable(async (data, callerUid): Promise<
   });
   logger.info('Manual category set', { transactionId, category: manual, callerUid });
 });
+
+// Transactions per model call, and calls at once: small enough that a failed call loses
+// little, few enough to stay clear of Vertex quotas.
+const AI_BATCH_SIZE = 25;
+const AI_CONCURRENCY = 2;
+
+/**
+ * Admin-only: asks the model for the selected transactions' categories and stores each
+ * answer in `ai` (replacing an older one). The trigger then updates the shown category,
+ * where the answer counts only if no manual category or rule applies. Only the date,
+ * description, memo, amount and currency are sent (ADR-007).
+ */
+export const categorizeWithAi = adminCallable(
+  async (data, callerUid): Promise<CategorizeWithAiResponse> => {
+    const ids = parseCategorizeWithAi(data);
+    const db = getFirestore();
+    const snapshots = await db.getAll(...ids.map((id) => db.collection(TRANSACTIONS).doc(id)));
+    const found = snapshots.filter((snapshot) => snapshot.exists);
+    const inputs: TransactionInput[] = found.map((snapshot) => ({
+      id: snapshot.id,
+      date: String(snapshot.get('date') ?? ''),
+      description: String(snapshot.get('description') ?? ''),
+      memo: String(snapshot.get('memo') ?? ''),
+      signedAmount: Number(snapshot.get('signedAmount') ?? 0),
+      currency: String(snapshot.get('chargedCurrency') ?? 'ILS')
+    }));
+
+    // Loaded here, not at the top: Genkit and the Vertex client would slow every other
+    // function's cold start.
+    const { categorizeFlow, MODEL_NAME } = await import('./ai/genkit.js');
+    const outcome = await categorizeInBatches(inputs, (batch) => categorizeFlow({ transactions: batch }), {
+      batchSize: AI_BATCH_SIZE,
+      concurrency: AI_CONCURRENCY
+    });
+
+    const now = new Date();
+    for (let start = 0; start < outcome.categorizations.length; start += BATCH_SIZE) {
+      const batch = db.batch();
+      for (const answer of outcome.categorizations.slice(start, start + BATCH_SIZE)) {
+        batch.update(db.collection(TRANSACTIONS).doc(answer.id), { ai: aiFieldFor(answer, MODEL_NAME, now) });
+      }
+      await batch.commit();
+    }
+
+    const response: CategorizeWithAiResponse = {
+      model: MODEL_NAME,
+      categorized: outcome.categorizations.length,
+      missingIds: outcome.missingIds,
+      failedIds: outcome.failedIds,
+      notFoundIds: snapshots.filter((snapshot) => !snapshot.exists).map((snapshot) => snapshot.id)
+    };
+    logger.info('Categorized with AI', { ...response, errors: outcome.errors, callerUid });
+    return response;
+  },
+  // A model call takes seconds; 100 transactions are 4 calls, 2 at a time.
+  { timeoutSeconds: 300, memory: '512MiB' }
+);
 
 /**
  * On every transaction write (scrape, AI, manual, Apply): derives the shown category and

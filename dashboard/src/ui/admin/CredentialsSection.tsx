@@ -1,14 +1,14 @@
-import type { BankAccountSummary } from '../../../../functions/src/bank-accounts/api.js';
+import type { CredentialSummary } from '../../../../functions/src/credentials/api.js';
 import type { SystemEvent } from '../../../../functions/src/system/api.js';
-import { lastScrapeOf, REVEAL_SECONDS } from '../../admin/bank-accounts-view.js';
+import { lastScrapeOf, REVEAL_SECONDS } from '../../admin/credentials-view.js';
 import { activeCommandFor, describeLastScrapeAll } from '../../admin/commands-view.js';
 import type { useCommands } from '../../admin/useCommands.js';
-import { AddBankAccountForm } from './AddBankAccountForm.js';
-import { BankAccountRow } from './BankAccountRow.js';
+import { AddCredentialForm } from './AddCredentialForm.js';
+import { CredentialRow } from './CredentialRow.js';
 import { ScrapeButton } from './ScrapeButton.js';
 
 interface Props {
-  accounts?: BankAccountSummary[];
+  accounts?: CredentialSummary[];
   /** System history already loaded by AdminScreen; the source of each row's last scrape. */
   events?: SystemEvent[];
   error?: string;
@@ -21,15 +21,15 @@ interface Props {
 }
 
 /**
- * Admin tab's Bank accounts section: the accounts the scraper logs in to, Scrape all and
+ * Admin tab's Account credentials section: the bank and card logins the scraper uses, Scrape all and
  * per-account Scrape now (followed live), and the add form.
  */
-export function BankAccountsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal, commands }: Props) {
+export function CredentialsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal, commands }: Props) {
   const lastScrapeAll = describeLastScrapeAll(commands.commands);
   return (
     <section>
       <div className="section-header">
-        <h2>Bank accounts</h2>
+        <h2>Account credentials</h2>
         <ScrapeButton
           label="Scrape all"
           active={activeCommandFor(commands.commands, null)}
@@ -59,7 +59,7 @@ export function BankAccountsSection({ accounts, events, error, pending, add, upd
           </thead>
           <tbody>
             {accounts.map((account) => (
-              <BankAccountRow
+              <CredentialRow
                 key={account.id}
                 account={account}
                 lastScrape={lastScrapeOf(events, account.id)}
@@ -75,7 +75,7 @@ export function BankAccountsSection({ accounts, events, error, pending, add, upd
           </tbody>
         </table>
       )}
-      <AddBankAccountForm existingIds={accounts?.map((account) => account.id) ?? []} pending={pending} onAdd={add} />
+      <AddCredentialForm existingIds={accounts?.map((account) => account.id) ?? []} pending={pending} onAdd={add} />
     </section>
   );
 }

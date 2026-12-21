@@ -9,6 +9,8 @@ import {
   RULE_SETS_COLLECTION,
   type ApplyRulesRequest,
   type ApplyRulesResponse,
+  type CategorizeWithAiRequest,
+  type CategorizeWithAiResponse,
   type RuleSetDoc,
   type SetManualCategoryRequest
 } from '../../../functions/src/categorization/api.js';
@@ -36,4 +38,13 @@ export async function applyRules(request: ApplyRulesRequest): Promise<ApplyRules
 /** Sets a transaction's manual category; null or the AI's own answer removes it. */
 export async function setManualCategory(request: SetManualCategoryRequest): Promise<void> {
   await httpsCallable<SetManualCategoryRequest, void>(functions, CATEGORIZATION_FUNCTIONS.setManualCategory)(request);
+}
+
+/** Asks the model for up to MAX_AI_TRANSACTIONS transactions' categories; answers land in `ai`. */
+export async function categorizeWithAi(transactionIds: string[]): Promise<CategorizeWithAiResponse> {
+  return (
+    await httpsCallable<CategorizeWithAiRequest, CategorizeWithAiResponse>(functions, CATEGORIZATION_FUNCTIONS.categorizeWithAi, {
+      timeout: 300_000
+    })({ transactionIds })
+  ).data;
 }

@@ -1,14 +1,14 @@
-// Pure rules for bank account management: the stored list's shape, request parsing, and
+// Pure rules for managing account credentials (bank and card logins): the stored list's shape, request parsing, and
 // the add / update / remove changes. No Google Cloud imports; tested in logic.test.ts.
 //
 // Error messages name fields and accounts but never echo a credential value.
 import {
   BANK_COMPANIES,
-  type AddBankAccountRequest,
-  type BankAccountSummary,
+  type AddCredentialRequest,
+  type CredentialSummary,
   type BankCompany,
-  type RemoveBankAccountRequest,
-  type UpdateBankLoginRequest
+  type RemoveCredentialRequest,
+  type UpdateCredentialRequest
 } from './api.js';
 import { RequestError } from '../admin-access.js';
 
@@ -76,7 +76,7 @@ export function maskValue(value: string): string {
 }
 
 /** The row the Admin tab shows: no password, login masked. */
-export function toBankAccountSummary(account: StoredAccount): BankAccountSummary {
+export function toCredentialSummary(account: StoredAccount): CredentialSummary {
   const company = findCompany(account.companyId);
   const loginKey = company?.fields.find((field) => !field.secret)?.key;
   const login = loginKey ? account.credentials[loginKey] : undefined;
@@ -146,8 +146,8 @@ function readCredentials(
   return credentials;
 }
 
-/** Validates an addBankAccount request: a valid name, an offered company, every login field. */
-export function parseAddRequest(data: unknown): AddBankAccountRequest {
+/** Validates an addCredential request: a valid name, an offered company, every login field. */
+export function parseAddRequest(data: unknown): AddCredentialRequest {
   const body = asObject(data);
   const id = readAccountId(body);
   const company = typeof body.companyId === 'string' ? findCompany(body.companyId) : undefined;
@@ -158,10 +158,10 @@ export function parseAddRequest(data: unknown): AddBankAccountRequest {
 }
 
 /**
- * Validates an updateBankLogin request. The fields are checked against the account's
+ * Validates an updateCredential request. The fields are checked against the account's
  * company, so it needs the stored list; also checks the account exists.
  */
-export function parseUpdateLoginRequest(data: unknown, accounts: StoredAccount[]): UpdateBankLoginRequest {
+export function parseUpdateLoginRequest(data: unknown, accounts: StoredAccount[]): UpdateCredentialRequest {
   const body = asObject(data);
   const account = findAccount(accounts, readAccountId(body));
   const company = findCompany(account.companyId);
@@ -172,7 +172,7 @@ export function parseUpdateLoginRequest(data: unknown, accounts: StoredAccount[]
 }
 
 /** Validates a request that names one account (remove, reveal). */
-export function parseAccountIdRequest(data: unknown): RemoveBankAccountRequest {
+export function parseAccountIdRequest(data: unknown): RemoveCredentialRequest {
   return { id: readAccountId(asObject(data)) };
 }
 
@@ -184,13 +184,13 @@ function findAccount(accounts: StoredAccount[], id: string): StoredAccount {
   return account;
 }
 
-/** One account's stored login fields, passwords included, for revealBankLogin. */
+/** One account's stored login fields, passwords included, for revealCredential. */
 export function loginOf(accounts: StoredAccount[], id: string): Record<string, string> {
   return { ...findAccount(accounts, id).credentials };
 }
 
 /** The list with a new account appended. Names are unique: they key the account's data. */
-export function addAccount(accounts: StoredAccount[], request: AddBankAccountRequest): StoredAccount[] {
+export function addAccount(accounts: StoredAccount[], request: AddCredentialRequest): StoredAccount[] {
   if (accounts.some((account) => account.id === request.id)) {
     throw new RequestError('already-exists', `An account named ${request.id} already exists.`);
   }
@@ -198,7 +198,7 @@ export function addAccount(accounts: StoredAccount[], request: AddBankAccountReq
 }
 
 /** The list with the given login fields replaced on one account; other fields stay as stored. */
-export function updateLogin(accounts: StoredAccount[], request: UpdateBankLoginRequest): StoredAccount[] {
+export function updateLogin(accounts: StoredAccount[], request: UpdateCredentialRequest): StoredAccount[] {
   findAccount(accounts, request.id);
   return accounts.map((account) =>
     account.id === request.id

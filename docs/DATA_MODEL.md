@@ -49,7 +49,7 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `ai` (object, optional): the model's latest answer, written only by the categorizer as a merge of this one field, so scrapes and categorization never overwrite each other. Kept even when a rule or manual category wins (ADR-012). Absent = the model has not seen it.
+* `ai` (object, optional): the model's latest answer, written only by `categorizeWithAi` as an update of this one field, so scrapes and categorization never overwrite each other. Kept even when a rule or manual category wins (ADR-012). Absent = the model has not seen it.
   * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`). IDs are stored values: add new ones rather than renaming.
   * `subCategory` (string): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `cadence` (`recurring` | `one_off` | `unknown`)

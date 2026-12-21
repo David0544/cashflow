@@ -1,4 +1,4 @@
-import type { BankCompany } from '../../../../functions/src/bank-accounts/api.js';
+import type { BankCompany } from '../../../../functions/src/credentials/api.js';
 import { PasswordInput } from './PasswordInput.js';
 
 interface Props {

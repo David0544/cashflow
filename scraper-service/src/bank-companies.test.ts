@@ -1,9 +1,9 @@
-// The Admin tab's bank list (functions/src/bank-accounts/api.ts) is a hand-made copy of
+// The Admin tab's bank list (functions/src/credentials/api.ts) is a hand-made copy of
 // israeli-bank-scrapers' SCRAPERS table, since the functions cannot import the library.
 // This test lives here, next to the library, and fails when an upgrade changes a login.
 import { SCRAPERS } from 'israeli-bank-scrapers';
 import { describe, expect, it } from 'vitest';
-import { BANK_COMPANIES } from '../../functions/src/bank-accounts/api.js';
+import { BANK_COMPANIES } from '../../functions/src/credentials/api.js';
 
 // Not offered in the Admin tab, on purpose.
 const LEFT_OUT = new Set([

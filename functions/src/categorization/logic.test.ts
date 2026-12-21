@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { manualCategoryFor, parseApplyRules, parseSetManualCategory } from './logic.js';
+import { manualCategoryFor, parseApplyRules, parseCategorizeWithAi, parseSetManualCategory } from './logic.js';
 
 const valid = { id: 'r1', pattern: ' שופרסל ', matchType: 'contains', category: 'groceries', subCategory: ' ', enabled: true };
 
@@ -55,5 +55,18 @@ describe('manualCategoryFor', () => {
     expect(manualCategoryFor(null, 'shopping')).toBeNull();
     expect(manualCategoryFor('health', 'shopping')).toBe('health');
     expect(manualCategoryFor('health', undefined)).toBe('health');
+  });
+});
+
+describe('parseCategorizeWithAi', () => {
+  it('takes 1 to 100 ids and drops repeats', () => {
+    expect(parseCategorizeWithAi({ transactionIds: ['a', 'b', 'a'] })).toEqual(['a', 'b']);
+  });
+
+  it('rejects an empty or oversized list and bad ids', () => {
+    expect(() => parseCategorizeWithAi({ transactionIds: [] })).toThrow(RequestError);
+    expect(() => parseCategorizeWithAi({ transactionIds: Array.from({ length: 101 }, (_, i) => `t${i}`) })).toThrow(RequestError);
+    expect(() => parseCategorizeWithAi({ transactionIds: ['a/b'] })).toThrow(RequestError);
+    expect(() => parseCategorizeWithAi(undefined)).toThrow(RequestError);
   });
 });

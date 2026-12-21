@@ -30,6 +30,7 @@ type Props = ReturnType<typeof useCategoryTransactions> & {
  */
 export function TransactionsSection(props: Props) {
   const { range, setRange, transactions, accounts, selected, previewed, saving, error, select, previewSelected, setManual } = props;
+  const { aiProgress, aiMessage, categorizeSelectedWithAi } = props;
   const { rules, onAddRule } = props;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [onlyDisagreements, setOnlyDisagreements] = useState(false);
@@ -97,11 +98,16 @@ export function TransactionsSection(props: Props) {
         <button disabled={checkedHere === 0} onClick={previewSelected}>
           Categorize by rules{checkedHere > 0 && ` (${checkedHere})`}
         </button>
-        <button disabled title="Comes in phase 2: the AI moves into a Cloud Function">
-          Categorize by AI
+        <button
+          disabled={selected.size === 0 || aiProgress !== undefined}
+          title="Ask the model for the checked rows' categories (replaces earlier AI answers)"
+          onClick={() => void categorizeSelectedWithAi()}
+        >
+          {aiProgress ? `AI… ${aiProgress.done}/${aiProgress.total}` : `Categorize by AI${selected.size > 0 ? ` (${selected.size})` : ''}`}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
+      {aiMessage && <p className="muted">{aiMessage}</p>}
 
       {transactions === undefined ? (
         <p className="muted">Loading…</p>

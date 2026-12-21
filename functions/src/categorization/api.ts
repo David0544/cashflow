@@ -105,7 +105,28 @@ export interface SetManualCategoryRequest {
   category: Category | null;
 }
 
+/** Most transactions one categorizeWithAi call takes; the dashboard sends bigger selections in parts. */
+export const MAX_AI_TRANSACTIONS = 100;
+
+export interface CategorizeWithAiRequest {
+  transactionIds: string[];
+}
+
+export interface CategorizeWithAiResponse {
+  /** Model id that answered, e.g. "gemini-4-hydrogen". */
+  model: string;
+  /** Transactions that got a new `ai` answer. */
+  categorized: number;
+  /** Ids the model gave no answer for; they keep their previous answer, if any. */
+  missingIds: string[];
+  /** Ids in batches whose model call failed. */
+  failedIds: string[];
+  /** Ids that no longer exist (e.g. a pending row replaced since). */
+  notFoundIds: string[];
+}
+
 export const CATEGORIZATION_FUNCTIONS = {
   applyRules: 'applyRules',
-  setManualCategory: 'setManualCategory'
+  setManualCategory: 'setManualCategory',
+  categorizeWithAi: 'categorizeWithAi'
 } as const;

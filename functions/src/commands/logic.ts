@@ -1,7 +1,7 @@
 // Pure rules for scrape commands: request parsing, whether to queue, and the new command
 // document. No Firebase imports; tested in logic.test.ts.
 import { RequestError } from '../admin-access.js';
-import { isAccountId } from '../bank-accounts/logic.js';
+import { isAccountId } from '../credentials/logic.js';
 import {
   FRESH_MINUTES,
   MANUAL_EXPIRY_MINUTES,

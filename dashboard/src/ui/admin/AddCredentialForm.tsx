@@ -4,7 +4,7 @@ import {
   COMPANY_OPTIONS,
   suggestAccountName,
   toAccountName
-} from '../../admin/bank-accounts-view.js';
+} from '../../admin/credentials-view.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
  * typed; the name is converted to the allowed form as it is typed. Typed values are cleared
  * after a successful add, or when switching bank, so a password does not linger in the page.
  */
-export function AddBankAccountForm({ existingIds, pending, onAdd }: Props) {
+export function AddCredentialForm({ existingIds, pending, onAdd }: Props) {
   const [companyId, setCompanyId] = useState('');
   const [id, setId] = useState('');
   // A name the user typed is kept when they switch bank; a suggested one is replaced.

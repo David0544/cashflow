@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { HomeTransaction } from '../home/home-view.js';
 import {
   aiCell,
+  chunk,
+  describeAiRun,
   diffRules,
   EMPTY_FILTERS,
   filterTransactions,
@@ -108,5 +110,21 @@ describe('wouldChange', () => {
       tx({ id: 'loses-rule', description: 'Wolt', classification: shownBy('rule') })
     ];
     expect(wouldChange(rows, [rule({})]).map((row) => row.id)).toEqual(['ai-to-rule', 'loses-rule']);
+  });
+});
+
+describe('chunk', () => {
+  it('splits into parts of at most the size, in order', () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunk([], 2)).toEqual([]);
+  });
+});
+
+describe('describeAiRun', () => {
+  it('names the model and only the problems that happened', () => {
+    expect(describeAiRun({ model: 'gemini-x', categorized: 80, missing: 0, failed: 0, notFound: 0 })).toBe('gemini-x categorized 80.');
+    expect(describeAiRun({ model: 'gemini-x', categorized: 70, missing: 2, failed: 25, notFound: 1 })).toBe(
+      'gemini-x categorized 70; 2 got no answer, 25 failed (model call error; try again), 1 no longer exist.'
+    );
   });
 });

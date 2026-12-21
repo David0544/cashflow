@@ -9,7 +9,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 | Firestore | `(default)`, Standard edition, me-west1 | Firebase project on the same GCP project (Blaze plan). Rules in `firestore.rules` (deny all, except admins reading `commands` and `system_events`, and admins and viewers reading `transactions` and `accounts`); indexes in `firestore.indexes.json` |
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`, edited from the Admin tab (each change: new version, older ones destroyed). Current account: `isracard_main` |
 | Scraper service account | `cashflow-scraper-runtime@…` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS`; Artifact Registry Reader on `cloud-run-source-deploy`. One JSON key, stored only on the NAS |
-| Bank accounts service account | `bank-accounts-fn@…` | Runs only the bank account functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
+| Credentials service account | `bank-accounts-fn@…` (name kept from before the rename) | Runs only the account credential functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
 | Default compute service account | `941519140362-compute@…` | Runs the other functions and Cloud Build. Editor, which cannot read secret values |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow:<commit-sha>` and `:latest`. Cleanup: delete older than 30 days, keep the 5 newest. `gcf-artifacts` (functions' images) in me-west1 and us-central1: delete older than 1 day |
 | Cloud Build trigger | Push to `main`, `scraper-service/cloudbuild.yaml` | Typecheck, all tests, `nas-update.test.sh`, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`. A failing step pushes nothing |
@@ -58,8 +58,8 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 * Users and bank logins are managed in the Admin tab. Bootstrapping a first admin without the dashboard: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>`; Google sign-in attaches on first use.
 * `dashboard/.env` holds the web app config (committed; it identifies the project and is not a secret).
 * Local dashboard: `npm run dev -w @finance-lab/dashboard` → http://localhost:5173 against the real project.
-* Removing a function from the code makes the next deploy ask whether to delete it in the cloud; answer yes (`listSystemEvents` was removed on 2026-12-21 when the history went live).
-* A new function that needs its own service account: create the account and its grants in the Console first, or the deploy fails (see `functions/src/bank-accounts/handlers.ts`).
+* Removing or renaming a function makes the next deploy ask whether to delete the old one in the cloud; answer yes (`listSystemEvents` was removed on 2026-12-21 when the history went live; the five bank account functions were renamed to `*Credential*` the same day, and `saveDraftRules` never shipped).
+* A new function that needs its own service account: create the account and its grants in the Console first, or the deploy fails (see `functions/src/credentials/handlers.ts`).
 
 ## Status (as of 2026-12-21)
 
@@ -71,17 +71,16 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 |---|---|
 | Schedule changed to days 1–5 + every 3 days (2026-12-21) | Code done; deploy with `firebase deploy --only functions` |
 | Home tab (totals, categories, income / outgoing, accounts with next charge; date range) and card names in the Admin tab (`renameAccount`) | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`, then check as an admin and as a viewer |
-| Categories tab, phase 1 (ADR-012): rule workbench in the browser with Evaluate and history, Apply, transaction list, manual categories, `classifyTransaction` trigger | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`. The first deploy of a Firestore trigger may ask to enable Eventarc; answer yes. Then Apply once (even with no rules) so existing transactions get `classification` |
+| Categories tab, phases 1–2 (ADR-012): rule workbench in the browser with Evaluate and history, Apply, transaction list, manual categories, `classifyTransaction` trigger, Categorize by AI (`categorizeWithAi`; needs the Vertex AI API enabled) | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`. The first deploy of a Firestore trigger may ask to enable Eventarc; answer yes. Then Apply once (even with no rules) so existing transactions get `classification` |
 | First scheduled scrape (2026-12-23 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
 
 1. **After 2026-12-23 06:00** (once the new schedule is deployed): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
-2. **First real categorizer run** (setup in `categorizer/README.md`: Vertex AI API, Google Cloud CLI, `gcloud auth application-default login`), then `npm run categorize -w categorizer -- --dry-run --limit 10` and review. If Vertex rejects `gemini-4-hydrogen`, set `CATEGORIZER_MODEL=gemini-3.8-flash`.
-3. Save categories for all transactions (without `--dry-run`).
-4. **Eval set:** hand-label ~50 real transactions and compare models with Genkit evals.
-5. **Categories tab (ADR-012)**: phase 1 is built; next 2) AI from the tab (Genkit into Functions); 3) Adjust rules; 4) AI for unmatched (setting).
-6. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
+2. **First real AI run:** enable the Vertex AI API (Console → APIs & Services → Library → "Vertex AI API" → Enable), deploy functions, then in the Categories tab check ~10 rows and Categorize by AI. If the function log shows Vertex rejecting `gemini-4-hydrogen`, put `CATEGORIZER_MODEL=gemini-3.8-flash` in `functions/.env` and deploy functions again. Then categorize the rest.
+3. **Eval set:** correct the AI's answers in the Categories tab (manual categories are the labels) and compare models with Genkit evals.
+4. **Categories tab (ADR-012)**: phases 1–2 are built; next 3) Adjust rules; 4) AI for unmatched (setting).
+5. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.
 
@@ -106,6 +105,6 @@ Smaller follow-ups: `nas-update.sh` could delete the replaced image after a succ
 * Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. It shows up most right after a `tsc` or Vite build. Waiting rarely helps; running a single small file first (`npx vitest run shared/src/categories.test.ts`), then the whole suite, cleared it every time on 2026-12-21. Never seen in Cloud Build.
 * Claude Code's safety check blocks running `nas-update.sh` (it contains `docker rm`); the user runs it, or `nas-update.test.sh`, themselves.
 * A new npm workspace needs a plain `npm install` first; `npm install -w <new>` before that fails ("reading 'location'").
-* Genkit flows' inferred types reference Genkit's nested Zod, so `declaration: true` fails (TS2883); `categorizer/tsconfig.json` and `tsconfig.test.json` turn declarations off.
+* Genkit flows' inferred types reference Genkit's nested Zod, so `declaration: true` fails (TS2883); `functions/tsconfig.json` and `tsconfig.test.json` turn declarations off.
 * `shared/src/firestore-schema.ts` has mixed CRLF/LF line endings; editing tools that normalize them turn a small change into a whole-file diff.
 * Console-created service account IDs derive from the display name.

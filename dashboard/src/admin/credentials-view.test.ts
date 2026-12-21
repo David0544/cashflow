@@ -8,7 +8,7 @@ import {
   loginLines,
   suggestAccountName,
   toAccountName
-} from './bank-accounts-view.js';
+} from './credentials-view.js';
 
 function scrape(atIso: string, results: Record<string, unknown>): SystemEvent {
   return {

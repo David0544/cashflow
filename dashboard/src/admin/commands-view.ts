@@ -2,7 +2,7 @@
 // tested in Node.
 import type { RequestScrapeResponse, ScrapeCommand } from '../../../functions/src/commands/api.js';
 import { formatDateTime } from '../format.js';
-import type { LastScrape } from './bank-accounts-view.js';
+import type { LastScrape } from './credentials-view.js';
 
 /** True for a command still waiting for the NAS after its deadline: the NAS is off or down. */
 export function isOverdue(command: ScrapeCommand, now: Date): boolean {

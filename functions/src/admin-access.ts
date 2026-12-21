@@ -1,4 +1,4 @@
-// Pure checks shared by every admin-only callable function (users, system history, bank accounts).
+// Pure checks shared by every admin-only callable function (users, system history, account credentials).
 // No Firebase imports, so they are unit-tested in admin-access.test.ts.
 
 /** A request the caller must fix; handlers turn it into an HttpsError with the same code. */

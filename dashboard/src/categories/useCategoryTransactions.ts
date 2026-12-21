@@ -3,7 +3,8 @@ import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
 import { isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
 import * as service from './categories-service.js';
-import type { Category } from './categories-view.js';
+import { MAX_AI_TRANSACTIONS } from '../../../functions/src/categorization/api.js';
+import { chunk, describeAiRun, type Category } from './categories-view.js';
 
 /**
  * The transaction list's state: every transaction (Evaluate scores the whole history) and
@@ -18,6 +19,9 @@ export function useCategoryTransactions() {
   const [previewed, setPreviewed] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string>();
+  // While the AI runs: how many of the checked rows are done.
+  const [aiProgress, setAiProgress] = useState<{ done: number; total: number }>();
+  const [aiMessage, setAiMessage] = useState<string>();
 
   useEffect(() => {
     const stops = [
@@ -52,9 +56,41 @@ export function useCategoryTransactions() {
     previewed,
     saving,
     error,
+    aiProgress,
+    aiMessage,
     select: (ids: readonly string[], on: boolean) => setSelected((current) => toggle(current, ids, on)),
     /** Shows the rule result for the checked rows. */
     previewSelected: () => setPreviewed((current) => toggle(current, [...selected], true)),
+    /**
+     * Sends the checked rows to the model, in parts the function accepts, one after
+     * another so progress shows. Answers arrive through the live listener.
+     */
+    categorizeSelectedWithAi: async () => {
+      const ids = [...selected];
+      const totals = { model: '', categorized: 0, missing: 0, failed: 0, notFound: 0 };
+      setError(undefined);
+      setAiMessage(undefined);
+      setAiProgress({ done: 0, total: ids.length });
+      try {
+        for (const part of chunk(ids, MAX_AI_TRANSACTIONS)) {
+          const result = await service.categorizeWithAi(part);
+          totals.model = result.model;
+          totals.categorized += result.categorized;
+          totals.missing += result.missingIds.length;
+          totals.failed += result.failedIds.length;
+          totals.notFound += result.notFoundIds.length;
+          setAiProgress((current) => current && { ...current, done: current.done + part.length });
+        }
+        setAiMessage(describeAiRun(totals));
+      } catch (caught) {
+        setError(describeCallError(caught));
+        if (totals.categorized > 0) {
+          setAiMessage(describeAiRun(totals));
+        }
+      } finally {
+        setAiProgress(undefined);
+      }
+    },
     setManual: async (transactionId: string, category: Category | null) => {
       setSaving((current) => toggle(current, [transactionId], true));
       setError(undefined);

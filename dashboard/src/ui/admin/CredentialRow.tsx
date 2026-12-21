@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { BankAccountSummary } from '../../../../functions/src/bank-accounts/api.js';
+import type { CredentialSummary } from '../../../../functions/src/credentials/api.js';
 import type { ScrapeCommand } from '../../../../functions/src/commands/api.js';
 import {
   companyById,
@@ -7,14 +7,14 @@ import {
   loginLines,
   REVEAL_SECONDS,
   type LastScrape
-} from '../../admin/bank-accounts-view.js';
+} from '../../admin/credentials-view.js';
 import { retryWarning } from '../../admin/commands-view.js';
 import { formatDateTime } from '../../format.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
 import { ScrapeButton } from './ScrapeButton.js';
 
 interface Props {
-  account: BankAccountSummary;
+  account: CredentialSummary;
   lastScrape?: LastScrape;
   pending: boolean;
   onUpdateLogin: (credentials: Record<string, string>) => Promise<boolean>;
@@ -31,7 +31,7 @@ interface Props {
  * Show fetches the full login and hides it again after REVEAL_SECONDS. Change login opens
  * a form under the row; empty fields keep their stored values.
  */
-export function BankAccountRow(props: Props) {
+export function CredentialRow(props: Props) {
   const { account, lastScrape, pending, onUpdateLogin, onRemove, onReveal, activeCommand, now, onScrape } = props;
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});

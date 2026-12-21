@@ -99,3 +99,22 @@ export function wouldChange(transactions: readonly HomeTransaction[], rules: rea
     return (next?.category ?? null) !== (now?.category ?? null) || (next?.source ?? null) !== (now?.source ?? null);
   });
 }
+
+/** Splits ids into parts of at most `size`, in order. */
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const parts: T[][] = [];
+  for (let start = 0; start < items.length; start += size) {
+    parts.push(items.slice(start, start + size));
+  }
+  return parts;
+}
+
+/** One line on how an AI run went. */
+export function describeAiRun(run: { model: string; categorized: number; missing: number; failed: number; notFound: number }): string {
+  const problems = [
+    run.missing > 0 && `${run.missing} got no answer`,
+    run.failed > 0 && `${run.failed} failed (model call error; try again)`,
+    run.notFound > 0 && `${run.notFound} no longer exist`
+  ].filter(Boolean);
+  return `${run.model} categorized ${run.categorized}${problems.length > 0 ? `; ${problems.join(', ')}` : ''}.`;
+}

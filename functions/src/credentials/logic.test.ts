@@ -10,7 +10,7 @@ import {
   parseUpdateLoginRequest,
   removeAccount,
   serializeAccounts,
-  toBankAccountSummary,
+  toCredentialSummary,
   updateLogin,
   type StoredAccount
 } from './logic.js';
@@ -53,14 +53,14 @@ describe('parseStoredAccounts', () => {
   });
 });
 
-describe('maskValue / toBankAccountSummary', () => {
+describe('maskValue / toCredentialSummary', () => {
   it('shows only the last 3 characters', () => {
     expect(maskValue('123456789')).toBe('••••789');
     expect(maskValue('abcd')).toBe('••••');
   });
 
   it('masks the first non-secret field and never includes the password', () => {
-    const summary = toBankAccountSummary(isracard);
+    const summary = toCredentialSummary(isracard);
     expect(summary).toEqual({
       id: 'isracard_main',
       companyId: 'isracard',
@@ -71,7 +71,7 @@ describe('maskValue / toBankAccountSummary', () => {
   });
 
   it('falls back to the company id for a company not offered here', () => {
-    const summary = toBankAccountSummary({ id: 'oz', companyId: 'oneZero', credentials: { email: 'a@b.c' } });
+    const summary = toCredentialSummary({ id: 'oz', companyId: 'oneZero', credentials: { email: 'a@b.c' } });
     expect(summary.companyName).toBe('oneZero');
     expect(summary.maskedLogin).toBe('••••');
   });

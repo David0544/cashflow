@@ -1,10 +1,10 @@
-import { TRANSACTION_CATEGORIES } from '@finance-lab/shared';
+import { CATEGORIES } from '../api.js';
 import { describe, expect, it } from 'vitest';
 import { buildUserPrompt, SYSTEM_PROMPT } from './prompt.js';
 
 describe('SYSTEM_PROMPT', () => {
   it('lists every category id', () => {
-    for (const id of TRANSACTION_CATEGORIES) {
+    for (const id of CATEGORIES) {
       expect(SYSTEM_PROMPT).toContain(`- ${id}: `);
     }
   });

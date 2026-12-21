@@ -7,7 +7,6 @@
   "include": [
     "shared/src/**/*.ts",
     "scraper-service/src/**/*.ts",
-    "categorizer/src/**/*.ts",
     "functions/src/**/*.ts",
     "vitest.config.ts"
   ]
