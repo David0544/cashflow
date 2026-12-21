@@ -2,17 +2,28 @@ rules_version = '2';
 
 // These rules apply to browsers only. The scraper, categorizer and Cloud Functions use
 // the Admin SDK, which bypasses them. Reads open per collection as the dashboard needs
-// them, for `request.auth.token.role in ['admin', 'viewer']`; writes stay with Functions.
+// them; every write goes through Functions (ADR-008).
 service cloud.firestore {
   match /databases/{database}/documents {
+    // The role claim comes from the ID token, so a changed role reaches the rules within
+    // an hour (or at the next sign-in).
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Scrape commands: admins follow "Scrape now" progress live. They hold account names,
-    // statuses and result counts, never credentials. Only Functions and the scraper write.
+    // Scrape commands: admins follow "Scrape now" progress live. Account names, statuses
+    // and result counts; never credentials.
     match /commands/{commandId} {
-      allow read: if request.auth != null && request.auth.token.role == 'admin';
+      allow read: if isAdmin();
+    }
+
+    // System history (builds, scraper starts, scrapes): shown live in the Admin tab.
+    match /system_events/{eventId} {
+      allow read: if isAdmin();
     }
   }
 }

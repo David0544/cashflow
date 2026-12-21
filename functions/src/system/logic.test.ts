@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { buildEventFromMessage, parseListRequest, type CloudBuildMessage } from './logic.js';
+import { buildEventFromMessage, type CloudBuildMessage } from './logic.js';
 
 const finished: CloudBuildMessage = {
   id: 'b1',
@@ -56,17 +56,5 @@ describe('buildEventFromMessage', () => {
   it('keeps a build without commit or times', () => {
     const event = buildEventFromMessage({ id: 'b2', status: 'TIMEOUT', buildTriggerId: 'trigger-1' });
     expect(event).toMatchObject({ imageVersion: null, ok: false, details: { durationMs: null, logUrl: null } });
-  });
-});
-
-describe('parseListRequest', () => {
-  it('accepts no request or a valid cursor', () => {
-    expect(parseListRequest(undefined)).toEqual({});
-    expect(parseListRequest({})).toEqual({});
-    expect(parseListRequest({ before: '2026-12-20T18:41:30.000Z' })).toEqual({ before: '2026-12-20T18:41:30.000Z' });
-  });
-
-  it('rejects a cursor that is not a date', () => {
-    expect(() => parseListRequest({ before: 'yesterday' })).toThrow(RequestError);
   });
 });

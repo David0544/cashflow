@@ -7,9 +7,9 @@ Personal finance dashboard: bank and card transactions are scraped on a home NAS
  GitHub ──push──▶ Cloud Build (test, build) ──▶ Artifact Registry (cashflow:<sha>, :latest) │
                        │      └─ build notice ─▶ Pub/Sub ─▶ recordBuild ─┐                  │
  Dashboard (Hosting) ──┼─▶ admin-only Functions ──┬─▶ Secret Manager     │                  │
-   reads `commands` ◀──┤   (users, bank accounts, │   BANK_CREDENTIALS   ▼                  │
-   live (admins)       │    system history,       └─▶ Firestore: transactions, accounts,    │
-                       │    requestScrape)            scrape_state, system_events, commands │
+   reads `commands`,   │   (users, bank           │   BANK_CREDENTIALS   ▼                  │
+   `system_events` ◀───┤    accounts,             └─▶ Firestore: transactions, accounts,    │
+   live (admins)       │    requestScrape)            scrape_state, system_events, commands │
  Cloud Scheduler ──────┼─▶ scheduledScrape ─────────▶ (commands)                            │
                        └──────────▲──────────────────────▲─────────────────▲──────────────┘
                                   │ pull image (daily)   │ listen, write   │ read logins
@@ -29,16 +29,16 @@ The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
    * Takes work from Firestore `commands` through a live listener (ADR-011), and from `POST /run-scrape` (the old NAS scrape cron, removed once scheduled commands are verified). One scrape at a time; one failing account never stops the others.
    * Each account's range starts at its last successful scrape minus a 7-day overlap (60 days back on the first run, capped at 365). Env vars `SCRAPE_OVERLAP_DAYS`, `SCRAPE_FIRST_RUN_LOOKBACK_DAYS`, `SCRAPE_MAX_LOOKBACK_DAYS`; invalid values stop the container at startup.
    * Writes `system_events`: a start event when the container starts, a scrape event per run.
-2. **Firestore** — the data store; collections in `docs/DATA_MODEL.md`. Browsers may only read `commands` (admins); everything else goes through Functions.
+2. **Firestore** — the data store; collections in `docs/DATA_MODEL.md`. Browsers may only read `commands` and `system_events` (admins, live listeners); everything else goes through Functions.
 3. **Cloud Functions (`functions/`, me-west1)** — admin-only callables check the caller's current Auth account (not the token) through `adminCallable`. Request and response types live in each module's `api.ts`, imported by the dashboard.
    * `refuseSignUp` (blocking): refuses every account a sign-in would create (ADR-008).
    * Users: `listUsers`, `addUser`, `setUserRole`, `setUserDisabled`, `deleteUser` (Auth accounts with a `role` claim; no changes to your own account).
    * Bank accounts: `listBankAccounts`, `addBankAccount`, `updateBankLogin`, `removeBankAccount`, `revealBankLogin` rewrite `BANK_CREDENTIALS`. They run as their own service account `bank-accounts-fn` (ADR-010).
-   * System history: `recordBuild` (Pub/Sub `cloud-builds`; only builds started by the trigger) and `listSystemEvents`.
+   * System history: `recordBuild` (Pub/Sub `cloud-builds`; only builds started by the trigger). The dashboard reads `system_events` directly.
    * Commands: `requestScrape` (Scrape now / Scrape all) and `scheduledScrape` (Cloud Scheduler, 06:00 Israel time on days 1, 4, 7, …) (ADR-011).
 4. **Web Dashboard (`dashboard/`)** — React + Vite SPA on Firebase Hosting, https://cashflow-517913.web.app.
    * Google sign-in only, for accounts an admin created; `admin` and `viewer` roles (ADR-008).
-   * Tabs: Home (empty for now) and Admin (admins only): System (what runs on the NAS, last successful scrape, warning after 5 days without one, history of builds, starts and scrapes), Bank accounts (masked logins, Show, add, change login, remove, Scrape now per account, Scrape all, live progress), Users (invited / active / disabled, add, role, disable, delete). A tab loads on first visit and stays mounted; Refresh reloads the Admin tab.
+   * Tabs: Home (empty for now) and Admin (admins only): System (what runs on the NAS, last successful scrape, warning after 5 days without one, history of builds, starts and scrapes, all live), Bank accounts (masked logins, Show, add, change login, remove, Scrape now per account, Scrape all, live progress), Users (invited / active / disabled, add, role, disable, delete). A tab loads on first visit and stays mounted; Refresh reloads users and bank accounts.
    * Layering: `*-service.ts` is the only I/O, `use*.ts` hooks hold state, `*-view.ts` pure display rules (unit-tested), `ui/` components only render.
 5. **Categorizer (`categorizer/`, Genkit)** — a flow that assigns each uncategorized transaction a fixed category with Gemini on Vertex AI, run from the dev PC (ADR-007, `categorizer/README.md`). Built and unit-tested, not yet run against the real model.
 

@@ -60,7 +60,7 @@ Date is always included because some sources reuse identifiers across installmen
 
 ### `system_events`
 
-History shown in the dashboard's Admin tab (System section): builds, scraper container starts and scrape runs. Kept forever (a few hundred documents a year); the Admin tab pages through it, 50 at a time. Read only through the admin-only `listSystemEvents` function. Types: `FirestoreSystemEventDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/system/api.ts`).
+History shown in the dashboard's Admin tab (System section): builds, scraper container starts and scrape runs. Kept forever (a few hundred documents a year). Admins' browsers read it live (`firestore.rules`), 50 at a time; Load older widens the live query. Types: `FirestoreSystemEventDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/system/api.ts`).
 
 **Document ID** — `build-<Cloud Build id>` for builds (a redelivered notification overwrites); auto ID otherwise.
 

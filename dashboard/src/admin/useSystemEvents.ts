@@ -1,41 +1,48 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { SystemEvent, SystemStatus } from '../../../functions/src/system/api.js';
-import { fetchSystemEvents } from './system-service.js';
-import { describeCallError } from './users-view.js';
+import { useEffect, useState } from 'react';
+import { PAGE_SIZE, type SystemEvent, type SystemStatus } from '../../../functions/src/system/api.js';
+import { watchSystemEvents, watchSystemStatus } from './system-service.js';
+import { describeListenError } from './users-view.js';
 
 /**
- * History and status line for the Admin tab's System section. `refresh` reloads the
- * newest page; `loadMore` appends the next older page.
+ * History and status line for the Admin tab's System section, live: new builds, starts
+ * and scrapes appear without a refresh. `loadMore` shows one more page of older events.
  */
 export function useSystemEvents() {
+  const [pages, setPages] = useState(1);
   const [events, setEvents] = useState<SystemEvent[]>();
   const [status, setStatus] = useState<SystemStatus>();
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string>();
-  // True while a request runs; the screen disables its buttons meanwhile.
-  const [pending, setPending] = useState(false);
+  // True until the list for the current page count first arrives; disables Load older.
+  const [pending, setPending] = useState(true);
 
-  // `older` is the list shown so far when loading the next page; undefined loads afresh.
-  const load = useCallback(async (older?: SystemEvent[]) => {
-    setPending(true);
-    setError(undefined);
-    try {
-      const before = older?.at(-1)?.atIso;
-      const page = await fetchSystemEvents(before ? { before } : {});
-      setEvents([...(older ?? []), ...page.events]);
-      setStatus(page.status);
-      setHasMore(page.hasMore);
-    } catch (caught) {
-      setError(describeCallError(caught));
-    } finally {
-      setPending(false);
-    }
-  }, []);
+  useEffect(
+    () =>
+      watchSystemEvents(
+        pages * PAGE_SIZE,
+        (page) => {
+          setEvents(page.events);
+          setHasMore(page.hasMore);
+          setPending(false);
+          setError(undefined);
+        },
+        (failure) => {
+          console.error('System history listener failed:', failure);
+          setError(describeListenError('the system history', failure));
+          setPending(false);
+        }
+      ),
+    [pages]
+  );
 
-  // Load the newest page once when the section opens.
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(
+    () =>
+      watchSystemStatus(setStatus, (failure) => {
+        console.error('System status listener failed:', failure);
+        setError(describeListenError('the system status', failure));
+      }),
+    []
+  );
 
   return {
     events,
@@ -43,7 +50,9 @@ export function useSystemEvents() {
     hasMore,
     error,
     pending,
-    refresh: () => load(),
-    loadMore: () => load(events)
+    loadMore: () => {
+      setPending(true);
+      setPages((count) => count + 1);
+    }
   };
 }

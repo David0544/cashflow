@@ -1,6 +1,7 @@
-// Contract of the system history functions, shared with the dashboard (dashboard/src/admin
-// imports it). The event shapes mirror FirestoreSystemEventDoc in shared/src/firestore-schema.ts,
-// which the scraper writes; functions cannot import the shared package, so keep both in step.
+// Shape of the system history, shared with the dashboard (dashboard/src/admin imports it),
+// which reads the collection directly under firestore.rules. The event shapes mirror
+// FirestoreSystemEventDoc in shared/src/firestore-schema.ts, which the scraper writes;
+// functions cannot import the shared package, so keep both in step.
 
 export type SystemEventKind = 'build' | 'container_start' | 'scrape';
 
@@ -57,18 +58,8 @@ export interface SystemStatus {
   lastSuccessfulScrapeIso: string | null;
 }
 
-export interface ListSystemEventsRequest {
-  /** Return only events older than this (atIso of the last event already shown). */
-  before?: string;
-}
+/** Firestore collection of the history; admins' browsers read it live (firestore.rules). */
+export const SYSTEM_EVENTS_COLLECTION = 'system_events';
 
-export interface ListSystemEventsResponse {
-  events: SystemEvent[];
-  /** True when older events exist beyond this page. */
-  hasMore: boolean;
-  status: SystemStatus;
-}
-
-export const SYSTEM_FUNCTIONS = {
-  list: 'listSystemEvents'
-} as const;
+/** Events per page in the Admin tab. */
+export const PAGE_SIZE = 50;

@@ -57,14 +57,6 @@ export function retryWarning(accountId: string, lastScrape: LastScrape | undefin
   );
 }
 
-/** True when a command that was waiting or running in `before` has finished in `after`. */
-export function anyFinished(before: ScrapeCommand[], after: ScrapeCommand[]): boolean {
-  const wasActive = new Set(
-    before.filter((command) => command.status === 'pending' || command.status === 'running').map((command) => command.id)
-  );
-  return after.some((command) => wasActive.has(command.id) && command.status !== 'pending' && command.status !== 'running');
-}
-
 /**
  * Summary of the newest Scrape all once it finished, e.g. "2 scraped, 1 already up to date".
  * Undefined while one runs or when none finished.

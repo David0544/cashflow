@@ -31,3 +31,12 @@ export function describeCallError(error: unknown): string {
   }
   return 'Something went wrong. Please try again.';
 }
+
+/**
+ * Message for a live Firestore read that stopped. The code (e.g. "permission-denied" when
+ * the rules do not allow it) is shown, since the browser console is not always at hand.
+ */
+export function describeListenError(what: string, error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  return `Could not follow ${what}${code ? ` (${code})` : ''}. Reload the page.`;
+}

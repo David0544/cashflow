@@ -11,17 +11,17 @@ interface Props {
 }
 
 /**
- * Admin tab (admins only): system status and history, bank accounts, then users. Data
- * loads on the first visit and is kept while other tabs show (see ui/Shell.tsx); the
- * Refresh button reloads every section. Actions reload their own section's list.
+ * Admin tab (admins only): system status and history, bank accounts, then users. The
+ * history and scrape progress are live Firestore reads; users and bank accounts load on
+ * the first visit, stay while other tabs show (see ui/Shell.tsx), and reload with Refresh
+ * or after an action.
  */
 export function AdminScreen({ currentUid }: Props) {
   const system = useSystemEvents();
   const bankAccounts = useBankAccounts();
-  // A finished scrape adds a history event and changes accounts' last scrape: reload history.
-  const commands = useCommands(() => void system.refresh());
+  const commands = useCommands();
   const users = useUsers();
-  const pending = system.pending || bankAccounts.pending || users.pending;
+  const pending = bankAccounts.pending || users.pending;
 
   return (
     <main className="page">
@@ -30,7 +30,6 @@ export function AdminScreen({ currentUid }: Props) {
         <button
           disabled={pending}
           onClick={() => {
-            void system.refresh();
             void bankAccounts.refresh();
             void users.refresh();
           }}

@@ -6,7 +6,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 
 | Resource | Name / value | Notes |
 |---|---|---|
-| Firestore | `(default)`, Standard edition, me-west1 | Firebase project on the same GCP project (Blaze plan). Rules in `firestore.rules` (deny all, except admins reading `commands`); indexes in `firestore.indexes.json` |
+| Firestore | `(default)`, Standard edition, me-west1 | Firebase project on the same GCP project (Blaze plan). Rules in `firestore.rules` (deny all, except admins reading `commands` and `system_events`); indexes in `firestore.indexes.json` |
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`, edited from the Admin tab (each change: new version, older ones destroyed). Current account: `isracard_main` |
 | Scraper service account | `cashflow-scraper-runtime@…` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS`; Artifact Registry Reader on `cloud-run-source-deploy`. One JSON key, stored only on the NAS |
 | Bank accounts service account | `bank-accounts-fn@…` | Runs only the bank account functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
@@ -58,6 +58,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 * Users and bank logins are managed in the Admin tab. Bootstrapping a first admin without the dashboard: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>`; Google sign-in attaches on first use.
 * `dashboard/.env` holds the web app config (committed; it identifies the project and is not a secret).
 * Local dashboard: `npm run dev -w @finance-lab/dashboard` → http://localhost:5173 against the real project.
+* Removing a function from the code makes the next deploy ask whether to delete it in the cloud; answer yes (`listSystemEvents` was removed on 2026-12-21 when the history went live).
 * A new function that needs its own service account: create the account and its grants in the Console first, or the deploy fails (see `functions/src/bank-accounts/handlers.ts`).
 
 ## Status (as of 2026-12-21)

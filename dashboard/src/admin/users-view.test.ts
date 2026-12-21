@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserSummary } from '../../../functions/src/users/api.js';
-import { canManage, describeCallError } from './users-view.js';
+import { canManage, describeCallError, describeListenError } from './users-view.js';
 
 describe('canManage', () => {
   const user = { uid: 'u2' } as UserSummary;
@@ -29,5 +29,14 @@ describe('describeCallError', () => {
       'Something went wrong. Please try again.'
     );
     expect(describeCallError(undefined)).toBe('Something went wrong. Please try again.');
+  });
+});
+
+describe('describeListenError', () => {
+  it('names what stopped and the code when there is one', () => {
+    expect(describeListenError('the system history', { code: 'permission-denied' })).toBe(
+      'Could not follow the system history (permission-denied). Reload the page.'
+    );
+    expect(describeListenError('scrape progress', new Error('x'))).toBe('Could not follow scrape progress. Reload the page.');
   });
 });

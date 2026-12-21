@@ -1,10 +1,6 @@
-// Pure rules for the system history: turning Cloud Build notifications into events and
-// parsing list requests. No Firebase imports; unit-tested in logic.test.ts.
-import { RequestError } from '../admin-access.js';
-import type { ListSystemEventsRequest, SystemEventDoc } from './api.js';
-
-/** Events per page in the Admin tab. */
-export const PAGE_SIZE = 50;
+// Pure rules for the system history: turning Cloud Build notifications into events.
+// No Firebase imports; unit-tested in logic.test.ts.
+import type { SystemEventDoc } from './api.js';
 
 // Cloud Build also publishes QUEUED and WORKING; only a finished build is an event.
 const FINAL_STATUSES = new Set(['SUCCESS', 'FAILURE', 'INTERNAL_ERROR', 'TIMEOUT', 'CANCELLED', 'EXPIRED']);
@@ -54,19 +50,4 @@ export function buildEventFromMessage(build: CloudBuildMessage): SystemEventDoc 
       logUrl: build.logUrl ?? null
     }
   };
-}
-
-/** Validates a listSystemEvents request: optional `before`, an ISO date-time. */
-export function parseListRequest(data: unknown): ListSystemEventsRequest {
-  if (data === undefined || data === null) {
-    return {};
-  }
-  const before = (data as { before?: unknown }).before;
-  if (before === undefined) {
-    return {};
-  }
-  if (typeof before !== 'string' || Number.isNaN(Date.parse(before))) {
-    throw new RequestError('invalid-argument', 'before must be an ISO date-time.');
-  }
-  return { before };
 }

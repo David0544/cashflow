@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ScrapeCommand } from '../../../functions/src/commands/api.js';
 import {
   activeCommandFor,
-  anyFinished,
   describeLastScrapeAll,
   describeProgress,
   describeRequestOutcome,
@@ -75,15 +74,6 @@ describe('retryWarning', () => {
     const failed = { atIso: '2026-12-21T09:00:00.000Z', result: { status: 'error' as const, message: 'invalid password' } };
     expect(retryWarning('max_card', failed)).toContain('"invalid password"');
     expect(retryWarning('max_card', undefined)).toBeUndefined();
-  });
-});
-
-describe('anyFinished', () => {
-  it('detects an active command that finished', () => {
-    const before = [command('a', { status: 'running' })];
-    expect(anyFinished(before, [command('a', { status: 'done' })])).toBe(true);
-    expect(anyFinished(before, [command('a', { status: 'running' })])).toBe(false);
-    expect(anyFinished([], [command('a', { status: 'done' })])).toBe(false);
   });
 });
 
