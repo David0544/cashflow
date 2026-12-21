@@ -163,6 +163,66 @@ export function accountLabels(accounts: readonly HomeAccount[]): (accountId: str
   return (accountId) => byId.get(accountId) ?? accountId;
 }
 
+/** Local midnight starting the day of `now`: charges from it on are still to come. */
+export function startOfDayIso(now: Date): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}
+
+export interface AccountCharges {
+  /** The earliest upcoming charge date and what will be charged then; null when none is known. */
+  next: { dateIso: string; amount: Money; count: number } | null;
+  /** Purchases the card company has not recorded yet; their charge date is not known. */
+  pending: Money;
+}
+
+/**
+ * Per account (doc id): the next charge and the pending total, as money out (positive;
+ * refunds lower it). `upcoming` holds transactions charged from today on; only completed
+ * ones count there, since a pending one's date is a guess (Visa Cal gives the purchase
+ * date) and it is counted in `pending` instead. Charges are grouped by calendar day, so
+ * sources that store different times on one billing date still add up.
+ */
+export function chargesByAccount(
+  upcoming: readonly HomeTransaction[],
+  pending: readonly HomeTransaction[]
+): Map<string, AccountCharges> {
+  const result = new Map<string, AccountCharges>();
+  const entry = (accountId: string) => {
+    const existing = result.get(accountId);
+    if (existing) {
+      return existing;
+    }
+    const created: AccountCharges = { next: null, pending: {} };
+    result.set(accountId, created);
+    return created;
+  };
+
+  const byAccount = new Map<string, HomeTransaction[]>();
+  for (const tx of upcoming) {
+    if (tx.status === 'completed' && tx.processedDate && tx.direction !== 'neutral') {
+      byAccount.set(tx.accountId, [...(byAccount.get(tx.accountId) ?? []), tx]);
+    }
+  }
+  for (const [accountId, rows] of byAccount) {
+    const dayOf = (tx: HomeTransaction) => toDayString(new Date(tx.processedDate!));
+    const first = rows.reduce((earliest, tx) => (tx.processedDate! < earliest.processedDate! ? tx : earliest));
+    const nextDay = dayOf(first);
+    const next = { dateIso: first.processedDate!, amount: {} as Money, count: 0 };
+    for (const tx of rows.filter((row) => dayOf(row) === nextDay)) {
+      add(next.amount, tx.chargedCurrency, -tx.signedAmount);
+      next.count += 1;
+    }
+    entry(accountId).next = next;
+  }
+
+  for (const tx of pending) {
+    if (tx.status === 'pending' && tx.direction !== 'neutral') {
+      add(entry(tx.accountId).pending, tx.chargedCurrency, -tx.signedAmount);
+    }
+  }
+  return result;
+}
+
 export function isStale(lastUpdatedIso: string, now: Date): boolean {
   return now.getTime() - new Date(lastUpdatedIso).getTime() > STALE_ACCOUNT_DAYS * DAY_MS;
 }

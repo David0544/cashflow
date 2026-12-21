@@ -1,8 +1,10 @@
+import { useAccountNames } from '../../admin/useAccountNames.js';
 import { useBankAccounts } from '../../admin/useBankAccounts.js';
 import { useCommands } from '../../admin/useCommands.js';
 import { useSystemEvents } from '../../admin/useSystemEvents.js';
 import { useUsers } from '../../admin/useUsers.js';
 import { BankAccountsSection } from './BankAccountsSection.js';
+import { CardsSection } from './CardsSection.js';
 import { SystemSection } from './SystemSection.js';
 import { UsersSection } from './UsersSection.js';
 
@@ -11,8 +13,8 @@ interface Props {
 }
 
 /**
- * Admin tab (admins only): system status and history, bank accounts, then users. The
- * history and scrape progress are live Firestore reads; users and bank accounts load on
+ * Admin tab (admins only): system status and history, bank accounts, card names, then
+ * users. The history, scrape progress and cards are live Firestore reads; users and bank accounts load on
  * the first visit, stay while other tabs show (see ui/Shell.tsx), and reload with Refresh
  * or after an action.
  */
@@ -21,6 +23,7 @@ export function AdminScreen({ currentUid }: Props) {
   const bankAccounts = useBankAccounts();
   const commands = useCommands();
   const users = useUsers();
+  const cards = useAccountNames();
   const pending = bankAccounts.pending || users.pending;
 
   return (
@@ -39,6 +42,7 @@ export function AdminScreen({ currentUid }: Props) {
       </div>
       <SystemSection {...system} />
       <BankAccountsSection {...bankAccounts} events={system.events} commands={commands} />
+      <CardsSection {...cards} />
       <UsersSection {...users} currentUid={currentUid} />
     </main>
   );

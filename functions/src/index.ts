@@ -28,3 +28,4 @@ export {
   updateBankLogin
 } from './bank-accounts/handlers.js';
 export { requestScrape, scheduledScrape } from './commands/handlers.js';
+export { renameAccount } from './account-names/handlers.js';

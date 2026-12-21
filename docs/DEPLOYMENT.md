@@ -70,7 +70,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 | Remaining | Status |
 |---|---|
 | Schedule changed to days 1–5 + every 3 days (2026-12-21) | Code done; deploy with `firebase deploy --only functions` |
-| Home tab (totals, categories, income / outgoing, accounts; date range) | Code done; deploy with `firebase deploy --only "firestore:rules,hosting"`, then check as an admin and as a viewer |
+| Home tab (totals, categories, income / outgoing, accounts with next charge; date range) and card names in the Admin tab (`renameAccount`) | Code done; deploy with `firebase deploy --only "firestore:rules,functions,hosting"`, then check as an admin and as a viewer |
 | First scheduled scrape (2026-12-23 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
@@ -102,7 +102,7 @@ Smaller follow-ups: `nas-update.sh` could delete the replaced image after a succ
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`): it cannot import the `shared` workspace package, so its `api.ts` files mirror the shared types (keep both in step). `gcp-build` is empty because `lib/` is compiled locally. The Node version is set only by `engines.node`.
 * The Dockerfile compiles only `shared` and `scraper-service`: the root `npm run build` also compiles packages that are not in the image (`TS5058`), which silently broke every image build for two days in 2026-12. Build failures now show in the Admin tab history.
 * The Docker build context is the repo root; image names must be lowercase; TypeScript 7's `tsc` needs a newer Node than the Puppeteer image, hence the two-stage Dockerfile.
-* Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. Wait ~20s and rerun; never seen in Cloud Build.
+* Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. Wait ~20s and rerun; if it keeps failing, run one package first (`npx vitest run shared`), then the whole suite (worked twice on 2026-12-21). Never seen in Cloud Build.
 * Claude Code's safety check blocks running `nas-update.sh` (it contains `docker rm`); the user runs it, or `nas-update.test.sh`, themselves.
 * A new npm workspace needs a plain `npm install` first; `npm install -w <new>` before that fails ("reading 'location'").
 * Genkit flows' inferred types reference Genkit's nested Zod, so `declaration: true` fails (TS2883); `categorizer/tsconfig.json` and `tsconfig.test.json` turn declarations off.

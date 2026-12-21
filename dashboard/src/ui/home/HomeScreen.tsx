@@ -9,12 +9,12 @@ import { TransactionsSection } from './TransactionsSection.js';
 
 /**
  * Home tab (admins and viewers): totals, spending by category, income and outgoing
- * transactions for a date range (default: this month), and each account's freshness.
+ * transactions for a date range (default: this month), and each account's next charge.
  * Everything is live: a scrape or categorization shows without a refresh.
  */
 export function HomeScreen() {
   const [range, setRange] = useState<DateRange>(() => monthRange(new Date()));
-  const { transactions, accounts, error } = useHomeData(range);
+  const { transactions, accounts, charges, error } = useHomeData(range);
   const labelOf = accountLabels(accounts ?? []);
   const { income, outgoing } = splitByDirection(transactions ?? []);
 
@@ -35,7 +35,7 @@ export function HomeScreen() {
           <TransactionsSection title="Outgoing" transactions={outgoing} labelOf={labelOf} />
         </>
       )}
-      {accounts && <AccountsSection accounts={sortAccounts(accounts)} />}
+      {accounts && <AccountsSection accounts={sortAccounts(accounts)} charges={charges} />}
     </main>
   );
 }

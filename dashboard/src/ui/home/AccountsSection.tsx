@@ -1,13 +1,26 @@
 import { formatDateTime } from '../../format.js';
-import { accountLabel, formatAmount, isStale, type HomeAccount } from '../../home/home-view.js';
+import {
+  accountLabel,
+  formatAmount,
+  formatDay,
+  formatMoney,
+  isStale,
+  type AccountCharges,
+  type HomeAccount
+} from '../../home/home-view.js';
 
 interface Props {
   accounts: HomeAccount[];
+  charges: Map<string, AccountCharges>;
 }
 
-/** Each account or card: its balance when the bank reports one, and when it was last scraped. */
-export function AccountsSection({ accounts }: Props) {
+/**
+ * Each account or card: its next charge and pending purchases, when it was last scraped,
+ * and its balance when a bank reports one (cards never do, so the column hides until then).
+ */
+export function AccountsSection({ accounts, charges }: Props) {
   const now = new Date();
+  const showBalance = accounts.some((account) => account.balance !== null);
 
   return (
     <section>
@@ -19,21 +32,39 @@ export function AccountsSection({ accounts }: Props) {
           <thead>
             <tr>
               <th>Account</th>
-              <th className="amount">Balance</th>
+              <th className="amount">Next charge</th>
+              <th className="amount">Pending</th>
+              {showBalance && <th className="amount">Balance</th>}
               <th>Last updated</th>
             </tr>
           </thead>
           <tbody>
-            {accounts.map((account) => (
-              <tr key={account.id}>
-                <td>{accountLabel(account)}</td>
-                <td className="amount">{account.balance === null ? '—' : formatAmount(account.balance, account.currency)}</td>
-                <td>
-                  {formatDateTime(account.lastUpdatedIso)}
-                  {isStale(account.lastUpdatedIso, now) && <span className="badge invited">stale</span>}
-                </td>
-              </tr>
-            ))}
+            {accounts.map((account) => {
+              const { next, pending } = charges.get(account.id) ?? { next: null, pending: {} };
+              return (
+                <tr key={account.id}>
+                  <td>{accountLabel(account)}</td>
+                  <td className="amount">
+                    {next ? (
+                      <>
+                        {formatMoney(next.amount)}
+                        <div className="muted small">on {formatDay(next.dateIso)}</div>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="amount">{formatMoney(pending)}</td>
+                  {showBalance && (
+                    <td className="amount">{account.balance === null ? '—' : formatAmount(account.balance, account.currency)}</td>
+                  )}
+                  <td>
+                    {formatDateTime(account.lastUpdatedIso)}
+                    {isStale(account.lastUpdatedIso, now) && <span className="badge invited">stale</span>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

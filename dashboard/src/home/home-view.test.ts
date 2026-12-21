@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   accountLabel,
   accountLabels,
+  chargesByAccount,
   formatMoney,
   isStale,
   isValidRange,
   monthRange,
   rangeBounds,
   spendingByCategory,
+  startOfDayIso,
   splitByDirection,
   totals,
   UNCATEGORIZED,
@@ -149,6 +151,42 @@ describe('accountLabel', () => {
     const label = accountLabels([account]);
     expect(label('isracard_main_1234')).toBe('isracard_main ··1234');
     expect(label('gone_9')).toBe('gone_9');
+  });
+});
+
+describe('startOfDayIso', () => {
+  it('is local midnight of the same day', () => {
+    expect(startOfDayIso(new Date(2026, 11, 21, 15, 30))).toBe(new Date(2026, 11, 21).toISOString());
+  });
+});
+
+describe('chargesByAccount', () => {
+  const jan2 = new Date(2027, 0, 2).toISOString();
+  const jan2Later = new Date(2027, 0, 2, 3).toISOString();
+  const feb2 = new Date(2027, 1, 2).toISOString();
+
+  it('sums the earliest upcoming charge day per account, refunds lowering it', () => {
+    const charges = chargesByAccount(
+      [
+        tx({ accountId: 'cal_1', processedDate: feb2, signedAmount: -999 }),
+        tx({ accountId: 'cal_1', processedDate: jan2, signedAmount: -100 }),
+        tx({ accountId: 'cal_1', processedDate: jan2Later, signedAmount: -50 }),
+        tx({ accountId: 'cal_1', processedDate: jan2, direction: 'credit', signedAmount: 30 }),
+        tx({ accountId: 'cal_1', processedDate: jan2, signedAmount: -5, chargedCurrency: 'USD' }),
+        tx({ accountId: 'isra_1', processedDate: feb2, signedAmount: -10 })
+      ],
+      []
+    );
+    expect(charges.get('cal_1')?.next).toEqual({ dateIso: jan2, amount: { ILS: 120, USD: 5 }, count: 4 });
+    expect(charges.get('isra_1')?.next).toEqual({ dateIso: feb2, amount: { ILS: 10 }, count: 1 });
+  });
+
+  it('leaves pending rows out of the next charge and totals them apart', () => {
+    const charges = chargesByAccount(
+      [tx({ accountId: 'cal_1', processedDate: jan2, status: 'pending', signedAmount: -40 })],
+      [tx({ accountId: 'cal_1', status: 'pending', signedAmount: -40 }), tx({ accountId: 'cal_1', signedAmount: -7 })]
+    );
+    expect(charges.get('cal_1')).toEqual({ next: null, pending: { ILS: 40 } });
   });
 });
 

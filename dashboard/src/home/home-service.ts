@@ -1,6 +1,6 @@
 // The only module that reads transactions and accounts: live Firestore queries, allowed to
 // admins and viewers by firestore.rules. UI code goes through it.
-import { collection, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
+import { collection, onSnapshot, orderBy, query, where, type Query, type Unsubscribe } from 'firebase/firestore';
 import { firestore } from '../firebase/app.js';
 import type { HomeAccount, HomeTransaction } from './home-view.js';
 
@@ -21,11 +21,36 @@ export function watchTransactions(
     where('date', '<', endIso),
     orderBy('date', 'desc')
   );
+  return watchRows(inRange, onChange, onError);
+}
+
+function watchRows(
+  rows: Query,
+  onChange: (transactions: HomeTransaction[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
   return onSnapshot(
-    inRange,
+    rows,
     (snapshot) => onChange(snapshot.docs.map((doc) => ({ ...(doc.data() as Omit<HomeTransaction, 'id'>), id: doc.id }))),
     onError
   );
+}
+
+/**
+ * Transactions charged from `fromIso` on (cards' coming billing dates, installments
+ * included), for the next charge per account. Rows without a charge date never match.
+ */
+export function watchUpcomingCharges(
+  fromIso: string,
+  onChange: (transactions: HomeTransaction[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  return watchRows(query(collection(firestore, 'transactions'), where('processedDate', '>=', fromIso)), onChange, onError);
+}
+
+/** Every pending transaction, whatever its date; there are only ever a few. */
+export function watchPending(onChange: (transactions: HomeTransaction[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return watchRows(query(collection(firestore, 'transactions'), where('status', '==', 'pending')), onChange, onError);
 }
 
 /** Calls `onChange` with every account and card now and after each scrape. */
