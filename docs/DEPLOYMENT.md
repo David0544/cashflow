@@ -6,7 +6,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 
 | Resource | Name / value | Notes |
 |---|---|---|
-| Firestore | `(default)`, Standard edition, me-west1 | Firebase project on the same GCP project (Blaze plan). Rules in `firestore.rules` (deny all, except admins reading `commands` and `system_events`); indexes in `firestore.indexes.json` |
+| Firestore | `(default)`, Standard edition, me-west1 | Firebase project on the same GCP project (Blaze plan). Rules in `firestore.rules` (deny all, except admins reading `commands` and `system_events`, and admins and viewers reading `transactions` and `accounts`); indexes in `firestore.indexes.json` |
 | Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`, edited from the Admin tab (each change: new version, older ones destroyed). Current account: `isracard_main` |
 | Scraper service account | `cashflow-scraper-runtime@…` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS`; Artifact Registry Reader on `cloud-run-source-deploy`. One JSON key, stored only on the NAS |
 | Bank accounts service account | `bank-accounts-fn@…` | Runs only the bank account functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
@@ -70,6 +70,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 | Remaining | Status |
 |---|---|
 | Schedule changed to days 1–5 + every 3 days (2026-12-21) | Code done; deploy with `firebase deploy --only functions` |
+| Home tab (totals, categories, income / outgoing, accounts; date range) | Code done; deploy with `firebase deploy --only "firestore:rules,hosting"`, then check as an admin and as a viewer |
 | First scheduled scrape (2026-12-23 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
@@ -79,7 +80,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 3. Save categories for all transactions (without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions and compare models with Genkit evals.
 5. **Merchant rules and Review inbox (ADR-009):** rename `ai` → `classification`, rules engine, AI rule suggestions, `review_items`, dashboard Review tab.
-6. **Automate** categorization after each scrape; then dashboard data tabs (Overview, Transactions) with Firestore read rules for viewers.
+6. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.
 

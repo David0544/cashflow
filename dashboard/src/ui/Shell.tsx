@@ -3,7 +3,7 @@ import type { SignedInUser } from '../auth/session.js';
 import { openedTabs, TAB_LABELS, tabsFor, type Tab } from '../navigation.js';
 import { useTab } from '../useTab.js';
 import { AdminScreen } from './admin/AdminScreen.js';
-import { HomeScreen } from './HomeScreen.js';
+import { HomeScreen } from './home/HomeScreen.js';
 
 interface Props {
   user: SignedInUser;
@@ -36,7 +36,7 @@ export function Shell({ user, onSignOut }: Props) {
       </header>
       {opened.includes('home') && (
         <div hidden={tab !== 'home'}>
-          <HomeScreen user={user} />
+          <HomeScreen />
         </div>
       )}
       {opened.includes('admin') && (

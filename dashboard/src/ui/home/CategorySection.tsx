@@ -1,0 +1,34 @@
+import { categoryLabel, formatMoney, spendingByCategory, type HomeTransaction } from '../../home/home-view.js';
+
+interface Props {
+  transactions: HomeTransaction[];
+}
+
+/** Money out per category with a bar for its share of ILS spending. */
+export function CategorySection({ transactions }: Props) {
+  const rows = spendingByCategory(transactions);
+
+  return (
+    <section>
+      <h2>Spending by category</h2>
+      {rows.length === 0 ? (
+        <p className="muted">No money out in this range.</p>
+      ) : (
+        <table className="table">
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.category}>
+                <td>{categoryLabel(row.category)}</td>
+                <td className="bar-cell">
+                  <div className="bar" style={{ width: `${Math.round(row.share * 100)}%` }} />
+                </td>
+                <td className="amount">{formatMoney(row.amount)}</td>
+                <td className="muted">{row.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

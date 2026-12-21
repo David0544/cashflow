@@ -25,7 +25,7 @@
 
 ## Not Covered Yet
 
-* **Firestore security rules:** testing them needs the Firebase Emulator Suite, which needs Java (not installed). The read rules (`commands`, `system_events`; admins only) are checked by hand: an admin sees the live history and scrape progress (the `commands` rule was confirmed 2026-12-21 after a rules redeploy); a viewer cannot read them. Add emulator tests before opening data collections to viewers.
+* **Firestore security rules:** testing them needs the Firebase Emulator Suite, which needs Java (not installed). The read rules (`commands`, `system_events` for admins; `transactions`, `accounts` for admins and viewers) are checked by hand: an admin sees the live history and scrape progress (the `commands` rule was confirmed 2026-12-21 after a rules redeploy); a viewer cannot read them, but sees the Home tab; an account without a role sees nothing. Emulator tests (`@firebase/rules-unit-testing`) are still worth adding once Java is installed, before any rule gets more complex than a role check.
 * **Firestore transactions and listeners** (`claimCommand`, `watchPendingCommands`, `enqueueScrape`): no tests; they are checked by using them on the real project.
 
 ## Manual Checks After a Change

@@ -232,3 +232,50 @@ button.link {
   margin-top: 0.25rem;
   font-size: 0.9rem;
 }
+
+/* Home tab: summary tiles, category bars and right-aligned amounts. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #e3e6ea;
+  border-radius: 8px;
+}
+
+.tile strong {
+  font-size: 1.35rem;
+}
+
+.table .amount {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-cell {
+  width: 40%;
+}
+
+.bar {
+  height: 0.6rem;
+  min-width: 2px;
+  border-radius: 999px;
+  background: #0969da;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+td .badge {
+  margin-left: 0.4rem;
+}

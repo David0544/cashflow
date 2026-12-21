@@ -38,7 +38,7 @@ The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
    * Commands: `requestScrape` (Scrape now / Scrape all) and `scheduledScrape` (Cloud Scheduler, 06:00 Israel time, daily on days 1–5, then days 8, 11, …, 29) (ADR-011).
 4. **Web Dashboard (`dashboard/`)** — React + Vite SPA on Firebase Hosting, https://cashflow-517913.web.app.
    * Google sign-in only, for accounts an admin created; `admin` and `viewer` roles (ADR-008).
-   * Tabs: Home (empty for now) and Admin (admins only): System (what runs on the NAS, last successful scrape, warning after 5 days without one, history of builds, starts and scrapes, all live), Bank accounts (masked logins, Show, add, change login, remove, Scrape now per account, Scrape all, live progress), Users (invited / active / disabled, add, role, disable, delete). A tab loads on first visit and stays mounted; Refresh reloads users and bank accounts.
+   * Tabs: Home (admins and viewers; a date range, default this month: money out / in / net per currency, spending by category, income and outgoing transactions, and each account's balance and last update, all live from `transactions` and `accounts`) and Admin (admins only): System (what runs on the NAS, last successful scrape, warning after 5 days without one, history of builds, starts and scrapes, all live), Bank accounts (masked logins, Show, add, change login, remove, Scrape now per account, Scrape all, live progress), Users (invited / active / disabled, add, role, disable, delete). A tab loads on first visit and stays mounted; Refresh reloads users and bank accounts.
    * Layering: `*-service.ts` is the only I/O, `use*.ts` hooks hold state, `*-view.ts` pure display rules (unit-tested), `ui/` components only render.
 5. **Categorizer (`categorizer/`, Genkit)** — a flow that assigns each uncategorized transaction a fixed category with Gemini on Vertex AI, run from the dev PC (ADR-007, `categorizer/README.md`). Built and unit-tested, not yet run against the real model.
 
@@ -46,7 +46,7 @@ The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
 
 * Merchant rules checked before the model, AI rule suggestions and a Review inbox in the dashboard (ADR-009).
 * Categorization after each scrape (a Function on a `scrape_state` write, or a command step).
-* Dashboard tabs over the data: Overview, Transactions, Rules, Ask (Genkit agent with read-only tools). Viewers get Firestore read rules for the data they see.
+* More dashboard tabs over the data: Transactions (search, edit a category), Rules, Ask (Genkit agent with read-only tools). Viewers get Firestore read rules for the data they see.
 
 ## Key Constraints
 

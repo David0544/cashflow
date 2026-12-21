@@ -11,6 +11,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.role == 'admin';
     }
 
+    // Anyone with a role: admins and viewers. Accounts without one see nothing.
+    function hasRole() {
+      return request.auth != null && request.auth.token.role in ['admin', 'viewer'];
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
@@ -24,6 +29,16 @@ service cloud.firestore {
     // System history (builds, scraper starts, scrapes): shown live in the Admin tab.
     match /system_events/{eventId} {
       allow read: if isAdmin();
+    }
+
+    // Financial data for the Home tab. Account docs hold balances and card numbers as the
+    // bank reports them (no logins: those stay in Secret Manager).
+    match /transactions/{transactionId} {
+      allow read: if hasRole();
+    }
+
+    match /accounts/{accountId} {
+      allow read: if hasRole();
     }
   }
 }
