@@ -35,7 +35,7 @@ The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
    * Users: `listUsers`, `addUser`, `setUserRole`, `setUserDisabled`, `deleteUser` (Auth accounts with a `role` claim; no changes to your own account).
    * Bank accounts: `listBankAccounts`, `addBankAccount`, `updateBankLogin`, `removeBankAccount`, `revealBankLogin` rewrite `BANK_CREDENTIALS`. They run as their own service account `bank-accounts-fn` (ADR-010).
    * System history: `recordBuild` (Pub/Sub `cloud-builds`; only builds started by the trigger). The dashboard reads `system_events` directly.
-   * Commands: `requestScrape` (Scrape now / Scrape all) and `scheduledScrape` (Cloud Scheduler, 06:00 Israel time on days 1, 4, 7, …) (ADR-011).
+   * Commands: `requestScrape` (Scrape now / Scrape all) and `scheduledScrape` (Cloud Scheduler, 06:00 Israel time, daily on days 1–5, then days 8, 11, …, 29) (ADR-011).
 4. **Web Dashboard (`dashboard/`)** — React + Vite SPA on Firebase Hosting, https://cashflow-517913.web.app.
    * Google sign-in only, for accounts an admin created; `admin` and `viewer` roles (ADR-008).
    * Tabs: Home (empty for now) and Admin (admins only): System (what runs on the NAS, last successful scrape, warning after 5 days without one, history of builds, starts and scrapes, all live), Bank accounts (masked logins, Show, add, change login, remove, Scrape now per account, Scrape all, live progress), Users (invited / active / disabled, add, role, disable, delete). A tab loads on first visit and stays mounted; Refresh reloads users and bank accounts.

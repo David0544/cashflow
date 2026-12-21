@@ -52,11 +52,11 @@ export const requestScrape = adminCallable(async (data, callerUid): Promise<Requ
 });
 
 /**
- * Scheduled scrape of all accounts, every 3 days at 06:00 Israel time (days 1, 4, 7, …,
- * 31 of the month: cron day steps restart each month). Replaces the NAS scrape cron. The
- * command waits if the NAS is off and runs once it is back.
+ * Scheduled scrape of all accounts at 06:00 Israel time: daily on days 1-5 of the month,
+ * when the important charges land, then every 3 days (8, 11, …, 29). Replaces the NAS
+ * scrape cron. The command waits if the NAS is off and runs once it is back.
  */
-export const scheduledScrape = onSchedule({ schedule: '0 6 */3 * *', timeZone: 'Asia/Jerusalem' }, async () => {
+export const scheduledScrape = onSchedule({ schedule: '0 6 1-5,8-31/3 * *', timeZone: 'Asia/Jerusalem' }, async () => {
   const response = await enqueueScrape(null, 'schedule', null);
   logger.info('Scheduled scrape', response);
 });

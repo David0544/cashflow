@@ -13,7 +13,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 | Default compute service account | `941519140362-compute@…` | Runs the other functions and Cloud Build. Editor, which cannot read secret values |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow:<commit-sha>` and `:latest`. Cleanup: delete older than 30 days, keep the 5 newest. `gcf-artifacts` (functions' images) in me-west1 and us-central1: delete older than 1 day |
 | Cloud Build trigger | Push to `main`, `scraper-service/cloudbuild.yaml` | Typecheck, all tests, `nas-update.test.sh`, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`. A failing step pushes nothing |
-| Cloud Scheduler | job of `scheduledScrape` | 06:00 Asia/Jerusalem, days 1, 4, 7, …, 31 (created by the functions deploy) |
+| Cloud Scheduler | job of `scheduledScrape` | 06:00 Asia/Jerusalem, cron `1-5,8-31/3`: days 1–5, then 8, 11, …, 29 (created and updated by the functions deploy) |
 | Firebase Hosting | https://cashflow-517913.web.app | The dashboard |
 | Firebase Auth | Identity Platform, Google provider only | Accounts pre-created with a `role` claim (ADR-008) |
 | Budget alert | `cashflow monthly`, ₪20 | Email at 50/90/100%, no spend cap |
@@ -69,11 +69,12 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 | Remaining | Status |
 |---|---|
-| First scheduled scrape (2026-12-22 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
+| Schedule changed to days 1–5 + every 3 days (2026-12-21) | Code done; deploy with `firebase deploy --only functions` |
+| First scheduled scrape (2026-12-23 06:00) shows as "scheduled" in the history | Pending; then delete the scrape line from the NAS crontab |
 
 ## Next Steps
 
-1. **After 2026-12-22 06:00:** check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
+1. **After 2026-12-23 06:00** (once the new schedule is deployed): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
 2. **First real categorizer run** (setup in `categorizer/README.md`: Vertex AI API, Google Cloud CLI, `gcloud auth application-default login`), then `npm run categorize -w categorizer -- --dry-run --limit 10` and review. If Vertex rejects `gemini-4-hydrogen`, set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. Save categories for all transactions (without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions and compare models with Genkit evals.
