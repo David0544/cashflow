@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Personal finance dashboard and AI experimentation project using Firebase, Google Cloud Run, and Firebase Genkit. Built for personal daily use and hands-on learning of production AI patterns (structured outputs, tool calling, evaluations, and observability).
+Personal finance dashboard and AI experimentation project using Firebase, Google Cloud, a home NAS (runs the bank scraper), and Firebase Genkit. Built for personal daily use and hands-on learning of production AI patterns (structured outputs, tool calling, evaluations, and observability).
 
 ## Code Style & Engineering Principles
 
