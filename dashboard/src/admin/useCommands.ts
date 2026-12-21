@@ -32,7 +32,11 @@ export function useCommands(onFinished: () => void) {
         setCommands(next);
         setError(undefined);
       },
-      () => setError('Could not follow scrape progress. Reload the page.')
+      (failure) => {
+        console.error('Scrape progress listener failed:', failure);
+        const code = (failure as { code?: string }).code;
+        setError(`Could not follow scrape progress${code ? ` (${code})` : ''}. Reload the page.`);
+      }
     );
   }, []);
 
