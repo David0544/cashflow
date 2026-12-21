@@ -105,10 +105,11 @@ One document per account config (`scrape_state/{configId}`), written after that 
 
 Next start date = `lastSuccessAtIso` − overlap (default 7 days), or now − first-run lookback (default 60 days) when there is no state, capped at now − max lookback (default 365 days).
 
-## Planned (ADR-009)
+## Planned (ADR-012, Categories tab)
 
-* `merchant_rules`: deterministic rules checked before the model (`pattern`, `matchType` `exact` | `contains` | `regex`, `category`, `subCategory`, `cadence`, `enabled`). Approved rules apply to new transactions only.
-* `review_items`: the dashboard's Review inbox (AI rule suggestions, low-confidence categories), approved or rejected by an admin.
-* Transaction field `ai` becomes `classification` with `source` (`rule` | `ai`), plus `ruleId`, or `confidence` and `model`.
+* `rule_sets/live` and `rule_sets/draft`: `{ version, rules: Rule[], updatedAtIso, updatedBy }`; a few hundred rules fit easily in one document, and one document makes Apply atomic. `Rule`: `{ id, pattern, matchType: 'exact' | 'contains' | 'regex', category, subCategory | null, enabled }`, matched against the normalized description (lowercase, trimmed, whitespace collapsed).
+* `rule_set_versions/{version}`: a copy of each applied set (who, when, rules) for rollback and audit.
+* `settings/categorization`: `{ autoAiForUnmatched: boolean }` (false at first).
+* Transaction fields: `ai` stays the model's latest answer; `manual` `{ category, subCategory | null, setBy, setAtIso }`; `classification` `{ category, subCategory | null, source: 'manual' | 'rule' | 'ai', ruleId?, ruleSetVersion?, atIso }`, derived by precedence manual > rule > AI and read by the dashboard.
 
-Unused draft types for these (`FirestoreMerchantRuleDoc`, `FirestoreInsightDoc`) are in `shared/src/firestore-schema.ts`; reshape them when the work starts.
+Unused draft types (`FirestoreMerchantRuleDoc`, `FirestoreInsightDoc`) in `shared/src/firestore-schema.ts` predate this; reshape or remove them in phase 1.

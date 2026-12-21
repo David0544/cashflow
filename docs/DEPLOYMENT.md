@@ -79,7 +79,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 2. **First real categorizer run** (setup in `categorizer/README.md`: Vertex AI API, Google Cloud CLI, `gcloud auth application-default login`), then `npm run categorize -w categorizer -- --dry-run --limit 10` and review. If Vertex rejects `gemini-4-hydrogen`, set `CATEGORIZER_MODEL=gemini-3.8-flash`.
 3. Save categories for all transactions (without `--dry-run`).
 4. **Eval set:** hand-label ~50 real transactions and compare models with Genkit evals.
-5. **Merchant rules and Review inbox (ADR-009):** rename `ai` → `classification`, rules engine, AI rule suggestions, `review_items`, dashboard Review tab.
+5. **Categories tab (ADR-012)**, in phases: 1) rules with draft/apply, transaction list with filters and manual categories, rules on new transactions; 2) AI from the tab; 3) Adjust rules; 4) AI for unmatched (setting).
 6. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.
