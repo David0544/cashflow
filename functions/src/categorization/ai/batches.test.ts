@@ -5,7 +5,7 @@ import type { CategorizeNamesOutput, NameInput } from './schemas.js';
 const inputs: NameInput[] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, description: `merchant ${id}`, memo: '', signedAmount: -10, currency: 'ILS' }));
 
 const answerAll = async (batch: NameInput[]): Promise<CategorizeNamesOutput> => ({
-  answers: batch.map((input) => ({ id: input.id, manualOnly: false, category: 'shopping', subCategory: 'Retail' })),
+  answers: batch.map((input) => ({ id: input.id, askEachTime: false, category: 'shopping', subCategory: 'Retail' })),
   missingIds: [],
   unexpectedIds: []
 });

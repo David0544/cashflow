@@ -9,8 +9,8 @@ describe('SYSTEM_PROMPT', () => {
     }
   });
 
-  it('explains manual-only names', () => {
-    expect(SYSTEM_PROMPT).toContain('Set manualOnly to true');
+  it('explains ask-each-time names', () => {
+    expect(SYSTEM_PROMPT).toContain('Set askEachTime to true');
   });
 });
 

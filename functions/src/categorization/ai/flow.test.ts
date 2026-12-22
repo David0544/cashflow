@@ -23,14 +23,14 @@ describe('categorizeNames flow', () => {
   it('sends the system prompt and names, and returns reconciled answers', async () => {
     const { flow, requests } = setup({
       answers: [
-        { id: '1', manualOnly: false, category: 'groceries', subCategory: 'Supermarket' },
-        { id: 'ghost', manualOnly: true, category: null, subCategory: null }
+        { id: '1', askEachTime: false, category: 'groceries', subCategory: 'Supermarket' },
+        { id: 'ghost', askEachTime: true, category: null, subCategory: null }
       ]
     });
 
     const result = await flow({ names: [name('1', 'שופרסל'), name('2', 'PAYPAL')] });
 
-    expect(result.answers).toEqual([{ id: '1', manualOnly: false, category: 'groceries', subCategory: 'Supermarket' }]);
+    expect(result.answers).toEqual([{ id: '1', askEachTime: false, category: 'groceries', subCategory: 'Supermarket' }]);
     expect(result.missingIds).toEqual(['2']);
     expect(result.unexpectedIds).toEqual(['ghost']);
 
@@ -40,7 +40,7 @@ describe('categorizeNames flow', () => {
   });
 
   it('rejects a category outside the fixed list', async () => {
-    const { flow } = setup({ answers: [{ id: '1', manualOnly: false, category: 'pets', subCategory: 'Vet' }] });
+    const { flow } = setup({ answers: [{ id: '1', askEachTime: false, category: 'pets', subCategory: 'Vet' }] });
     await expect(flow({ names: [name('1', 'וטרינר')] })).rejects.toThrow();
   });
 });

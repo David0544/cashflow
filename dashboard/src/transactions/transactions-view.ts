@@ -1,17 +1,19 @@
 // Pure rules for the Transactions tab (ADR-013): filters, each row's category state, and
-// what the manual-only checkbox asks. No Firebase or React imports; tested in Node.
+// what the "Ask each time" checkbox asks. No Firebase or React imports; tested in Node.
 import { CATEGORIES, type Category, type CategorySource, type NameEntry } from '../../../functions/src/categorization/api.js';
-import { isManualOnly, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
+import { isAskEachTime, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
 import { CATEGORY_LABELS, type HomeTransaction } from '../home/home-view.js';
 
 export { CATEGORIES, CATEGORY_LABELS };
 export type { Category, NameMap };
 
+const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
+
 export const SOURCE_LABELS: Record<CategorySource, string> = { ai: 'AI', admin: 'Admin' };
 
-/** Rows a manual-only name still needs an admin's category for. */
+/** Rows of an ask-each-time name still waiting for an admin's category. */
 export const NEEDS_CATEGORY = 'needs';
-/** Rows not categorized yet: the job has not run, or the model failed on the name. */
+/** Rows not categorized yet: not run yet, or the model failed on the name. */
 export const NOT_CATEGORIZED = 'none';
 
 export interface TransactionFilters {
@@ -44,37 +46,43 @@ export function entryOf(tx: HomeTransaction, names: NameMap): NameEntry | undefi
   return names[normalizeName(tx.description)];
 }
 
-export const isManualOnlyRow = (tx: HomeTransaction, names: NameMap): boolean => isManualOnly(entryOf(tx, names));
+export const isAskEachTimeRow = (tx: HomeTransaction, names: NameMap): boolean => isAskEachTime(entryOf(tx, names));
 
-/** Transactions not yet categorized: what "Categorize new" would send. */
-export const uncategorizedCount = (transactions: readonly HomeTransaction[]): number => transactions.filter((tx) => !tx.classification).length;
+/** A category an admin set on this transaction alone, which categorizing it as new replaces. */
+const isHandSet = (tx: HomeTransaction): boolean => tx.classification?.byName === false && tx.classification.category !== null;
 
-/** One way to answer the manual-only question, as the dialog shows it. */
+/** What "Categorize selected" confirms: how many rows, and how many hand-set categories it replaces. */
+export function categorizeQuestion(selected: readonly HomeTransaction[]): string {
+  const handSet = selected.filter(isHandSet).length;
+  const replaced = handSet > 0 ? ` ${plural(handSet, 'category', 'categories')} you set by hand will be replaced.` : '';
+  return `Categorize ${plural(selected.length, 'transaction')} as new, from the name map (new names go to the AI)?${replaced}`;
+}
+
+/** One way to answer the "Ask each time" question, as the dialog shows it. */
 export interface HistoryOption {
   history: 'all' | 'fromNow';
   label: string;
   detail: string;
 }
 
-export interface ManualOnlyQuestion {
+export interface AskEachTimeQuestion {
   title: string;
   options: [HistoryOption, HistoryOption];
 }
 
-const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
 /**
  * What the checkbox asks before changing a name (ADR-013), with the counts of past
- * transactions each choice touches. Turning manual-only off needs the row's own
+ * transactions each choice touches. Turning "ask each time" off needs the row's own
  * category: it becomes the name's; null asks the admin to choose it first.
  */
-export function manualOnlyQuestion(tx: HomeTransaction, all: readonly HomeTransaction[], manualOnly: boolean): ManualOnlyQuestion | { error: string } {
+export function askEachTimeQuestion(tx: HomeTransaction, all: readonly HomeTransaction[], askEachTime: boolean): AskEachTimeQuestion | { error: string } {
   const name = normalizeName(tx.description);
   const sameName = all.filter((candidate) => normalizeName(candidate.description) === name);
-  if (manualOnly) {
+  if (askEachTime) {
     const categorized = sameName.filter((candidate) => candidate.classification?.category).length;
     return {
-      title: `Make "${tx.description}" manual-only? Each new transaction with this name will need a category set by hand.`,
+      title: `Ask for a category each time for "${tx.description}"? Each new transaction with this name will wait for your category.`,
       options: [
         { history: 'all', label: `Clear all ${plural(sameName.length, 'past transaction')}`, detail: `${plural(categorized, 'category', 'categories')} removed; set each one again.` },
         { history: 'fromNow', label: 'Only from now on', detail: 'Past transactions keep their category.' }
@@ -88,7 +96,7 @@ export function manualOnlyQuestion(tx: HomeTransaction, all: readonly HomeTransa
   const handSet = sameName.filter((candidate) => candidate.classification?.category && candidate.classification.byName === false).length;
   const needing = sameName.filter((candidate) => !candidate.classification?.category).length;
   return {
-    title: `Turn off manual-only for "${tx.description}"? Its category becomes ${CATEGORY_LABELS[category]} for new transactions.`,
+    title: `Stop asking for "${tx.description}"? Its category becomes ${CATEGORY_LABELS[category]} for new transactions.`,
     options: [
       {
         history: 'all',
@@ -100,11 +108,11 @@ export function manualOnlyQuestion(tx: HomeTransaction, all: readonly HomeTransa
   };
 }
 
-/** The result line after "Categorize new". */
-export function describeRun(result: { model: string | null; categorized: number; newNames: number; manualOnlyNames: number; failedNames: number }): string {
+/** The result line after "Categorize selected". */
+export function describeRun(result: { model: string | null; categorized: number; newNames: number; askEachTimeNames: number; failedNames: number }): string {
   const parts = [`${plural(result.categorized, 'transaction')} categorized`];
   if (result.model) {
-    parts.push(`${plural(result.newNames, 'new name')} from ${result.model} (${result.manualOnlyNames} manual-only)`);
+    parts.push(`${plural(result.newNames, 'new name')} from ${result.model} (${result.askEachTimeNames} set to ask each time)`);
   }
   if (result.failedNames > 0) {
     parts.push(`${plural(result.failedNames, 'name')} failed; run again to retry`);

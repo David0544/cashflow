@@ -29,8 +29,8 @@ ${Object.entries(CATEGORY_GUIDE)
 
 Rules:
 - Return exactly one answer per input name, with its id copied exactly. Do not skip or invent ids.
-- Set manualOnly to true, with category and subCategory null, when the name alone cannot tell the category: payment platforms (PayPal, Google Pay without a merchant), transfers to people (Bit, PayBox), ATM withdrawals with no context, and general stores selling very different things. A person will categorize each such transaction.
-- Otherwise set manualOnly to false and give the category. A refund (positive amount from a merchant) gets the same category as a purchase from that merchant.
+- Set askEachTime to true, with category and subCategory null, when the name alone cannot tell the category: payment platforms (PayPal, Google Pay without a merchant), transfers to people (Bit, PayBox), ATM withdrawals with no context, and general stores selling very different things. A person will categorize each such transaction.
+- Otherwise set askEachTime to false and give the category. A refund (positive amount from a merchant) gets the same category as a purchase from that merchant.
 - subCategory is a short English label for the kind of merchant or service, not the merchant's name unless it is a well-known service (e.g. "Netflix").
 - Use "other" only as a last resort, for a name you recognize that fits no category; for a name you do not recognize, give your best guess.`;
 

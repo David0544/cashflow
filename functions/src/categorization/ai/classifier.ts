@@ -12,8 +12,8 @@ const BATCH_SIZE = 25;
 const CONCURRENCY = 4;
 
 export function answerFrom(output: NameOutput): NameAnswer {
-  if (output.manualOnly || output.category === null) {
-    return { manualOnly: true };
+  if (output.askEachTime || output.category === null) {
+    return { askEachTime: true };
   }
   return { category: output.category, subCategory: output.subCategory?.trim() || null };
 }

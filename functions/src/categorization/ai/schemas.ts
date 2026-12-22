@@ -14,9 +14,9 @@ export type NameInput = z.infer<typeof NameInputSchema>;
 
 export const NameOutputSchema = z.object({
   id: z.string().describe('The id of the input name, copied exactly'),
-  manualOnly: z.boolean().describe('True when the name alone cannot tell the category (payment platforms, transfers, general stores)'),
-  category: z.enum(CATEGORIES).nullable().describe('Null when manualOnly'),
-  subCategory: z.string().nullable().describe('Short English label, e.g. "Supermarket", "Netflix", "Fuel"; null when manualOnly')
+  askEachTime: z.boolean().describe('True when the name alone cannot tell the category (payment platforms, transfers, general stores)'),
+  category: z.enum(CATEGORIES).nullable().describe('Null when askEachTime'),
+  subCategory: z.string().nullable().describe('Short English label, e.g. "Supermarket", "Netflix", "Fuel"; null when askEachTime')
 });
 export type NameOutput = z.infer<typeof NameOutputSchema>;
 

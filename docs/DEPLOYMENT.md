@@ -79,8 +79,8 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 2. **Switch to the name map (ADR-013)**, built and tested, not deployed:
    1. `firebase deploy --only functions,firestore:rules,hosting` (the deploy deletes the rules-era functions: confirm with `y`).
    2. Delete the `rule_sets` and `rule_set_versions` collections in the Firebase console (Firestore → ⋮ → Delete collection). No data migration: a rules-era `classification` (no `byName`) reads as none, so the next step redoes it; leftover `ai` and `manual` fields are ignored.
-   3. Transactions tab → "Categorize new": the first run asks the AI about every name (a few minutes at most).
-   4. Check: names marked manual-only are highlighted; a dropdown change updates every transaction of the name; the next scrape categorizes its new transactions on its own (`categorizeAfterScrape` in the function logs).
+   3. Transactions tab: filter "Not categorized", select all, "Categorize selected". The first run asks the AI about every name (a few minutes at most); a small selection first is a cheap test.
+   4. Check: names set to ask each time are highlighted; a dropdown change updates every transaction of the name; the next scrape categorizes its new transactions on its own (`categorizeAfterScrape` in the function logs).
 3. **Eval set:** admin-corrected names (`source: admin` in the map) are the labels to compare models with Genkit evals.
 4. **Classifier package** in a separate project, replacing the AI behind `NameClassifier`; decide then how Functions install it (private registry or bundled tarball).
 

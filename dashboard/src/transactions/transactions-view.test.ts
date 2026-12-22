@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import {
+  categorizeQuestion,
   describeRun,
   EMPTY_FILTERS,
   filterTransactions,
-  isManualOnlyRow,
-  manualOnlyQuestion,
+  isAskEachTimeRow,
+  askEachTimeQuestion,
   NEEDS_CATEGORY,
-  NOT_CATEGORIZED,
-  uncategorizedCount
+  NOT_CATEGORIZED
 } from './transactions-view.js';
 
 function tx(id: string, description: string, classification?: Classification): HomeTransaction {
@@ -32,24 +32,27 @@ describe('filterTransactions', () => {
   });
 });
 
-describe('isManualOnlyRow', () => {
+describe('isAskEachTimeRow', () => {
   it('reads the name entry by normalized description', () => {
-    expect(isManualOnlyRow(tx('b', ' PayPal '), { paypal: { manualOnly: true, source: 'ai' } })).toBe(true);
-    expect(isManualOnlyRow(tx('a', 'Wolt'), { wolt: { category: 'restaurants', subCategory: null, source: 'ai' } })).toBe(false);
-    expect(isManualOnlyRow(tx('c', 'New'), {})).toBe(false);
+    expect(isAskEachTimeRow(tx('b', ' PayPal '), { paypal: { askEachTime: true, source: 'ai' } })).toBe(true);
+    expect(isAskEachTimeRow(tx('a', 'Wolt'), { wolt: { category: 'restaurants', subCategory: null, source: 'ai' } })).toBe(false);
+    expect(isAskEachTimeRow(tx('c', 'New'), {})).toBe(false);
   });
 });
 
-describe('uncategorizedCount', () => {
-  it('counts rows without a classification only', () => {
-    expect(uncategorizedCount([tx('a', 'x', byName('other')), tx('b', 'y', own(null)), tx('c', 'z')])).toBe(1);
+describe('categorizeQuestion', () => {
+  it('counts the rows and the hand-set categories that would be replaced', () => {
+    expect(categorizeQuestion([tx('a', 'x', byName('other')), tx('b', 'y', own('travel')), tx('c', 'z', own(null)), tx('d', 'w')])).toBe(
+      'Categorize 4 transactions as new, from the name map (new names go to the AI)? 1 category you set by hand will be replaced.'
+    );
+    expect(categorizeQuestion([tx('a', 'x')])).toBe('Categorize 1 transaction as new, from the name map (new names go to the AI)?');
   });
 });
 
-describe('manualOnlyQuestion', () => {
+describe('askEachTimeQuestion', () => {
   it('turning on: counts the past transactions and the categories that would be cleared', () => {
     const all = [tx('a', 'PayPal', byName('shopping')), tx('b', 'paypal', byName('shopping')), tx('c', 'Other', byName('other'))];
-    const question = manualOnlyQuestion(all[0], all, true);
+    const question = askEachTimeQuestion(all[0], all, true);
     expect(question).toMatchObject({
       options: [
         { history: 'all', label: 'Clear all 2 past transactions', detail: '2 categories removed; set each one again.' },
@@ -60,7 +63,7 @@ describe('manualOnlyQuestion', () => {
 
   it('turning off: counts hand-set categories and those still needing one', () => {
     const all = [tx('a', 'PayPal', own('subscriptions')), tx('b', 'PayPal', own('travel')), tx('c', 'PayPal', own(null))];
-    const question = manualOnlyQuestion(all[0], all, false);
+    const question = askEachTimeQuestion(all[0], all, false);
     expect(question).toMatchObject({
       title: expect.stringContaining('Subscriptions'),
       options: [
@@ -71,15 +74,15 @@ describe('manualOnlyQuestion', () => {
   });
 
   it('turning off needs the row category first', () => {
-    expect(manualOnlyQuestion(tx('c', 'PayPal', own(null)), [], false)).toHaveProperty('error');
+    expect(askEachTimeQuestion(tx('c', 'PayPal', own(null)), [], false)).toHaveProperty('error');
   });
 });
 
 describe('describeRun', () => {
   it('summarizes a run with and without the model', () => {
-    expect(describeRun({ model: 'gemini', categorized: 12, newNames: 3, manualOnlyNames: 1, failedNames: 1 })).toBe(
-      '12 transactions categorized; 3 new names from gemini (1 manual-only); 1 name failed; run again to retry.'
+    expect(describeRun({ model: 'gemini', categorized: 12, newNames: 3, askEachTimeNames: 1, failedNames: 1 })).toBe(
+      '12 transactions categorized; 3 new names from gemini (1 set to ask each time); 1 name failed; run again to retry.'
     );
-    expect(describeRun({ model: null, categorized: 1, newNames: 0, manualOnlyNames: 0, failedNames: 0 })).toBe('1 transaction categorized.');
+    expect(describeRun({ model: null, categorized: 1, newNames: 0, askEachTimeNames: 0, failedNames: 0 })).toBe('1 transaction categorized.');
   });
 });

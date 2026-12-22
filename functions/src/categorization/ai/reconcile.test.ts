@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { reconcileAnswers } from './reconcile.js';
 import type { NameOutput } from './schemas.js';
 
-const answer = (id: string, category: NameOutput['category'] = 'groceries'): NameOutput => ({ id, manualOnly: false, category, subCategory: 'Supermarket' });
+const answer = (id: string, category: NameOutput['category'] = 'groceries'): NameOutput => ({ id, askEachTime: false, category, subCategory: 'Supermarket' });
 
 describe('reconcileAnswers', () => {
   it('returns answers in input order when every id is answered once', () => {

@@ -8,11 +8,11 @@ vi.mock('firebase-functions/logger', () => ({ warn: vi.fn() }));
 const sample = (name: string): NameSample => ({ name, description: name.toUpperCase(), memo: '', signedAmount: -10, currency: 'ILS' });
 
 describe('answerFrom', () => {
-  it('maps manual-only, or a missing category, to manualOnly; trims the subcategory', () => {
-    expect(answerFrom({ id: '1', manualOnly: true, category: 'shopping', subCategory: 'x' })).toEqual({ manualOnly: true });
-    expect(answerFrom({ id: '1', manualOnly: false, category: null, subCategory: null })).toEqual({ manualOnly: true });
-    expect(answerFrom({ id: '1', manualOnly: false, category: 'health', subCategory: ' Pharmacy ' })).toEqual({ category: 'health', subCategory: 'Pharmacy' });
-    expect(answerFrom({ id: '1', manualOnly: false, category: 'health', subCategory: ' ' })).toEqual({ category: 'health', subCategory: null });
+  it('maps askEachTime, or a missing category, to askEachTime; trims the subcategory', () => {
+    expect(answerFrom({ id: '1', askEachTime: true, category: 'shopping', subCategory: 'x' })).toEqual({ askEachTime: true });
+    expect(answerFrom({ id: '1', askEachTime: false, category: null, subCategory: null })).toEqual({ askEachTime: true });
+    expect(answerFrom({ id: '1', askEachTime: false, category: 'health', subCategory: ' Pharmacy ' })).toEqual({ category: 'health', subCategory: 'Pharmacy' });
+    expect(answerFrom({ id: '1', askEachTime: false, category: 'health', subCategory: ' ' })).toEqual({ category: 'health', subCategory: null });
   });
 });
 
@@ -21,7 +21,7 @@ describe('createAiClassifier', () => {
     const sent: NameInput[] = [];
     const classifier = createAiClassifier('fake', async ({ names }) => {
       sent.push(...names);
-      return { answers: [{ id: '2', manualOnly: true, category: null, subCategory: null }], missingIds: ['1'], unexpectedIds: [] };
+      return { answers: [{ id: '2', askEachTime: true, category: null, subCategory: null }], missingIds: ['1'], unexpectedIds: [] };
     });
 
     const result = await classifier.classify([sample('wolt'), sample('paypal')]);
@@ -30,7 +30,7 @@ describe('createAiClassifier', () => {
       { id: '1', description: 'WOLT', memo: '', signedAmount: -10, currency: 'ILS' },
       { id: '2', description: 'PAYPAL', memo: '', signedAmount: -10, currency: 'ILS' }
     ]);
-    expect([...result.answers]).toEqual([['paypal', { manualOnly: true }]]);
+    expect([...result.answers]).toEqual([['paypal', { askEachTime: true }]]);
     expect(result.failed).toEqual(['wolt']);
     expect(classifier.model).toBe('fake');
   });

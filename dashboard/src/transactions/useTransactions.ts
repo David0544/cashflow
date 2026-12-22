@@ -10,7 +10,7 @@ import { describeRun, type NameMap } from './transactions-view.js';
 const plural = (count: number) => `${count} transaction${count === 1 ? '' : 's'}`;
 
 /**
- * The Transactions tab's state: every transaction (the manual-only question counts past
+ * The Transactions tab's state: every transaction (the "Ask each time" question counts past
  * ones of a name), those in the date range, accounts, and for admins the name map and
  * the actions. All live: a change arrives through the listeners.
  */
@@ -19,6 +19,7 @@ export function useTransactions(isAdmin: boolean) {
   const [all, setAll] = useState<HomeTransaction[]>();
   const [accounts, setAccounts] = useState<HomeAccount[]>([]);
   const [names, setNames] = useState<NameMap>({});
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState<Set<string>>(new Set());
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string>();
@@ -29,7 +30,7 @@ export function useTransactions(isAdmin: boolean) {
       console.error(`${what} listener failed:`, failure);
       setError(describeListenError(what, failure));
     };
-    // Old rules-era categories read as none, so "Categorize new" redoes them (ADR-013).
+    // Old rules-era categories read as none, so they count as not categorized (ADR-013).
     const onTransactions = (rows: HomeTransaction[]) => setAll(rows.map((tx) => ({ ...tx, classification: currentClassification(tx.classification) })));
     const stops = [watchAllTransactions(onTransactions, failed('the transactions')), watchAccounts(setAccounts, failed('the accounts'))];
     if (isAdmin) {
@@ -66,20 +67,27 @@ export function useTransactions(isAdmin: boolean) {
     transactions: all?.filter((tx) => tx.date >= startIso && tx.date < endIso),
     accounts,
     names,
+    selected,
     saving,
     running,
     error,
     message,
     showError: setError,
+    select: (ids: readonly string[], on: boolean) =>
+      setSelected((current) => {
+        const next = new Set(current);
+        ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+        return next;
+      }),
     setCategory: (transactionId: string, category: Category) => onRow(transactionId, () => service.setCategory({ transactionId, category })),
-    setManualOnly: (transactionId: string, manualOnly: boolean, history: HistoryChoice) =>
-      onRow(transactionId, () => service.setManualOnly({ transactionId, manualOnly, history })),
-    categorizePending: async () => {
+    setAskEachTime: (transactionId: string, askEachTime: boolean, history: HistoryChoice) =>
+      onRow(transactionId, () => service.setAskEachTime({ transactionId, askEachTime, history })),
+    categorizeSelected: async () => {
       setRunning(true);
       setError(undefined);
       setMessage(undefined);
       try {
-        setMessage(describeRun(await service.categorizePending()));
+        setMessage(describeRun(await service.categorizeSelected([...selected])));
       } catch (caught) {
         setError(describeCallError(caught));
       } finally {

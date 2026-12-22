@@ -290,7 +290,7 @@ td .badge {
   margin: 0.75rem 0;
 }
 
-/* Transactions tab: rows of a manual-only name still waiting for an admin's category. */
+/* Transactions tab: rows of an ask-each-time name still waiting for an admin's category. */
 tr.needs-category {
   background: #fff4d6;
 }

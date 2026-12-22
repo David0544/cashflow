@@ -1,5 +1,5 @@
 // Pure planning for the name map (ADR-013): what the post-scrape job and the admin's
-// dropdown and manual-only checkbox change in the map and in transactions. No Firebase
+// dropdown and "Ask each time" checkbox change in the map and in transactions. No Firebase
 // imports; handlers.ts reads and writes, this decides. Tested in names.test.ts.
 import { RequestError } from '../admin-access.js';
 import type { Category, Classification, HistoryChoice, NameEntry } from './api.js';
@@ -12,7 +12,7 @@ export function normalizeName(description: string): string {
 export type NameMap = Record<string, NameEntry>;
 
 /** A classifier's answer for one name; `source` is added when it enters the map. */
-export type NameAnswer = { category: Category; subCategory: string | null } | { manualOnly: true };
+export type NameAnswer = { category: Category; subCategory: string | null } | { askEachTime: true };
 
 export interface NamedTransaction {
   id: string;
@@ -25,8 +25,8 @@ export interface TransactionUpdate {
   classification: Classification;
 }
 
-export const isManualOnly = (entry: NameEntry | undefined): entry is Extract<NameEntry, { manualOnly: true }> =>
-  entry !== undefined && 'manualOnly' in entry;
+export const isAskEachTime = (entry: NameEntry | undefined): entry is Extract<NameEntry, { askEachTime: true }> =>
+  entry !== undefined && 'askEachTime' in entry;
 
 /**
  * A stored classification, or undefined for none or one left from the rules design
@@ -38,7 +38,7 @@ export function currentClassification(value: unknown): Classification | undefine
 
 /** A transaction's classification when it follows its name's entry. */
 export function classificationFor(entry: NameEntry): Classification {
-  return isManualOnly(entry)
+  return isAskEachTime(entry)
     ? { category: null, subCategory: null, source: entry.source, byName: false }
     : { category: entry.category, subCategory: entry.subCategory, source: entry.source, byName: true };
 }
@@ -53,12 +53,12 @@ function changes(planned: readonly TransactionUpdate[], byId: ReadonlyMap<string
 }
 
 /**
- * For transactions without a classification: the ones whose name is in the map get its
- * classification; the rest are grouped by name (first transaction as the sample) for the
- * classifier. An empty description has no name to look up (and Firestore refuses an
+ * Categorizes transactions as if new, whatever they have now: the ones whose name is in
+ * the map get its classification (only when that changes something); the rest are
+ * grouped by name (first transaction as the sample) for the classifier. An empty description has no name to look up (and Firestore refuses an
  * empty map key), so it stays unclassified.
  */
-export function planPending<T extends NamedTransaction>(
+export function planAsNew<T extends NamedTransaction>(
   pending: readonly T[],
   names: NameMap
 ): { updates: TransactionUpdate[]; unknown: Map<string, T> } {
@@ -70,7 +70,10 @@ export function planPending<T extends NamedTransaction>(
     if (key === '') {
       continue;
     } else if (entry) {
-      updates.push({ id: tx.id, classification: classificationFor(entry) });
+      const classification = classificationFor(entry);
+      if (!same(tx.classification, classification)) {
+        updates.push({ id: tx.id, classification });
+      }
     } else if (!unknown.has(key)) {
       unknown.set(key, tx);
     }
@@ -115,13 +118,13 @@ function target(transactions: readonly NamedTransaction[], id: string): { tx: Na
 
 /**
  * The dropdown. A normal name (or one not in the map yet) gets the category for every
- * transaction that follows it, past and future; a manual-only name's transaction gets it
+ * transaction that follows it, past and future; an ask-each-time name's transaction gets it
  * alone. The subcategory is cleared: the old one described the old category.
  */
 export function planSetCategory(names: NameMap, transactions: readonly NamedTransaction[], transactionId: string, category: Category): NamePlan {
   const { tx, name, sameName } = target(transactions, transactionId);
   const byId = new Map(transactions.map((candidate) => [candidate.id, candidate]));
-  if (isManualOnly(names[name])) {
+  if (isAskEachTime(names[name])) {
     const own: Classification = { category, subCategory: null, source: 'admin', byName: false };
     return { name, updates: changes([{ id: tx.id, classification: own }], byId) };
   }
@@ -131,26 +134,26 @@ export function planSetCategory(names: NameMap, transactions: readonly NamedTran
 }
 
 /**
- * The manual-only checkbox (ADR-013).
+ * The "Ask each time" checkbox (ADR-013).
  * On: `all` clears every transaction of the name to "needs category"; `fromNow` keeps
  * their categories as their own, and only those without one need a category.
  * Off: the row's category becomes the name's; `all` gives it to every transaction of the
  * name, `fromNow` only to those still needing one (hand-set ones stay).
  */
-export function planSetManualOnly(
+export function planSetAskEachTime(
   names: NameMap,
   transactions: readonly NamedTransaction[],
   transactionId: string,
-  manualOnly: boolean,
+  askEachTime: boolean,
   history: HistoryChoice
 ): NamePlan {
   const { tx, name, sameName } = target(transactions, transactionId);
   const byId = new Map(transactions.map((candidate) => [candidate.id, candidate]));
-  if (isManualOnly(names[name]) === manualOnly) {
+  if (isAskEachTime(names[name]) === askEachTime) {
     return { name, updates: [] };
   }
-  if (manualOnly) {
-    const entry: NameEntry = { manualOnly: true, source: 'admin' };
+  if (askEachTime) {
+    const entry: NameEntry = { askEachTime: true, source: 'admin' };
     const needs = classificationFor(entry);
     const planned = sameName.flatMap(({ id, classification }): TransactionUpdate[] => {
       if (history === 'all' || !classification) {

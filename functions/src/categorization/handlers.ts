@@ -1,6 +1,6 @@
 // Categorization (ADR-013): the post-scrape job that categorizes new transactions from
 // the name map (asking the classifier only about unknown names), and the admin-only
-// dropdown and manual-only checkbox. names.ts decides; this module reads and writes.
+// dropdown and "Ask each time" checkbox. names.ts decides; this module reads and writes.
 import '../setup.js';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
@@ -10,18 +10,18 @@ import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
 import {
   NAME_MAP_COLLECTION,
   NAME_MAP_DOC,
-  type CategorizePendingResponse,
+  type CategorizeResponse,
   type NameMapDoc,
   type UpdateResponse
 } from './api.js';
-import { parseSetCategory, parseSetManualOnly } from './logic.js';
+import { parseCategorizeSelected, parseSetCategory, parseSetAskEachTime } from './logic.js';
 import {
   currentClassification,
-  isManualOnly,
+  isAskEachTime,
   mergeAnswers,
-  planPending,
+  planAsNew,
   planSetCategory,
-  planSetManualOnly,
+  planSetAskEachTime,
   type NameMap,
   type NamedTransaction,
   type NamePlan,
@@ -70,15 +70,15 @@ async function writeUpdates(db: Firestore, updates: readonly TransactionUpdate[]
 }
 
 /**
- * Categorizes every transaction without a classification: known names from the map, the
- * rest through the classifier, whose answers are saved for names still missing (an
- * admin's entry always wins). Names it fails on stay unclassified for the next run.
+ * Categorizes the picked transactions as if new: known names from the map, the rest
+ * through the classifier, whose answers are saved for names still missing (an admin's
+ * entry always wins). Names it fails on keep what they had, for the next run.
  */
-export async function categorizePendingTransactions(db: Firestore): Promise<CategorizePendingResponse> {
-  const pending = (await readTransactions(db)).filter((tx) => !tx.classification);
+async function categorizeAsNew(db: Firestore, pick: (all: StoredTransaction[]) => StoredTransaction[]): Promise<CategorizeResponse> {
+  const pending = pick(await readTransactions(db));
   let names = namesOf((await nameMapRef(db).get()).data());
-  let plan = planPending(pending, names);
-  const response: CategorizePendingResponse = { model: null, categorized: 0, newNames: 0, manualOnlyNames: 0, failedNames: 0 };
+  let plan = planAsNew(pending, names);
+  const response: CategorizeResponse = { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
 
   if (plan.unknown.size > 0) {
     // Loaded here: Genkit and the Vertex client would slow every other function's cold start.
@@ -99,10 +99,10 @@ export async function categorizePendingTransactions(db: Firestore): Promise<Cate
       names = merged.names;
       return merged.added;
     });
-    plan = planPending(pending, names);
+    plan = planAsNew(pending, names);
     response.model = aiClassifier.model;
     response.newNames = added.length;
-    response.manualOnlyNames = added.filter((name) => isManualOnly(names[name])).length;
+    response.askEachTimeNames = added.filter((name) => isAskEachTime(names[name])).length;
     response.failedNames = failed.length;
   }
 
@@ -135,23 +135,28 @@ export const setCategory = adminCallable(async (data, callerUid): Promise<Update
   return response;
 });
 
-/** Admin-only: the row's manual-only checkbox, with the admin's choice for past transactions. */
-export const setManualOnly = adminCallable(async (data, callerUid): Promise<UpdateResponse> => {
-  const { transactionId, manualOnly, history } = parseSetManualOnly(data);
+/** Admin-only: the row's "Ask each time" checkbox, with the admin's choice for past transactions. */
+export const setAskEachTime = adminCallable(async (data, callerUid): Promise<UpdateResponse> => {
+  const { transactionId, askEachTime, history } = parseSetAskEachTime(data);
   const response = await applyNamePlan(getFirestore(), (names, transactions) =>
-    planSetManualOnly(names, transactions, transactionId, manualOnly, history)
+    planSetAskEachTime(names, transactions, transactionId, askEachTime, history)
   );
-  logger.info('Manual-only set', { transactionId, manualOnly, history, ...response, callerUid });
+  logger.info('Ask each time set', { transactionId, askEachTime, history, ...response, callerUid });
   return response;
 });
 
 // A first run asks about every name (hundreds): batches of 25, four at a time.
 const JOB_OPTIONS = { timeoutSeconds: 540, memory: '512MiB' } as const;
 
-/** Admin-only: the same job on demand (first run, or retrying names the model failed on). */
-export const categorizePending = adminCallable(async (_data, callerUid): Promise<CategorizePendingResponse> => {
-  const response = await categorizePendingTransactions(getFirestore());
-  logger.info('Pending transactions categorized', { ...response, callerUid });
+/**
+ * Admin-only: the selected transactions, categorized as if new. Realigns rows that no
+ * longer match the map (e.g. after a "from now on" choice); replaces categories set by
+ * hand on them, which the dashboard confirms first.
+ */
+export const categorizeSelected = adminCallable(async (data, callerUid): Promise<CategorizeResponse> => {
+  const ids = new Set(parseCategorizeSelected(data).transactionIds);
+  const response = await categorizeAsNew(getFirestore(), (all) => all.filter((tx) => ids.has(tx.id)));
+  logger.info('Selected transactions categorized', { ...response, selected: ids.size, callerUid });
   return response;
 }, JOB_OPTIONS);
 
@@ -160,6 +165,6 @@ export const categorizeAfterScrape = onDocumentCreated({ document: `${SYSTEM_EVE
   if (event.data?.get('kind') !== 'scrape') {
     return;
   }
-  const response = await categorizePendingTransactions(getFirestore());
-  logger.info('Pending transactions categorized after a scrape', { ...response, eventId: event.params.eventId });
+  const response = await categorizeAsNew(getFirestore(), (all) => all.filter((tx) => !tx.classification));
+  logger.info('New transactions categorized after a scrape', { ...response, eventId: event.params.eventId });
 });

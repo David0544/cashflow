@@ -26,12 +26,12 @@ export type Category = (typeof CATEGORIES)[number];
 export type CategorySource = 'ai' | 'admin';
 
 /**
- * What a name means. A manual-only name (PayPal, Bit, a general store) cannot tell the
+ * What a name means. An ask-each-time name (PayPal, Bit, a general store) cannot tell the
  * category by itself: each of its transactions is categorized by an admin.
  */
 export type NameEntry =
   | { category: Category; subCategory: string | null; source: CategorySource }
-  | { manualOnly: true; source: CategorySource };
+  | { askEachTime: true; source: CategorySource };
 
 /** `settings/merchant_categories`: normalized description → entry. One document (ADR-013). */
 export interface NameMapDoc {
@@ -43,7 +43,7 @@ export const NAME_MAP_DOC = 'merchant_categories';
 
 /** A transaction's category, as the dashboard shows it. */
 export interface Classification {
-  /** Null: the name is manual-only and no admin has set this transaction yet. */
+  /** Null: the name is set to ask each time and no admin has set this transaction yet. */
   category: Category | null;
   subCategory: string | null;
   source: CategorySource;
@@ -51,7 +51,7 @@ export interface Classification {
   byName: boolean;
 }
 
-/** What turning manual-only on or off does to past transactions of the name (ADR-013). */
+/** What turning "ask each time" on or off does to past transactions of the name (ADR-013). */
 export type HistoryChoice = 'all' | 'fromNow';
 
 export interface SetCategoryRequest {
@@ -59,9 +59,9 @@ export interface SetCategoryRequest {
   category: Category;
 }
 
-export interface SetManualOnlyRequest {
+export interface SetAskEachTimeRequest {
   transactionId: string;
-  manualOnly: boolean;
+  askEachTime: boolean;
   history: HistoryChoice;
 }
 
@@ -70,20 +70,31 @@ export interface UpdateResponse {
   updated: number;
 }
 
-export interface CategorizePendingResponse {
+/** Most transactions one categorizeSelected call takes (a whole history fits). */
+export const MAX_SELECTED = 10_000;
+
+/**
+ * Selected transactions to categorize as if new: from the map as it is now (their
+ * current category is replaced), unknown names through the classifier.
+ */
+export interface CategorizeSelectedRequest {
+  transactionIds: string[];
+}
+
+export interface CategorizeResponse {
   /** The classifier used; null when every name was already in the map. */
   model: string | null;
-  /** Transactions that got a category (or "needs category") in this run. */
+  /** Transactions whose category changed (including to "needs category"). */
   categorized: number;
-  /** Names the model answered, and how many of those it marked manual-only. */
+  /** Names the model answered, and how many of those it set to ask each time. */
   newNames: number;
-  manualOnlyNames: number;
+  askEachTimeNames: number;
   /** Names the model failed on or skipped; their transactions wait for the next run. */
   failedNames: number;
 }
 
 export const CATEGORIZATION_FUNCTIONS = {
   setCategory: 'setCategory',
-  setManualOnly: 'setManualOnly',
-  categorizePending: 'categorizePending'
+  setAskEachTime: 'setAskEachTime',
+  categorizeSelected: 'categorizeSelected'
 } as const;

@@ -6,9 +6,9 @@ import {
   currentClassification,
   mergeAnswers,
   normalizeName,
-  planPending,
+  planAsNew,
   planSetCategory,
-  planSetManualOnly,
+  planSetAskEachTime,
   type NameMap,
   type NamedTransaction
 } from './names.js';
@@ -29,23 +29,36 @@ describe('normalizeName', () => {
 });
 
 describe('classificationFor', () => {
-  it('follows a normal entry and leaves a manual-only one needing a category', () => {
+  it('follows a normal entry and leaves an ask-each-time one needing a category', () => {
     expect(classificationFor({ category: 'groceries', subCategory: 'Supermarket', source: 'ai' })).toEqual({
       category: 'groceries',
       subCategory: 'Supermarket',
       source: 'ai',
       byName: true
     });
-    expect(classificationFor({ manualOnly: true, source: 'ai' })).toEqual({ category: null, subCategory: null, source: 'ai', byName: false });
+    expect(classificationFor({ askEachTime: true, source: 'ai' })).toEqual({ category: null, subCategory: null, source: 'ai', byName: false });
   });
 });
 
-describe('planPending', () => {
+describe('planAsNew', () => {
+  const names: NameMap = { 'שופרסל': { category: 'groceries', subCategory: null, source: 'ai' }, paypal: { askEachTime: true, source: 'admin' } };
+
   it('classifies known names and groups unknown ones by normalized name', () => {
-    const names: NameMap = { 'שופרסל': { category: 'groceries', subCategory: null, source: 'ai' } };
-    const { updates, unknown } = planPending([tx('a', 'שופרסל '), tx('b', 'Wolt'), tx('c', 'WOLT')], names);
+    const { updates, unknown } = planAsNew([tx('a', 'שופרסל '), tx('b', 'Wolt'), tx('c', 'WOLT')], names);
     expect(updates).toEqual([{ id: 'a', classification: byName('groceries') }]);
     expect([...unknown.entries()]).toEqual([['wolt', tx('b', 'Wolt')]]);
+  });
+
+  it('replaces a category that no longer matches the map, including one set by hand', () => {
+    const { updates } = planAsNew([tx('a', 'שופרסל', own('shopping')), tx('b', 'PayPal', own('travel')), tx('c', 'שופרסל', byName('groceries'))], names);
+    expect(updates).toEqual([
+      { id: 'a', classification: byName('groceries') },
+      { id: 'b', classification: { category: null, subCategory: null, source: 'admin', byName: false } }
+    ]);
+  });
+
+  it('skips an empty description', () => {
+    expect(planAsNew([tx('a', '  ')], names)).toEqual({ updates: [], unknown: new Map() });
   });
 });
 
@@ -56,16 +69,16 @@ describe('mergeAnswers', () => {
       names,
       new Map([
         ['wolt', { category: 'shopping', subCategory: null }],
-        ['paypal', { manualOnly: true }]
+        ['paypal', { askEachTime: true }]
       ])
     );
-    expect(result.names).toEqual({ ...names, paypal: { manualOnly: true, source: 'ai' } });
+    expect(result.names).toEqual({ ...names, paypal: { askEachTime: true, source: 'ai' } });
     expect(result.added).toEqual(['paypal']);
   });
 });
 
 describe('planSetCategory', () => {
-  const names: NameMap = { wolt: { category: 'shopping', subCategory: 'Online', source: 'ai' }, paypal: { manualOnly: true, source: 'ai' } };
+  const names: NameMap = { wolt: { category: 'shopping', subCategory: 'Online', source: 'ai' }, paypal: { askEachTime: true, source: 'ai' } };
 
   it('on a normal name, sets the entry and every transaction that follows it', () => {
     const plan = planSetCategory(names, [tx('a', 'Wolt', byName('shopping')), tx('b', 'wolt', own('travel')), tx('c', 'Wolt'), tx('d', 'Other')], 'a', 'restaurants');
@@ -74,7 +87,7 @@ describe('planSetCategory', () => {
     expect(plan.updates[0].classification).toEqual(byName('restaurants', 'admin'));
   });
 
-  it('on a manual-only name, sets that transaction alone', () => {
+  it('on an ask-each-time name, sets that transaction alone', () => {
     const plan = planSetCategory(names, [tx('a', 'PayPal', own(null)), tx('b', 'PayPal', own(null))], 'a', 'subscriptions');
     expect(plan.entry).toBeUndefined();
     expect(plan.updates).toEqual([{ id: 'a', classification: own('subscriptions') }]);
@@ -85,14 +98,14 @@ describe('planSetCategory', () => {
   });
 });
 
-describe('planSetManualOnly', () => {
+describe('planSetAskEachTime', () => {
   const normal: NameMap = { paypal: { category: 'shopping', subCategory: null, source: 'ai' } };
-  const manual: NameMap = { paypal: { manualOnly: true, source: 'admin' } };
+  const manual: NameMap = { paypal: { askEachTime: true, source: 'admin' } };
   const needs: Classification = { category: null, subCategory: null, source: 'admin', byName: false };
 
   it('on with all: every transaction of the name needs a category', () => {
-    const plan = planSetManualOnly(normal, [tx('a', 'PayPal', byName('shopping')), tx('b', 'paypal', byName('shopping'))], 'a', true, 'all');
-    expect(plan.entry).toEqual({ manualOnly: true, source: 'admin' });
+    const plan = planSetAskEachTime(normal, [tx('a', 'PayPal', byName('shopping')), tx('b', 'paypal', byName('shopping'))], 'a', true, 'all');
+    expect(plan.entry).toEqual({ askEachTime: true, source: 'admin' });
     expect(plan.updates).toEqual([
       { id: 'a', classification: needs },
       { id: 'b', classification: needs }
@@ -100,7 +113,7 @@ describe('planSetManualOnly', () => {
   });
 
   it('on from now: past categories become their own; unclassified ones need a category', () => {
-    const plan = planSetManualOnly(normal, [tx('a', 'PayPal', byName('shopping')), tx('b', 'PayPal')], 'a', true, 'fromNow');
+    const plan = planSetAskEachTime(normal, [tx('a', 'PayPal', byName('shopping')), tx('b', 'PayPal')], 'a', true, 'fromNow');
     expect(plan.updates).toEqual([
       { id: 'a', classification: { ...byName('shopping'), byName: false } },
       { id: 'b', classification: needs }
@@ -108,23 +121,23 @@ describe('planSetManualOnly', () => {
   });
 
   it('off with all: the row category goes to every transaction of the name', () => {
-    const plan = planSetManualOnly(manual, [tx('a', 'PayPal', own('subscriptions')), tx('b', 'PayPal', own('travel'))], 'a', false, 'all');
+    const plan = planSetAskEachTime(manual, [tx('a', 'PayPal', own('subscriptions')), tx('b', 'PayPal', own('travel'))], 'a', false, 'all');
     expect(plan.entry).toEqual({ category: 'subscriptions', subCategory: null, source: 'admin' });
     expect(plan.updates.map((u) => u.id)).toEqual(['a', 'b']);
     expect(plan.updates[1].classification).toEqual(byName('subscriptions', 'admin'));
   });
 
   it('off from now: only transactions still needing a category get it', () => {
-    const plan = planSetManualOnly(manual, [tx('a', 'PayPal', own('subscriptions')), tx('b', 'PayPal', own('travel')), tx('c', 'PayPal', needs)], 'a', false, 'fromNow');
+    const plan = planSetAskEachTime(manual, [tx('a', 'PayPal', own('subscriptions')), tx('b', 'PayPal', own('travel')), tx('c', 'PayPal', needs)], 'a', false, 'fromNow');
     expect(plan.updates).toEqual([{ id: 'c', classification: byName('subscriptions', 'admin') }]);
   });
 
   it('off needs a category on the row first', () => {
-    expect(() => planSetManualOnly(manual, [tx('a', 'PayPal', needs)], 'a', false, 'all')).toThrow(RequestError);
+    expect(() => planSetAskEachTime(manual, [tx('a', 'PayPal', needs)], 'a', false, 'all')).toThrow(RequestError);
   });
 
   it('changes nothing when the name is already in that state', () => {
-    expect(planSetManualOnly(manual, [tx('a', 'PayPal', needs)], 'a', true, 'all')).toEqual({ name: 'paypal', updates: [] });
+    expect(planSetAskEachTime(manual, [tx('a', 'PayPal', needs)], 'a', true, 'all')).toEqual({ name: 'paypal', updates: [] });
   });
 });
 

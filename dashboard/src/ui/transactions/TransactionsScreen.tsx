@@ -5,42 +5,49 @@ import {
   CATEGORY_LABELS,
   EMPTY_FILTERS,
   filterTransactions,
-  isManualOnlyRow,
-  manualOnlyQuestion,
+  isAskEachTimeRow,
+  askEachTimeQuestion,
   NEEDS_CATEGORY,
   needsCategory,
   NOT_CATEGORIZED,
   SOURCE_LABELS,
-  uncategorizedCount,
-  type ManualOnlyQuestion,
+  categorizeQuestion,
+  type AskEachTimeQuestion,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { CategorySelect } from './CategorySelect.js';
-import { ManualOnlyDialog } from './ManualOnlyDialog.js';
+import { AskEachTimeDialog } from './AskEachTimeDialog.js';
 
 /**
  * Transactions tab (ADR-013): every transaction with its category, for admins and
  * viewers. Admins change a name's category with the dropdown, and mark names whose
- * transactions each need their own category (manual-only).
+ * transactions each need their own category (ask each time).
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions(isAdmin);
-  const { range, setRange, all, transactions, accounts, names, saving, running, error, message } = data;
+  const { range, setRange, all, transactions, accounts, names, selected, saving, running, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
-  const [asking, setAsking] = useState<{ tx: HomeTransaction; manualOnly: boolean; question: ManualOnlyQuestion }>();
+  const [asking, setAsking] = useState<{ tx: HomeTransaction; askEachTime: boolean; question: AskEachTimeQuestion }>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
-  const uncategorized = uncategorizedCount(all ?? []);
+  const rowIds = rows.map((tx) => tx.id);
+  const allChecked = rows.length > 0 && rowIds.every((id) => selected.has(id));
+  const categorize = () => {
+    const chosen = (all ?? []).filter((tx) => selected.has(tx.id));
+    if (window.confirm(categorizeQuestion(chosen))) {
+      void data.categorizeSelected();
+    }
+  };
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
 
-  const flip = (tx: HomeTransaction, manualOnly: boolean) => {
-    const question = manualOnlyQuestion(tx, all ?? [], manualOnly);
+  const flip = (tx: HomeTransaction, askEachTime: boolean) => {
+    const question = askEachTimeQuestion(tx, all ?? [], askEachTime);
     if ('error' in question) {
       data.showError(question.error);
     } else {
-      setAsking({ tx, manualOnly, question });
+      setAsking({ tx, askEachTime, question });
     }
   };
 
@@ -83,11 +90,11 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {isAdmin && (
           <div className="actions start">
             <button
-              disabled={running || uncategorized === 0}
-              title="Categorize every transaction without a category: names already known from the map, new names by the AI"
-              onClick={() => void data.categorizePending()}
+              disabled={running || selected.size === 0}
+              title="Categorize the checked rows as if new: from the name map as it is now; names not in it go to the AI"
+              onClick={categorize}
             >
-              {running ? 'Categorizing…' : `Categorize new (${uncategorized})`}
+              {running ? 'Categorizing…' : `Categorize selected (${selected.size})`}
             </button>
           </div>
         )}
@@ -101,21 +108,31 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         <table className="table">
           <thead>
             <tr>
+              {isAdmin && (
+                <th>
+                  <input type="checkbox" checked={allChecked} onChange={(event) => data.select(rowIds, event.target.checked)} />
+                </th>
+              )}
               <th>Date</th>
               <th>Description</th>
               <th className="amount">Amount</th>
               <th>Account</th>
               <th>Category</th>
               <th>By</th>
-              {isAdmin && <th title="Each transaction with this name needs its own category">Manual only</th>}
+              {isAdmin && <th title="Each transaction with this name needs its own category">Ask each time</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((tx) => {
               const shown = tx.classification;
-              const manualOnly = isManualOnlyRow(tx, names);
+              const askEachTime = isAskEachTimeRow(tx, names);
               return (
                 <tr key={tx.id} className={needsCategory(tx) ? 'needs-category' : undefined}>
+                  {isAdmin && (
+                    <td>
+                      <input type="checkbox" checked={selected.has(tx.id)} onChange={(event) => data.select([tx.id], event.target.checked)} />
+                    </td>
+                  )}
                   <td>{formatDay(tx.date)}</td>
                   <td dir="auto">{tx.description}</td>
                   <td className="amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
@@ -132,7 +149,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                   <td>{shown && <span className="badge">{SOURCE_LABELS[shown.source]}</span>}</td>
                   {isAdmin && (
                     <td>
-                      <input type="checkbox" checked={manualOnly} disabled={saving.has(tx.id)} onChange={() => flip(tx, !manualOnly)} />
+                      <input type="checkbox" checked={askEachTime} disabled={saving.has(tx.id)} onChange={() => flip(tx, !askEachTime)} />
                     </td>
                   )}
                 </tr>
@@ -142,16 +159,16 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         </table>
       )}
       <p className="muted">
-        {rows.length} of {transactions?.length ?? 0} transactions shown
+        {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
       </p>
 
       {asking && (
-        <ManualOnlyDialog
+        <AskEachTimeDialog
           question={asking.question}
           onCancel={() => setAsking(undefined)}
           onChoose={(history) => {
             setAsking(undefined);
-            void data.setManualOnly(asking.tx.id, asking.manualOnly, history);
+            void data.setAskEachTime(asking.tx.id, asking.askEachTime, history);
           }}
         />
       )}

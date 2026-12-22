@@ -49,8 +49,8 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `classification` (object, optional): the transaction's category (ADR-013), written only by the categorization functions (the post-scrape job, `categorizePending`, `setCategory`, `setManualOnly`). Absent = not categorized yet (the job has not run, or the model failed on the name).
-  * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`), or null: a manual-only name whose transaction an admin has not set yet ("needs category"). IDs are stored values: add new ones rather than renaming.
+* `classification` (object, optional): the transaction's category (ADR-013), written only by the categorization functions (the post-scrape job, `categorizeSelected`, `setCategory`, `setAskEachTime`). Absent = not categorized yet (the job has not run, or the model failed on the name).
+  * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`), or null: an ask-each-time name whose transaction an admin has not set yet ("needs category"). IDs are stored values: add new ones rather than renaming.
   * `subCategory` (string | null): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `source` (`ai` | `admin`): who decided
   * `byName` (boolean): true = follows the name's map entry and changes with it; false = set on this transaction alone
@@ -107,5 +107,5 @@ Next start date = `lastSuccessAtIso` − overlap (default 7 days), or now − fi
 
 The name map (ADR-013): one document, read live by admins' browsers (`firestore.rules`) and written only by the categorization functions. Types: `NameMapDoc` in `functions/src/categorization/api.ts`.
 
-* `names`: normalized description (lowercase, trimmed, whitespace collapsed) → entry. A normal name: `{ category, subCategory (string | null), source }`; a manual-only name: `{ manualOnly: true, source }`. `source` is `ai` or `admin`; the AI only adds names that are missing, so it never replaces an admin's entry.
+* `names`: normalized description (lowercase, trimmed, whitespace collapsed) → entry. A normal name: `{ category, subCategory (string | null), source }`; an ask-each-time name: `{ askEachTime: true, source }`. `source` is `ai` or `admin`; the AI only adds names that are missing, so it never replaces an admin's entry.
 * About 150 bytes a name, so thousands fit in Firestore's 1 MiB document limit. Each run of the job reads and writes it once, inside a transaction.
