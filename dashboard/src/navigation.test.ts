@@ -3,8 +3,8 @@ import { hashFor, openedTabs, tabFromHash, tabsFor } from './navigation.js';
 
 describe('tabsFor', () => {
   it('shows Admin to admins only', () => {
-    expect(tabsFor('admin')).toEqual(['home', 'categories', 'admin']);
-    expect(tabsFor('viewer')).toEqual(['home']);
+    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'admin']);
+    expect(tabsFor('viewer')).toEqual(['home', 'transactions']);
   });
 });
 
@@ -33,6 +33,6 @@ describe('openedTabs', () => {
   });
 
   it('drops tabs the role may no longer open', () => {
-    expect(openedTabs(['home', 'categories', 'admin'], 'home', 'viewer')).toEqual(['home']);
+    expect(openedTabs(['home', 'transactions', 'admin'], 'home', 'viewer')).toEqual(['home', 'transactions']);
   });
 });

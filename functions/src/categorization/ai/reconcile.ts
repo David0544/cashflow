@@ -1,13 +1,10 @@
-import type { Categorization, CategorizeBatchOutput } from './schemas.js';
+import type { CategorizeNamesOutput, NameOutput } from './schemas.js';
 
-// The schema guarantees each answer's shape, not that the model answered every
-// input exactly once, so ids are checked here before anything is written.
-export function reconcileCategorizations(
-  inputIds: readonly string[],
-  answers: readonly Categorization[]
-): CategorizeBatchOutput {
+// The schema guarantees each answer's shape, not that the model answered every input
+// exactly once, so ids are checked here before anything is saved.
+export function reconcileAnswers(inputIds: readonly string[], answers: readonly NameOutput[]): CategorizeNamesOutput {
   const expected = new Set(inputIds);
-  const byId = new Map<string, Categorization>();
+  const byId = new Map<string, NameOutput>();
   const unexpected = new Set<string>();
 
   for (const answer of answers) {
@@ -20,7 +17,7 @@ export function reconcileCategorizations(
   }
 
   return {
-    categorizations: inputIds.flatMap((id) => byId.get(id) ?? []),
+    answers: inputIds.flatMap((id) => byId.get(id) ?? []),
     missingIds: inputIds.filter((id) => !byId.has(id)),
     unexpectedIds: [...unexpected]
   };

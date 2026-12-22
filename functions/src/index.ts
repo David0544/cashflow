@@ -29,4 +29,4 @@ export {
 } from './credentials/handlers.js';
 export { requestScrape, scheduledScrape } from './commands/handlers.js';
 export { renameAccount } from './account-names/handlers.js';
-export { applyRules, categorizeWithAi, classifyTransaction, proposeRuleChanges, setManualCategory } from './categorization/handlers.js';
+export { categorizeAfterScrape, categorizePending, setCategory, setManualOnly } from './categorization/handlers.js';

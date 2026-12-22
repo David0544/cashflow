@@ -1,9 +1,9 @@
-// Genkit with Gemini on Vertex AI (ADR-007). Loaded on demand by categorizeWithAi, so the
+// Genkit with Gemini on Vertex AI (ADR-007). Loaded on demand when names need the AI, so the
 // other functions' cold starts do not pay for it. Vertex authenticates as the function's
 // service account; nothing to configure but the API being enabled.
 import { vertexAI } from '@genkit-ai/google-genai';
 import { genkit } from 'genkit';
-import { defineAdjustFlow } from './adjust-flow.js';
+import { createAiClassifier } from './classifier.js';
 import { defineCategorizeFlow } from './flow.js';
 
 // Override with CATEGORIZER_MODEL in functions/.env, e.g. if Vertex rejects the default.
@@ -13,4 +13,4 @@ const LOCATION = process.env.CATEGORIZER_LOCATION ?? 'global';
 
 export const ai = genkit({ plugins: [vertexAI({ location: LOCATION })] });
 export const categorizeFlow = defineCategorizeFlow(ai, vertexAI.model(MODEL_NAME));
-export const adjustFlow = defineAdjustFlow(ai, vertexAI.model(MODEL_NAME));
+export const aiClassifier = createAiClassifier(MODEL_NAME, (input) => categorizeFlow(input));

@@ -11,7 +11,8 @@
     "build": "node -e \"require('fs').rmSync('lib', { recursive: true, force: true })\" && tsc",
     "typecheck": "tsc --noEmit",
     "gcp-build": "",
-    "genkit": "genkit start -- tsx --watch src/categorization/ai/dev.ts"
+    "genkit": "genkit start -- tsx --watch src/categorization/ai/dev.ts",
+    "migrate:name-map": "tsx scripts/migrate-to-name-map.ts"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "^1.45.0",

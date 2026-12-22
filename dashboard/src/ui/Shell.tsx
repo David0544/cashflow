@@ -3,8 +3,8 @@ import type { SignedInUser } from '../auth/session.js';
 import { openedTabs, TAB_LABELS, tabsFor, type Tab } from '../navigation.js';
 import { useTab } from '../useTab.js';
 import { AdminScreen } from './admin/AdminScreen.js';
-import { CategoriesScreen } from './categories/CategoriesScreen.js';
 import { HomeScreen } from './home/HomeScreen.js';
+import { TransactionsScreen } from './transactions/TransactionsScreen.js';
 
 interface Props {
   user: SignedInUser;
@@ -40,9 +40,9 @@ export function Shell({ user, onSignOut }: Props) {
           <HomeScreen />
         </div>
       )}
-      {opened.includes('categories') && (
-        <div hidden={tab !== 'categories'}>
-          <CategoriesScreen />
+      {opened.includes('transactions') && (
+        <div hidden={tab !== 'transactions'}>
+          <TransactionsScreen isAdmin={user.role === 'admin'} />
         </div>
       )}
       {opened.includes('admin') && (

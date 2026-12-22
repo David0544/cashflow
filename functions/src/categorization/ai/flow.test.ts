@@ -1,16 +1,9 @@
 import { genkit, type GenerateRequest } from 'genkit';
 import { describe, expect, it } from 'vitest';
 import { defineCategorizeFlow } from './flow.js';
-import type { TransactionInput } from './schemas.js';
+import type { NameInput } from './schemas.js';
 
-const tx = (id: string, description: string): TransactionInput => ({
-  id,
-  date: '2026-12-01T00:00:00.000Z',
-  description,
-  memo: '',
-  signedAmount: -50,
-  currency: 'ILS'
-});
+const name = (id: string, description: string): NameInput => ({ id, description, memo: '', signedAmount: -50, currency: 'ILS' });
 
 // Runs the real flow and Genkit's output parsing, with a fake model in place of Gemini.
 function setup(modelReply: unknown) {
@@ -26,32 +19,28 @@ function setup(modelReply: unknown) {
   return { flow: defineCategorizeFlow(ai, model), requests };
 }
 
-describe('categorizeTransactions flow', () => {
-  it('sends the system prompt and transactions, and returns reconciled answers', async () => {
+describe('categorizeNames flow', () => {
+  it('sends the system prompt and names, and returns reconciled answers', async () => {
     const { flow, requests } = setup({
-      categorizations: [
-        { id: 'tx1', category: 'groceries', subCategory: 'Supermarket', cadence: 'one_off', confidence: 0.95 },
-        { id: 'ghost', category: 'other', subCategory: 'Unknown', cadence: 'unknown', confidence: 0.1 }
+      answers: [
+        { id: '1', manualOnly: false, category: 'groceries', subCategory: 'Supermarket' },
+        { id: 'ghost', manualOnly: true, category: null, subCategory: null }
       ]
     });
 
-    const result = await flow({ transactions: [tx('tx1', 'שופרסל'), tx('tx2', 'פז')] });
+    const result = await flow({ names: [name('1', 'שופרסל'), name('2', 'PAYPAL')] });
 
-    expect(result.categorizations).toEqual([
-      { id: 'tx1', category: 'groceries', subCategory: 'Supermarket', cadence: 'one_off', confidence: 0.95 }
-    ]);
-    expect(result.missingIds).toEqual(['tx2']);
+    expect(result.answers).toEqual([{ id: '1', manualOnly: false, category: 'groceries', subCategory: 'Supermarket' }]);
+    expect(result.missingIds).toEqual(['2']);
     expect(result.unexpectedIds).toEqual(['ghost']);
 
     const sentText = JSON.stringify(requests[0].messages);
-    expect(sentText).toContain('You categorize Israeli');
-    expect(sentText).toContain('tx2');
+    expect(sentText).toContain('You categorize merchant names');
+    expect(sentText).toContain('PAYPAL');
   });
 
   it('rejects a category outside the fixed list', async () => {
-    const { flow } = setup({
-      categorizations: [{ id: 'tx1', category: 'pets', subCategory: 'Vet', cadence: 'one_off', confidence: 0.9 }]
-    });
-    await expect(flow({ transactions: [tx('tx1', 'וטרינר')] })).rejects.toThrow();
+    const { flow } = setup({ answers: [{ id: '1', manualOnly: false, category: 'pets', subCategory: 'Vet' }] });
+    await expect(flow({ names: [name('1', 'וטרינר')] })).rejects.toThrow();
   });
 });

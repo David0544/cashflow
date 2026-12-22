@@ -1,29 +1,29 @@
 import type { Genkit, ModelArgument } from 'genkit';
 import { buildUserPrompt, SYSTEM_PROMPT } from './prompt.js';
-import { reconcileCategorizations } from './reconcile.js';
-import { CategorizeBatchInputSchema, CategorizeBatchOutputSchema, ModelOutputSchema } from './schemas.js';
+import { reconcileAnswers } from './reconcile.js';
+import { CategorizeNamesInputSchema, CategorizeNamesOutputSchema, ModelOutputSchema } from './schemas.js';
 
 // The model is a parameter so tests can register a fake one with ai.defineModel.
 export function defineCategorizeFlow(ai: Genkit, model: ModelArgument) {
   return ai.defineFlow(
     {
-      name: 'categorizeTransactions',
-      inputSchema: CategorizeBatchInputSchema,
-      outputSchema: CategorizeBatchOutputSchema
+      name: 'categorizeNames',
+      inputSchema: CategorizeNamesInputSchema,
+      outputSchema: CategorizeNamesOutputSchema
     },
-    async ({ transactions }) => {
+    async ({ names }) => {
       const response = await ai.generate({
         model,
         system: SYSTEM_PROMPT,
-        prompt: buildUserPrompt(transactions),
+        prompt: buildUserPrompt(names),
         output: { schema: ModelOutputSchema }
       });
       if (!response.output) {
         throw new Error(`Model returned no structured output (finish reason: ${response.finishReason})`);
       }
-      return reconcileCategorizations(
-        transactions.map((t) => t.id),
-        response.output.categorizations
+      return reconcileAnswers(
+        names.map((n) => n.id),
+        response.output.answers
       );
     }
   );

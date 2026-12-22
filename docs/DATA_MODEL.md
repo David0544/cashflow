@@ -3,7 +3,7 @@
 ## Design Principles
 
 * **Idempotency & Deduplication:** Transactions use deterministic document IDs derived from account and transaction identifiers/fields so repeated scrapes update records in place rather than creating duplicates.
-* **Non-Destructive Enrichment:** Scraper writes must use merge semantics so AI categorization and user overrides are not wiped out on re-scrape.
+* **Non-Destructive Enrichment:** Scraper writes must use merge semantics so `classification` is not wiped out on re-scrape.
 * **Separation of Raw/Normalized vs. AI Output:** Keep raw scraped fields clear and store AI classification metadata explicitly (category, confidence, status/version) so prompt or model changes can be audited or re-run.
 
 ## Collections
@@ -49,15 +49,11 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `ai` (object, optional): the model's latest answer, written only by `categorizeWithAi` as an update of this one field, so scrapes and categorization never overwrite each other. Kept even when a rule or manual category wins (ADR-012). Absent = the model has not seen it.
-  * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`). IDs are stored values: add new ones rather than renaming.
-  * `subCategory` (string): short free-text English label, e.g. `Supermarket`, `Netflix`
-  * `cadence` (`recurring` | `one_off` | `unknown`)
-  * `confidence` (number, 0–1): the model's own estimate
-  * `model` (string): model ID that produced it, e.g. `gemini-4-hydrogen`
-  * `classifiedAtIso` (string)
-* `manual` (object, optional): an admin's category from the Categories tab (`setManualCategory`): `category`, `setBy` (uid), `setAtIso`. Choosing the AI's own answer removes it.
-* `classification` (object, optional): the category the dashboard shows, derived by precedence manual > rule > AI and written only by the `classifyTransaction` trigger and `applyRules`; never edit it by hand, it is recomputed. `category`, `subCategory` (string | null), `source` (`manual` | `rule` | `ai`), `ruleId` and `ruleSetVersion` (set when `source` is `rule`), `atIso`. Absent = nothing applies. Transactions written before the trigger existed get it at their next write or Apply.
+* `classification` (object, optional): the transaction's category (ADR-013), written only by the categorization functions (the post-scrape job, `categorizePending`, `setCategory`, `setManualOnly`). Absent = not categorized yet (the job has not run, or the model failed on the name).
+  * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`), or null: a manual-only name whose transaction an admin has not set yet ("needs category"). IDs are stored values: add new ones rather than renaming.
+  * `subCategory` (string | null): short free-text English label, e.g. `Supermarket`, `Netflix`
+  * `source` (`ai` | `admin`): who decided
+  * `byName` (boolean): true = follows the name's map entry and changes with it; false = set on this transaction alone
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 
@@ -107,14 +103,9 @@ One document per account config (`scrape_state/{configId}`), written after that 
 
 Next start date = `lastSuccessAtIso` − overlap (default 7 days), or now − first-run lookback (default 60 days) when there is no state, capped at now − max lookback (default 365 days).
 
-### `rule_sets` and `rule_set_versions`
+### `settings/merchant_categories`
 
-Category rules (ADR-012), read live by admins' browsers (`firestore.rules`) and written only by `applyRules`. Work in progress (rules being edited, evaluation history) stays in the admin's browser (`localStorage`, key `cashflow.categories.workbench.v1`) and is not in Firestore. Types: `RuleSetDoc` in `functions/src/categorization/api.ts`.
+The name map (ADR-013): one document, read live by admins' browsers (`firestore.rules`) and written only by the categorization functions. Types: `NameMapDoc` in `functions/src/categorization/api.ts`.
 
-* `rule_sets/live`: what classifications use. `version` (number, 1 at the first Apply), `rules`, `updatedAtIso`, `updatedBy` (uid). Absent before the first Apply, which means no rules (version 0). Apply sends the version the work started from and is refused if `live` has moved on, so two admins cannot overwrite each other.
-* `rule_set_versions/{version}`: a copy of every applied set, kept forever, for rollback and audit.
-* A rule: `id` (stable, e.g. `r-1a2b3c4d`), `pattern`, `matchType` (`exact` | `contains` | `regex`), `category`, `subCategory` (string | null), `enabled`. Matched against the description lowercased, trimmed, with whitespace collapsed: exact first, then the longest `contains`, then the first matching regex (case-insensitive). At most 1000 rules, so a set stays far below Firestore's 1 MiB document limit and Apply is one atomic write.
-
-## Planned (ADR-012, later phases)
-
-* `settings/categorization`: `{ autoAiForUnmatched: boolean }` (false at first): call the AI for new transactions no rule matches.
+* `names`: normalized description (lowercase, trimmed, whitespace collapsed) → entry. A normal name: `{ category, subCategory (string | null), source }`; a manual-only name: `{ manualOnly: true, source }`. `source` is `ai` or `admin`; the AI only adds names that are missing, so it never replaces an admin's entry.
+* About 150 bytes a name, so thousands fit in Firestore's 1 MiB document limit. Each run of the job reads and writes it once, inside a transaction.

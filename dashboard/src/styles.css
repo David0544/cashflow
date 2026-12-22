@@ -290,30 +290,32 @@ td .badge {
   margin: 0.75rem 0;
 }
 
-.wide-input {
-  width: 100%;
-  min-width: 14rem;
-  box-sizing: border-box;
-}
-
-select.manual {
-  background: #fff4d6;
-  border-color: #d4a72c;
-}
-
-/* Rules the last Adjust proposed; the reason is in the row's title. */
-tr.proposed-added {
-  background: #e6f4ea;
-}
-
-tr.proposed-changed {
+/* Transactions tab: rows of a manual-only name still waiting for an admin's category. */
+tr.needs-category {
   background: #fff4d6;
 }
 
-.checkbox {
-  display: inline-flex;
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 30%);
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  padding-bottom: 0.45rem;
+  justify-content: center;
+  z-index: 10;
+}
+
+.dialog {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  max-width: 34rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.dialog-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.6rem 0;
 }

@@ -54,7 +54,7 @@ export function watchPending(onChange: (transactions: HomeTransaction[]) => void
 }
 
 /**
- * Every transaction, live: the Categories tab scores rules against the whole history.
+ * Every transaction, live: the Transactions tab counts past transactions of a name and uncategorized ones.
  * A personal history of a few thousand rows is a megabyte or two, read once per visit.
  */
 export function watchAllTransactions(onChange: (transactions: HomeTransaction[]) => void, onError: (error: Error) => void): Unsubscribe {

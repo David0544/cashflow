@@ -1,47 +1,24 @@
 import type { TransactionCategory } from './categories.js';
 import { AccountBalanceSnapshot, NormalizedTransaction } from './types.js';
 
-export type TransactionCadence = 'recurring' | 'one_off' | 'unknown';
-
 export interface FirestoreAccountDoc extends AccountBalanceSnapshot {
   displayName?: string;
   currency: string;
   lastUpdatedIso: string;
 }
 
-export interface TransactionAiClassification {
-  category: TransactionCategory;
-  subCategory: string;
-  cadence: TransactionCadence;
-  confidence: number;
-  model: string;
-  classifiedAtIso: string;
-}
-
-// An admin's category for a transaction (ADR-012); wins over rules and AI. Written by
-// functions/src/categorization, whose api.ts holds the same shapes.
-export interface TransactionManualCategory {
-  category: TransactionCategory;
-  setBy: string;
-  setAtIso: string;
-}
-
-// The category the dashboard shows, derived by precedence manual > rule > AI and written
-// only by the functions' trigger and Apply.
+// A transaction's category (ADR-013), written only by functions/src/categorization, whose
+// api.ts holds the same shape. category null: a manual-only name not yet set by an admin.
+// byName: follows the name map's entry (true) or was set on this transaction alone (false).
 export interface TransactionClassification {
-  category: TransactionCategory;
+  category: TransactionCategory | null;
   subCategory: string | null;
-  source: 'manual' | 'rule' | 'ai';
-  ruleId: string | null;
-  ruleSetVersion: number | null;
-  atIso: string;
+  source: 'ai' | 'admin';
+  byName: boolean;
 }
 
-// Stored in `transactions/{txId}` using merge writes so AI fields survive re-scrapes.
+// Stored in `transactions/{txId}` using merge writes so the classification survives re-scrapes.
 export interface FirestoreTransactionDoc extends NormalizedTransaction {
-  // The model's latest answer, kept even when a rule or manual category wins.
-  ai?: TransactionAiClassification;
-  manual?: TransactionManualCategory;
   classification?: TransactionClassification;
   updatedAtIso: string;
   // Consecutive successful scrapes that omitted this pending doc; deleted at the threshold.

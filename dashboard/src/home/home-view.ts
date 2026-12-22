@@ -117,7 +117,7 @@ export interface CategoryRow {
 }
 
 /**
- * Money out per category (the shown one: manual, rule or AI), largest ILS amount first.
+ * Money out per category (the shown one), largest ILS amount first.
  * Rows without a category form their own row, so the rows always add up.
  */
 export function spendingByCategory(transactions: readonly HomeTransaction[]): CategoryRow[] {

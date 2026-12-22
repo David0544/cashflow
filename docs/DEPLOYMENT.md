@@ -63,7 +63,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 ## Status (as of 2026-12-21)
 
-**Deployed and verified (2026-12-21):** Home tab (totals, categories, income / outgoing, accounts with next charge and pending, card names from the Admin tab); Categories tab phases 1–2 (rule workbench, manual categories, `classifyTransaction` trigger, Categorize by AI: 7 transactions categorized by `gemini-4-hydrogen` on Vertex AI, shown with the AI badge); the credentials rename (old `*BankAccount*` functions deleted at deploy); the scrape schedule `1-5,8-31/3`.
+**Deployed and verified (2026-12-21):** Home tab (totals, categories, income / outgoing, accounts with next charge and pending, card names from the Admin tab); Categories tab phases 1–3 (rule workbench, manual categories, Categorize by AI: 7 transactions categorized by `gemini-4-hydrogen` on Vertex AI, Adjust rules), since replaced by the name map (ADR-013, not deployed yet); the credentials rename (old `*BankAccount*` functions deleted at deploy); the scrape schedule `1-5,8-31/3`.
 
 **Done and verified earlier:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, live system history (builds, starts and scrapes appear without a refresh) and bank accounts (list, Show, add; an account added from the tab, `cal` (Visa Cal), scraped successfully).
 
@@ -76,10 +76,13 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 ## Next Steps
 
 1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
-2. **Categorize everything with AI** in the Categories tab (select all, a month at a time or with the range widened), then correct wrong answers in the dropdown: those manual categories are the labels Evaluate scores against.
-3. **Eval set:** correct the AI's answers in the Categories tab (manual categories are the labels) and compare models with Genkit evals.
-4. **Categories tab (ADR-012)**: phases 1–2 are deployed; phase 3 (Adjust rules, `proposeRuleChanges`) is built and tested, not deployed yet (`firebase deploy --only functions,hosting`); next 4) AI for unmatched (setting).
-5. **Automate** categorization after each scrape; then a Transactions tab (search, edit a category).
+2. **Switch to the name map (ADR-013)**, built and tested, not deployed:
+   1. `firebase deploy --only functions,firestore:rules,hosting` (the deploy deletes the rules-era functions: confirm with `y`).
+   2. `gcloud auth application-default login`, then `npm run migrate:name-map -w functions` (dry run: counts, and the manual categories kept as admin entries), then `npm run migrate:name-map -w functions -- --apply`.
+   3. Transactions tab → "Categorize new": the first run asks the AI about every name (a few minutes at most).
+   4. Check: names marked manual-only are highlighted; a dropdown change updates every transaction of the name; the next scrape categorizes its new transactions on its own (`categorizeAfterScrape` in the function logs).
+3. **Eval set:** admin-corrected names (`source: admin` in the map) are the labels to compare models with Genkit evals.
+4. **Classifier package** in a separate project, replacing the AI behind `NameClassifier`; decide then how Functions install it (private registry or bundled tarball).
 
 Smaller follow-ups: `nas-update.sh` could delete the replaced image after a successful swap; the dashboard bundle (~810 kB, mostly the Firestore SDK) could be code-split.
 
@@ -102,7 +105,7 @@ Smaller follow-ups: `nas-update.sh` could delete the replaced image after a succ
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`): it cannot import the `shared` workspace package, so its `api.ts` files mirror the shared types (keep both in step). `gcp-build` is empty because `lib/` is compiled locally. The Node version is set only by `engines.node`.
 * The Dockerfile compiles only `shared` and `scraper-service`: the root `npm run build` also compiles packages that are not in the image (`TS5058`), which silently broke every image build for two days in 2026-12. Build failures now show in the Admin tab history.
 * The Docker build context is the repo root; image names must be lowercase; TypeScript 7's `tsc` needs a newer Node than the Puppeteer image, hence the two-stage Dockerfile.
-* Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. It shows up most right after a `tsc` or Vite build. Waiting rarely helps; running a single small file first (`npx vitest run shared/src/categories.test.ts`), then the whole suite, cleared it every time on 2026-12-21. Never seen in Cloud Build.
+* Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. It shows up most right after a `tsc` or Vite build. Waiting rarely helps; running a single small file first (`npx vitest run shared/src/categories.test.ts`), then the whole suite, cleared it every time on 2026-12-21. On 2026-12-22 that did not help from a Git Bash shell in `/d/Projects/cashflow`, while `cd D:/Projects/cashflow` (upper-case drive letter) passed at once; the lower-case path then passed too, so the drive letter's spelling is a lead, not a proven cause. Never seen in Cloud Build.
 * Claude Code's safety check blocks running `nas-update.sh` (it contains `docker rm`); the user runs it, or `nas-update.test.sh`, themselves.
 * A new npm workspace needs a plain `npm install` first; `npm install -w <new>` before that fails ("reading 'location'").
 * Genkit flows' inferred types reference Genkit's nested Zod, so `declaration: true` fails (TS2883); `functions/tsconfig.json` and `tsconfig.test.json` turn declarations off.
