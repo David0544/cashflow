@@ -28,6 +28,14 @@ export interface TransactionUpdate {
 export const isManualOnly = (entry: NameEntry | undefined): entry is Extract<NameEntry, { manualOnly: true }> =>
   entry !== undefined && 'manualOnly' in entry;
 
+/**
+ * A stored classification, or undefined for none or one left from the rules design
+ * (ADR-012: no `byName`), so those transactions are categorized again like new ones.
+ */
+export function currentClassification(value: unknown): Classification | undefined {
+  return typeof (value as Partial<Classification> | null | undefined)?.byName === 'boolean' ? (value as Classification) : undefined;
+}
+
 /** A transaction's classification when it follows its name's entry. */
 export function classificationFor(entry: NameEntry): Classification {
   return isManualOnly(entry)

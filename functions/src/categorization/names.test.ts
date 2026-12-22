@@ -3,6 +3,7 @@ import { RequestError } from '../admin-access.js';
 import type { Classification } from './api.js';
 import {
   classificationFor,
+  currentClassification,
   mergeAnswers,
   normalizeName,
   planPending,
@@ -124,5 +125,13 @@ describe('planSetManualOnly', () => {
 
   it('changes nothing when the name is already in that state', () => {
     expect(planSetManualOnly(manual, [tx('a', 'PayPal', needs)], 'a', true, 'all')).toEqual({ name: 'paypal', updates: [] });
+  });
+});
+
+describe('currentClassification', () => {
+  it('keeps a classification with byName and drops a rules-era one', () => {
+    expect(currentClassification(byName('groceries'))).toEqual(byName('groceries'));
+    expect(currentClassification({ category: 'groceries', subCategory: null, source: 'rule', ruleId: 'r', ruleSetVersion: 1, atIso: 'x' })).toBeUndefined();
+    expect(currentClassification(undefined)).toBeUndefined();
   });
 });

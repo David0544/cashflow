@@ -3,6 +3,7 @@ import type { Category, HistoryChoice } from '../../../functions/src/categorizat
 import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
 import { isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
+import { currentClassification } from '../../../functions/src/categorization/names.js';
 import * as service from './transactions-service.js';
 import { describeRun, type NameMap } from './transactions-view.js';
 
@@ -28,7 +29,9 @@ export function useTransactions(isAdmin: boolean) {
       console.error(`${what} listener failed:`, failure);
       setError(describeListenError(what, failure));
     };
-    const stops = [watchAllTransactions(setAll, failed('the transactions')), watchAccounts(setAccounts, failed('the accounts'))];
+    // Old rules-era categories read as none, so "Categorize new" redoes them (ADR-013).
+    const onTransactions = (rows: HomeTransaction[]) => setAll(rows.map((tx) => ({ ...tx, classification: currentClassification(tx.classification) })));
+    const stops = [watchAllTransactions(onTransactions, failed('the transactions')), watchAccounts(setAccounts, failed('the accounts'))];
     if (isAdmin) {
       stops.push(service.watchNameMap(setNames, failed('the name map')));
     }

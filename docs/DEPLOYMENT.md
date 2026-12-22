@@ -78,7 +78,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
 2. **Switch to the name map (ADR-013)**, built and tested, not deployed:
    1. `firebase deploy --only functions,firestore:rules,hosting` (the deploy deletes the rules-era functions: confirm with `y`).
-   2. `gcloud auth application-default login`, then `npm run migrate:name-map -w functions` (dry run: counts, and the manual categories kept as admin entries), then `npm run migrate:name-map -w functions -- --apply`.
+   2. Delete the `rule_sets` and `rule_set_versions` collections in the Firebase console (Firestore → ⋮ → Delete collection). No data migration: a rules-era `classification` (no `byName`) reads as none, so the next step redoes it; leftover `ai` and `manual` fields are ignored.
    3. Transactions tab → "Categorize new": the first run asks the AI about every name (a few minutes at most).
    4. Check: names marked manual-only are highlighted; a dropdown change updates every transaction of the name; the next scrape categorizes its new transactions on its own (`categorizeAfterScrape` in the function logs).
 3. **Eval set:** admin-corrected names (`source: admin` in the map) are the labels to compare models with Genkit evals.

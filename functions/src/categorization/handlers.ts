@@ -11,12 +11,12 @@ import {
   NAME_MAP_COLLECTION,
   NAME_MAP_DOC,
   type CategorizePendingResponse,
-  type Classification,
   type NameMapDoc,
   type UpdateResponse
 } from './api.js';
 import { parseSetCategory, parseSetManualOnly } from './logic.js';
 import {
+  currentClassification,
   isManualOnly,
   mergeAnswers,
   planPending,
@@ -49,7 +49,7 @@ async function readTransactions(db: Firestore): Promise<StoredTransaction[]> {
     memo: String(doc.get('memo') ?? ''),
     signedAmount: Number(doc.get('signedAmount') ?? 0),
     currency: String(doc.get('chargedCurrency') ?? 'ILS'),
-    classification: doc.get('classification') as Classification | undefined
+    classification: currentClassification(doc.get('classification'))
   }));
 }
 
