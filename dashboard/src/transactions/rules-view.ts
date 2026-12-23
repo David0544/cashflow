@@ -1,0 +1,114 @@
+// Pure rules for the "Edit rules" dialog (ADR-015): the names the selected rows hold, each
+// line's draft, and the edits Apply sends. No Firebase or React imports; tested in Node.
+import type { Category, NameEntry } from '../../../functions/src/categorization/api.js';
+import { isAskEachTime, isByUser, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
+import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '../../../functions/src/categorization/rules.js';
+import { plural } from '../format.js';
+import type { HomeTransaction } from '../home/home-view.js';
+
+export type { NameMap, RuleEdit, RuleScope };
+
+/** One name among the selected rows, with what it holds now and how far a change can reach. */
+export interface RuleLine {
+  /** The normalized name: the map key. */
+  name: string;
+  /** A description of the name as the bank wrote it, for display. */
+  sample: string;
+  /** The map's entry now; undefined when the name is not in the map. */
+  entry?: NameEntry;
+  /** Transactions of the name: selected, and in all history; and of those, set manually. */
+  selected: number;
+  history: number;
+  manualSelected: number;
+  manualHistory: number;
+}
+
+/** The selected rows' names, most transactions first; rows with an empty description have none. */
+export function ruleLines(selected: readonly HomeTransaction[], all: readonly HomeTransaction[], names: NameMap): RuleLine[] {
+  const lines = new Map<string, RuleLine>();
+  for (const tx of selected) {
+    const name = normalizeName(tx.description);
+    if (name === '') {
+      continue;
+    }
+    const line = lines.get(name) ?? { name, sample: tx.description.trim(), entry: names[name], selected: 0, history: 0, manualSelected: 0, manualHistory: 0 };
+    line.selected += 1;
+    line.manualSelected += isByUser(tx) ? 1 : 0;
+    lines.set(name, line);
+  }
+  for (const tx of all) {
+    const line = lines.get(normalizeName(tx.description));
+    if (line) {
+      line.history += 1;
+      line.manualHistory += isByUser(tx) ? 1 : 0;
+    }
+  }
+  return [...lines.values()].sort((a, b) => b.history - a.history || a.name.localeCompare(b.name));
+}
+
+/** A line's dropdown: remove from the map, ask each time, a category, or '' (not in the map, unchanged). */
+export type RuleChoice = 'remove' | 'ask' | Category | '';
+
+/** What the admin set on a line. */
+export interface RuleDraft {
+  choice: RuleChoice;
+  /** Used with a category; empty for none. */
+  subCategory: string;
+  scope: RuleScope;
+  overrideManual: boolean;
+}
+
+/** A line's draft before any change: the entry as it is, applied to future names only. */
+export function initialDraft(entry: NameEntry | undefined): RuleDraft {
+  if (!entry) {
+    return { choice: '', subCategory: '', scope: 'future', overrideManual: false };
+  }
+  return isAskEachTime(entry)
+    ? { choice: 'ask', subCategory: '', scope: 'future', overrideManual: false }
+    : { choice: entry.category, subCategory: entry.subCategory ?? '', scope: 'future', overrideManual: false };
+}
+
+function changeOf(draft: RuleDraft): RuleChange | undefined {
+  if (draft.choice === '') {
+    return undefined;
+  }
+  if (draft.choice === 'remove') {
+    return { remove: true };
+  }
+  if (draft.choice === 'ask') {
+    return { askEachTime: true };
+  }
+  return { category: draft.choice, subCategory: draft.subCategory.trim() || null };
+}
+
+/** Whether the line's rule itself changed (the dropdown or the subcategory). */
+export function ruleChanged(line: RuleLine, draft: RuleDraft): boolean {
+  const before = initialDraft(line.entry);
+  return draft.choice !== before.choice || (draft.choice !== 'remove' && draft.choice !== 'ask' && draft.subCategory.trim() !== before.subCategory.trim());
+}
+
+/**
+ * The edits Apply sends: lines whose rule changed, and lines kept as they are but applied
+ * to existing transactions (to bring them in line with the rule). A name not in the map
+ * that stays so is no edit.
+ */
+export function editsFrom(lines: readonly RuleLine[], drafts: ReadonlyMap<string, RuleDraft>): RuleEdit[] {
+  return lines.flatMap((line) => {
+    const draft = drafts.get(line.name) ?? initialDraft(line.entry);
+    const change = changeOf(draft);
+    if (!change || (!ruleChanged(line, draft) && draft.scope === 'future')) {
+      return [];
+    }
+    return [{ name: line.name, change, scope: draft.scope, overrideManual: draft.overrideManual }];
+  });
+}
+
+/** How many transactions Apply would write: the same rule as the function's. */
+export function countWrites(all: readonly HomeTransaction[], edits: readonly RuleEdit[], selectedIds: ReadonlySet<string>): number {
+  return planRuleWrites(all, edits, selectedIds).length;
+}
+
+/** The result line after "Edit rules". */
+export function describeEditRules(result: { names: number; updated: number }): string {
+  return `${plural(result.names, 'rule')} saved; ${plural(result.updated, 'transaction')} updated.`;
+}

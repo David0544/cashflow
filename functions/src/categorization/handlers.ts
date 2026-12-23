@@ -8,9 +8,10 @@ import * as logger from 'firebase-functions/logger';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
-import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
+import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type EditRulesResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
+import { applyRuleEdits, planRuleWrites } from './rules.js';
 import { writeUpdates } from './write-updates.js';
-import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseResetCategory, parseSetCategory, type CategorizeRun } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
   countSources,
   currentClassification,
@@ -172,6 +173,29 @@ export const resetCategory = adminCallable(async (data, callerUid): Promise<SetC
 
 // A first run asks about every name (hundreds): batches of 25, four at a time.
 const JOB_OPTIONS = { timeoutSeconds: 540, memory: '512MiB' } as const;
+
+/**
+ * Admin-only "Edit rules" (ADR-015): changes the edited names' entries in the map (marked
+ * as set by an admin), then rewrites the transactions each edit's scope reaches: none,
+ * the selected ones of the name, or all of them; rows set manually only when overridden.
+ * The map is written first, in a transaction, so a failed rewrite can be retried.
+ */
+export const editRules = adminCallable(async (data, callerUid): Promise<EditRulesResponse> => {
+  const { edits, transactionIds } = parseEditRules(data);
+  const db = getFirestore();
+  await db.runTransaction(async (transaction) => {
+    const names = namesOf((await transaction.get(nameMapRef(db))).data());
+    transaction.set(nameMapRef(db), { names: applyRuleEdits(names, edits) } satisfies NameMapDoc);
+  });
+  const reaching = edits.some((edit) => edit.scope !== 'future');
+  const writes = reaching ? planRuleWrites(await readTransactions(db), edits, new Set(transactionIds)) : [];
+  const updated = await writeUpdates(
+    db,
+    writes.map(({ id, classification }) => ({ id, classification: classification ?? FieldValue.delete() }))
+  );
+  logger.info('Rules edited', { names: edits.length, updated, callerUid });
+  return { names: edits.length, updated };
+}, JOB_OPTIONS);
 
 /**
  * Admin-only: the selected transactions, categorized as if new. Those set manually are

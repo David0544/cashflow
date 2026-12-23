@@ -5,10 +5,11 @@ import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
 import { isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
 import * as service from './transactions-service.js';
+import { describeEditRules, type NameMap, type RuleEdit } from './rules-view.js';
 import { describeReset, describeRun, describeSetCategory } from './transactions-view.js';
 
 /** The actions on the selected rows; more can be added here. */
-export type SelectionAction = 'setCategory' | 'reset' | 'categorize';
+export type SelectionAction = 'setCategory' | 'editRules' | 'reset' | 'categorize';
 
 /**
  * The Transactions tab's state: every transaction (a selection can span date ranges),
@@ -55,6 +56,23 @@ export function useTransactions() {
   const setCategory = (category: Category) =>
     runAction('setCategory', async (transactionIds) => describeSetCategory((await service.setCategory({ transactionIds, category })).updated, category));
 
+  // "Edit rules": the name map, read fresh each time the dialog opens; undefined while closed.
+  const [nameMap, setNameMap] = useState<NameMap>();
+  const openRules = async () => {
+    setError(undefined);
+    setMessage(undefined);
+    try {
+      setNameMap(await service.readNameMap());
+    } catch (caught) {
+      console.error('Reading the name map failed:', caught);
+      setError('Could not read the name map. Try again.');
+    }
+  };
+  const editRules = (edits: RuleEdit[]) => {
+    setNameMap(undefined);
+    return runAction('editRules', async (transactionIds) => describeEditRules(await service.editRules({ edits, transactionIds })));
+  };
+
   const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated));
 
   const categorizeSelected = (resetManual: boolean) =>
@@ -77,6 +95,10 @@ export function useTransactions() {
         return next;
       }),
     setCategory,
+    nameMap,
+    openRules,
+    closeRules: () => setNameMap(undefined),
+    editRules,
     resetCategory,
     categorizeSelected
   };

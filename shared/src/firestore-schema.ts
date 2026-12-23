@@ -14,6 +14,8 @@ export interface TransactionClassification {
   category: TransactionCategory | null;
   subCategory: string | null;
   byUser: boolean;
+  // True: from a name map entry an admin set (ADR-015); absent otherwise.
+  byRule?: true;
 }
 
 // Stored in `transactions/{txId}` using merge writes so the classification survives re-scrapes.

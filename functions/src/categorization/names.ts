@@ -38,18 +38,20 @@ export function currentClassification(value: unknown): Classification | undefine
   return typeof (value as Partial<Classification> | null | undefined)?.byUser === 'boolean' ? (value as Classification) : undefined;
 }
 
-/** A transaction's classification from its name's entry. */
+/** A transaction's classification from its name's entry; `byRule` marks an entry an admin set. */
 export function classificationFor(entry: NameEntry): Classification {
+  // Firestore refuses undefined, so byRule is left out rather than false.
+  const rule = entry.byUser ? { byRule: true as const } : {};
   return isAskEachTime(entry)
-    ? { category: null, subCategory: null, byUser: false }
-    : { category: entry.category, subCategory: entry.subCategory, byUser: false };
+    ? { category: null, subCategory: null, byUser: false, ...rule }
+    : { category: entry.category, subCategory: entry.subCategory, byUser: false, ...rule };
 }
 
 /** A category set manually on one transaction. The subcategory described the old category. */
 export const manualClassification = (category: Category): Classification => ({ category, subCategory: null, byUser: true });
 
-function same(a: Classification | undefined, b: Classification): boolean {
-  return a?.category === b.category && a.subCategory === b.subCategory && a.byUser === b.byUser;
+export function same(a: Classification | undefined, b: Classification): boolean {
+  return a?.category === b.category && a.subCategory === b.subCategory && a.byUser === b.byUser && !!a.byRule === !!b.byRule;
 }
 
 /**

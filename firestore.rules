@@ -40,5 +40,10 @@ service cloud.firestore {
     match /accounts/{accountId} {
       allow read: if hasRole();
     }
+
+    // The name map (ADR-015): admins read it to edit rules; editRules writes it.
+    match /settings/merchant_categories {
+      allow read: if isAdmin();
+    }
   }
 }

@@ -53,6 +53,7 @@ Date is always included because some sources reuse identifiers across installmen
   * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`), or null: an ask-each-time name whose transaction has not been set manually yet ("needs category"). IDs are stored values: add new ones rather than renaming.
   * `subCategory` (string | null): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `byUser` (boolean): true = set manually on this transaction (categorizing skips it unless the admin resets it); false = from the name map. A `classification` without `byUser` (earlier designs) reads as none.
+  * `byRule` (true, optional): from a name map entry an admin set (shown as *Rule*); absent: from the AI's entry (*AI*), or set manually.
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 
@@ -105,7 +106,7 @@ Next start date = `lastSuccessAtIso` − overlap (default 7 days), or now − fi
 
 ### `settings/merchant_categories`
 
-The name map (ADR-013): one document, written only by the categorization job (not edited from the dashboard, not read by browsers). Types: `NameMapDoc` in `functions/src/categorization/api.ts`.
+The name map (ADR-013, ADR-015): one document, written by the categorization job (names missing from it) and by `editRules` (an admin's changes); admins' browsers read it to edit rules (`firestore.rules`). Types: `NameMapDoc` in `functions/src/categorization/api.ts`.
 
-* `names`: normalized description (lowercase, trimmed, whitespace collapsed) → entry. A normal name: `{ category, subCategory (string | null) }`; an ask-each-time name: `{ askEachTime: true }`. A name is only added when missing, so an entry never changes; to have the AI answer a name again, delete it in the Firebase console.
+* `names`: normalized description (lowercase, trimmed, whitespace collapsed) → entry. A normal name: `{ category, subCategory (string | null) }`; an ask-each-time name: `{ askEachTime: true }`. `byUser: true` on an entry: an admin set it in Edit rules; absent: the AI's answer. The job only adds missing names, so it never changes an admin's entry; to have the AI answer a name again, remove it in Edit rules.
 * About 150 bytes a name, so thousands fit in Firestore's 1 MiB document limit. Each run of the job reads and writes it once, inside a transaction.

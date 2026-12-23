@@ -13,17 +13,20 @@ import {
   resetQuestion,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
+import { ruleLines } from '../../transactions/rules-view.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
+import { RulesDialog } from './RulesDialog.js';
 import { SelectionActions } from './SelectionActions.js';
 
 /**
  * Transactions tab (ADR-013): every transaction with its category (read-only), for
  * admins and viewers. Admins select rows (a click selects one, shift-click a block;
  * selected rows are highlighted) and act on them in SelectionActions: set one category
- * manually, or categorize them from the name map.
+ * manually, edit their names' rules (RulesDialog), categorize them from the name map, or
+ * reset them.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions();
@@ -110,6 +113,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           busy={busy}
           onSetCategory={(category) => void data.setCategory(category)}
           onCategorize={categorize}
+          onEditRules={() => void data.openRules()}
           onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
           onSelectAll={() => data.select(rowIds, true)}
           onClear={() => data.select([...selected], false)}
@@ -165,6 +169,10 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                         <span className="badge" title="Set manually">
                           Manual
                         </span>
+                      ) : shown.byRule ? (
+                        <span className="badge" title="From a rule you set in Edit rules">
+                          Rule
+                        </span>
                       ) : (
                         <span className="badge" title="From the name map, filled by the AI">
                           AI
@@ -181,6 +189,19 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
       </p>
 
+      {data.nameMap && (
+        <RulesDialog
+          lines={ruleLines(
+            (all ?? []).filter((tx) => selected.has(tx.id)),
+            all ?? [],
+            data.nameMap
+          )}
+          all={all ?? []}
+          selectedIds={selected}
+          onCancel={data.closeRules}
+          onApply={(edits) => void data.editRules(edits)}
+        />
+      )}
       {resetAsk && (
         <ConfirmDialog
           question={resetAsk}

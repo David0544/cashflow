@@ -2,7 +2,9 @@
 // imports; tested in logic.test.ts.
 import { RequestError } from '../admin-access.js';
 import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
-import { CATEGORIES, MAX_SELECTED, type Category, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
+import { normalizeName } from './names.js';
+import type { RuleChange, RuleEdit, RuleScope } from './rules.js';
+import { CATEGORIES, MAX_RULE_EDITS, MAX_SELECTED, type Category, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
 
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
@@ -25,6 +27,58 @@ function parseIds(ids: unknown): string[] {
     invalid('A transaction id is not valid.');
   }
   return [...new Set(ids)];
+}
+
+const SCOPES: readonly RuleScope[] = ['future', 'selected', 'history'];
+/** Longest subcategory label kept; the AI's are a word or two. */
+const MAX_SUBCATEGORY = 60;
+
+function parseChange(value: unknown): RuleChange {
+  const change = (value ?? {}) as Record<string, unknown>;
+  if (change.remove === true) {
+    return { remove: true };
+  }
+  if (change.askEachTime === true) {
+    return { askEachTime: true };
+  }
+  if (!isCategory(change.category)) {
+    invalid('A rule needs a known category, ask each time, or remove.');
+  }
+  const sub = change.subCategory;
+  if (sub !== null && sub !== undefined && (typeof sub !== 'string' || sub.trim().length > MAX_SUBCATEGORY)) {
+    invalid(`A subcategory is text of at most ${MAX_SUBCATEGORY} characters.`);
+  }
+  return { category: change.category, subCategory: typeof sub === 'string' && sub.trim() !== '' ? sub.trim() : null };
+}
+
+function parseEdit(value: unknown): RuleEdit {
+  const { name, change, scope, overrideManual } = (value ?? {}) as Record<string, unknown>;
+  // Names are map keys: normalized as categorization looks them up, never empty.
+  if (typeof name !== 'string' || name === '' || name.length > 500 || normalizeName(name) !== name) {
+    invalid('A rule name is not a normalized description.');
+  }
+  if (!SCOPES.includes(scope as RuleScope)) {
+    invalid('A rule scope is future, selected or history.');
+  }
+  if (typeof overrideManual !== 'boolean') {
+    invalid('overrideManual must be true or false.');
+  }
+  return { name, change: parseChange(change), scope: scope as RuleScope, overrideManual };
+}
+
+/** Validates an editRules request: 1 to MAX_RULE_EDITS edits of distinct names, and the selected ids. */
+export function parseEditRules(data: unknown): EditRulesRequest {
+  const { edits, transactionIds } = (data ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(edits) || edits.length === 0 || edits.length > MAX_RULE_EDITS) {
+    invalid(`Change 1 to ${MAX_RULE_EDITS} rules.`);
+  }
+  const parsed = edits.map(parseEdit);
+  if (new Set(parsed.map((edit) => edit.name)).size !== parsed.length) {
+    invalid('Each name can be changed once.');
+  }
+  // Only edits limited to the selection need it; an empty list is fine otherwise.
+  const ids = parsed.some((edit) => edit.scope === 'selected') ? parseIds(transactionIds) : [];
+  return { edits: parsed, transactionIds: ids };
 }
 
 /** Validates a resetCategory request: the selected ids. */

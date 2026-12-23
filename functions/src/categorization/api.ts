@@ -4,6 +4,8 @@
 // the two drift apart.
 
 /** Stable category ids stored in Firestore. Add new ones; renaming orphans stored data. */
+import type { RuleEdit } from './rules.js';
+
 export const CATEGORIES = [
   'groceries',
   'restaurants',
@@ -23,14 +25,15 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 /**
- * What the model said about a name. An ask-each-time name (PayPal, Bit, a general store)
- * cannot tell the category by itself: each of its transactions is set manually.
+ * What the model, or an admin, said about a name. An ask-each-time name (PayPal, Bit, a
+ * general store) cannot tell the category by itself: each of its transactions is set
+ * manually. `byUser`: an admin set this entry in "Edit rules" (ADR-015); absent: the AI's.
  */
-export type NameEntry = { category: Category; subCategory: string | null } | { askEachTime: true };
+export type NameEntry = ({ category: Category; subCategory: string | null } | { askEachTime: true }) & { byUser?: true };
 
 /**
- * `settings/merchant_categories`: normalized description → entry. One document, written
- * only by the categorization job; not edited from the dashboard (ADR-013).
+ * `settings/merchant_categories`: normalized description → entry. One document, written by
+ * the categorization job (new names) and by editRules (ADR-015); admins read it.
  */
 export interface NameMapDoc {
   names: Record<string, NameEntry>;
@@ -46,6 +49,8 @@ export interface Classification {
   subCategory: string | null;
   /** True: set manually on this transaction; categorizing skips it unless asked to reset it. */
   byUser: boolean;
+  /** True: from a map entry an admin set (shown as "Rule"); absent: from the AI's entry, or manual. */
+  byRule?: true;
 }
 
 /** Selected transactions to set to one category manually (byUser). */
@@ -58,6 +63,23 @@ export interface SetCategoryResponse {
   /** Transactions written; ones deleted meanwhile (stale pending rows) are skipped. */
   updated: number;
 }
+
+/** "Edit rules" (ADR-015): changes to names' entries, each with the transactions that follow it. */
+export interface EditRulesRequest {
+  edits: RuleEdit[];
+  /** The selected transactions: an edit with scope `selected` reaches only these. */
+  transactionIds: string[];
+}
+
+export interface EditRulesResponse {
+  /** Names changed in the map. */
+  names: number;
+  /** Transactions written; ones deleted meanwhile are skipped. */
+  updated: number;
+}
+
+/** Most names one editRules call takes. */
+export const MAX_RULE_EDITS = 1000;
 
 /** Selected transactions to reset to not categorized: their classification is removed. */
 export interface ResetCategoryRequest {
@@ -96,5 +118,6 @@ export interface CategorizeResponse {
 export const CATEGORIZATION_FUNCTIONS = {
   setCategory: 'setCategory',
   resetCategory: 'resetCategory',
+  editRules: 'editRules',
   categorizeSelected: 'categorizeSelected'
 } as const;

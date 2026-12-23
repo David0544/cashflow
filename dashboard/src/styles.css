@@ -389,6 +389,32 @@ tr.selected > td:first-child {
   box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
 }
 
+/* A dialog with a table, such as Edit rules. */
+.dialog.wide {
+  max-width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+
+.rules-table td {
+  vertical-align: middle;
+}
+
+.rules-table .rule-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rules-table input:not([type='checkbox']) {
+  width: 9rem;
+}
+
+/* A line whose rule, or reach, the admin changed. */
+.rules-table tr.changed {
+  background: #dbeafe;
+}
+
 /* The app name with the build's commit and time under it. */
 .brand {
   display: flex;

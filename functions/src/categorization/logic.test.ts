@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseResetCategory, parseSetCategory } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
   it('accepts selected ids and a known category, and drops repeats', () => {
@@ -18,6 +18,35 @@ describe('parseSetCategory', () => {
     ['no category', { transactionIds: ['a'], category: null }]
   ])('rejects %s', (_, data) => {
     expect(() => parseSetCategory(data)).toThrow(RequestError);
+  });
+});
+
+describe('parseEditRules', () => {
+  const edit = { name: 'wolt', change: { category: 'groceries', subCategory: '  Delivery ' }, scope: 'history', overrideManual: false };
+
+  it('accepts edits, trims the subcategory, and needs the ids only for a selected scope', () => {
+    expect(parseEditRules({ edits: [edit] })).toEqual({
+      edits: [{ name: 'wolt', change: { category: 'groceries', subCategory: 'Delivery' }, scope: 'history', overrideManual: false }],
+      transactionIds: []
+    });
+    expect(parseEditRules({ edits: [{ ...edit, scope: 'selected' }], transactionIds: ['a', 'a'] }).transactionIds).toEqual(['a']);
+    expect(parseEditRules({ edits: [{ ...edit, change: { remove: true } }, { ...edit, name: 'bit', change: { askEachTime: true } }] }).edits.map((e) => e.change)).toEqual([
+      { remove: true },
+      { askEachTime: true }
+    ]);
+  });
+
+  it.each([
+    ['no edits', { edits: [] }],
+    ['a name not normalized', { edits: [{ ...edit, name: 'Wolt' }] }],
+    ['a name twice', { edits: [edit, edit] }],
+    ['an unknown category', { edits: [{ ...edit, change: { category: 'food' } }] }],
+    ['an unknown scope', { edits: [{ ...edit, scope: 'all' }] }],
+    ['a missing override choice', { edits: [{ ...edit, overrideManual: undefined }] }],
+    ['a selected scope without ids', { edits: [{ ...edit, scope: 'selected' }] }],
+    ['a long subcategory', { edits: [{ ...edit, change: { category: 'groceries', subCategory: 'x'.repeat(61) } }] }]
+  ])('rejects %s', (_, data) => {
+    expect(() => parseEditRules(data)).toThrow(RequestError);
   });
 });
 
