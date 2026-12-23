@@ -3,24 +3,24 @@
 import type { Role } from './auth/session.js';
 
 /** Every tab the app has; each one maps to a screen in ui/Shell.tsx. */
-export type Tab = 'home' | 'transactions' | 'rules' | 'settings' | 'system';
+export type Tab = 'home' | 'transactions' | 'categorization' | 'settings' | 'system';
 
 /** Text shown on each tab button. */
 export const TAB_LABELS: Record<Tab, string> = {
   home: 'Home',
   transactions: 'Transactions',
-  rules: 'Rules',
+  categorization: 'Categorization',
   settings: 'Settings',
   system: 'System'
 };
 
-/** Tabs a role may open, in display order. Only admins see Rules, Settings and System. */
+/** Tabs a role may open, in display order. Only admins see Categorization, Settings and System. */
 export function tabsFor(role: Role): Tab[] {
-  return role === 'admin' ? ['home', 'transactions', 'rules', 'settings', 'system'] : ['home', 'transactions'];
+  return role === 'admin' ? ['home', 'transactions', 'categorization', 'settings', 'system'] : ['home', 'transactions'];
 }
 
 // Earlier names of tabs, so old bookmarks still land on the right one.
-const RENAMED: Record<string, Tab> = { admin: 'settings' };
+const RENAMED: Record<string, Tab> = { admin: 'settings', rules: 'categorization' };
 
 /** Reads the tab from a hash like "#/settings"; anything unknown or not allowed falls back to Home. */
 export function tabFromHash(hash: string, role: Role): Tab {

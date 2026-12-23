@@ -1,13 +1,16 @@
-// The only module that calls the categorization functions and reads the name map
-// (ADR-013, ADR-015). Transactions and accounts come through home/home-service.ts.
+// The only module that calls the categorization functions and reads the name map and the
+// categories list (ADR-013, ADR-015, ADR-016). Transactions and accounts come through home/home-service.ts.
 import { doc, getDoc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
+  CATEGORIES_DOC,
   CATEGORIZATION_FUNCTIONS,
   NAME_MAP_COLLECTION,
   NAME_MAP_DOC,
   type EditRulesRequest,
+  type CategoriesDoc,
   type EditRulesResponse,
+  type ImportCategoriesResponse,
   type NameMapDoc,
   type CategorizeResponse,
   type CategorizeSelectedRequest,
@@ -49,4 +52,14 @@ export async function resetCategory(request: ResetCategoryRequest): Promise<SetC
 /** Categorizes the selected transactions as if new; unknown names go to the model. */
 export async function categorizeSelected(request: CategorizeSelectedRequest): Promise<CategorizeResponse> {
   return (await httpsCallable<CategorizeSelectedRequest, CategorizeResponse>(functions, CATEGORIZATION_FUNCTIONS.categorizeSelected, { timeout: 540_000 })(request)).data;
+}
+
+/** Calls `onChange` with the categories list now and after every change; undefined while there is none. */
+export function watchCategories(onChange: (doc: CategoriesDoc | undefined) => void, onError: (error: Error) => void): Unsubscribe {
+  return onSnapshot(doc(firestore, NAME_MAP_COLLECTION, CATEGORIES_DOC), (snapshot) => onChange(snapshot.data() as CategoriesDoc | undefined), onError);
+}
+
+/** Creates the categories list from the sub-categories the data uses. */
+export async function importCategories(): Promise<ImportCategoriesResponse> {
+  return (await httpsCallable<void, ImportCategoriesResponse>(functions, CATEGORIZATION_FUNCTIONS.importCategories, { timeout: 120_000 })()).data;
 }

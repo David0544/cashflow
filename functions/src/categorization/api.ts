@@ -25,6 +25,58 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 /**
+ * Each built-in category's display label and its description for the AI. Typed as a
+ * Record so a category without them fails to compile. The categories document starts
+ * from these (DEFAULT_CATEGORIES).
+ */
+export const CATEGORY_INFO: Record<Category, { label: string; description: string }> = {
+  groceries: { label: 'Groceries', description: 'supermarkets, grocery and convenience stores, markets (e.g. Shufersal, Rami Levy, Victory, AM:PM)' },
+  restaurants: { label: 'Restaurants', description: 'restaurants, cafes, bars, fast food, food delivery (e.g. Wolt, 10bis, Cibus)' },
+  transport: { label: 'Transport', description: 'fuel, parking, tolls, public transport, taxis, car maintenance (e.g. Paz, Delek, Pango, Rav-Kav, Gett, Kvish 6)' },
+  housing: { label: 'Housing', description: 'rent, mortgage, arnona, electricity, water, gas, home maintenance and furnishing' },
+  health: { label: 'Health', description: 'pharmacies, doctors, dentists, health funds, medical tests (e.g. Super-Pharm, Maccabi, Clalit)' },
+  shopping: { label: 'Shopping', description: 'clothing, electronics, general retail, online stores (e.g. AliExpress, Amazon, KSP, Zara)' },
+  subscriptions: { label: 'Subscriptions', description: 'recurring digital services, streaming, phone and internet, gyms (e.g. Netflix, Spotify, Partner, Bezeq)' },
+  travel: { label: 'Travel', description: 'flights, hotels, travel agencies, purchases abroad while travelling' },
+  kids_education: { label: 'Kids & education', description: 'schools, kindergartens, courses, tuition, books, kids activities' },
+  insurance_fees: { label: 'Insurance & fees', description: 'insurance premiums, bank and card fees, interest, government fees' },
+  transfers_cash: { label: 'Transfers & cash', description: 'bank transfers, Bit or PayBox payments to people, ATM cash withdrawals' },
+  income: { label: 'Income', description: 'salary, refunds of non-purchase origin, benefits, interest or dividends received' },
+  other: { label: 'Other', description: 'anything that clearly fits none of the above' }
+};
+
+/**
+ * A sub-category. Its id is what transactions and the name map store in `subCategory`;
+ * sub-categories that existed before the list (ADR-016) keep their text as the id.
+ */
+export interface SubCategoryDef {
+  id: string;
+  label: string;
+}
+
+export interface CategoryDef {
+  id: Category;
+  label: string;
+  /** Sent to the AI to describe what belongs in the category. */
+  description: string;
+  /** Sorted by label. */
+  subCategories: SubCategoryDef[];
+}
+
+/**
+ * `settings/categories` (ADR-016): the categories in display order, each with its
+ * sub-categories. Everyone with a role reads it; only functions write it.
+ */
+export interface CategoriesDoc {
+  categories: CategoryDef[];
+}
+
+export const CATEGORIES_DOC = 'categories';
+
+/** The list before anything is imported: the built-in categories, no sub-categories. */
+export const DEFAULT_CATEGORIES: readonly CategoryDef[] = CATEGORIES.map((id) => ({ id, ...CATEGORY_INFO[id], subCategories: [] }));
+
+/**
  * What the model, or an admin, said about a name. An ask-each-time name (PayPal, Bit, a
  * general store) cannot tell the category by itself: each of its transactions is set
  * manually. `byUser`: an admin set this entry in "Edit rules" (ADR-015); absent: the AI's.
@@ -119,5 +171,11 @@ export const CATEGORIZATION_FUNCTIONS = {
   setCategory: 'setCategory',
   resetCategory: 'resetCategory',
   editRules: 'editRules',
-  categorizeSelected: 'categorizeSelected'
+  categorizeSelected: 'categorizeSelected',
+  importCategories: 'importCategories'
 } as const;
+
+export interface ImportCategoriesResponse {
+  /** Sub-categories added to the list by this call. */
+  added: number;
+}

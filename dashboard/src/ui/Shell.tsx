@@ -5,7 +5,7 @@ import { useTab } from '../useTab.js';
 import { appVersion } from '../version.js';
 import { SettingsScreen } from './admin/SettingsScreen.js';
 import { HomeScreen } from './home/HomeScreen.js';
-import { RulesScreen } from './rules/RulesScreen.js';
+import { CategorizationScreen } from './categorization/CategorizationScreen.js';
 import { SystemScreen } from './system/SystemScreen.js';
 import { TransactionsScreen } from './transactions/TransactionsScreen.js';
 
@@ -53,9 +53,9 @@ export function Shell({ user, onSignOut }: Props) {
           <TransactionsScreen isAdmin={user.role === 'admin'} />
         </div>
       )}
-      {opened.includes('rules') && (
-        <div hidden={tab !== 'rules'}>
-          <RulesScreen />
+      {opened.includes('categorization') && (
+        <div hidden={tab !== 'categorization'}>
+          <CategorizationScreen />
         </div>
       )}
       {opened.includes('settings') && (

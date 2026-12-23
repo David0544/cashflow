@@ -147,6 +147,13 @@ select {
   color: #b42318;
 }
 
+/* Badges that wrap, e.g. a category's sub-categories. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
 /* A running release's mark. */
 .spin {
   display: inline-block;

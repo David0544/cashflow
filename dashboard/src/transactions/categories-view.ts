@@ -1,0 +1,71 @@
+// Pure rules for the Categorization tab's categories table (ADR-016). No Firebase or React
+// imports; tested in Node.
+import { DEFAULT_CATEGORIES, type CategoriesDoc, type Classification } from '../../../functions/src/categorization/api.js';
+import type { NameMap } from '../../../functions/src/categorization/names.js';
+
+/** How many rules (name map entries) and transactions use a category or sub-category. */
+export interface Usage {
+  rules: number;
+  transactions: number;
+}
+
+export interface SubCategoryRow extends Usage {
+  id: string;
+  label: string;
+  /** False: used by the data but missing from the list (imported later, or not at all). */
+  listed: boolean;
+}
+
+export interface CategoryRow extends Usage {
+  id: string;
+  label: string;
+  description: string;
+  subCategories: SubCategoryRow[];
+}
+
+/**
+ * One row per category of the list, in its order, with its sub-categories and what uses
+ * them. Without a list (not imported yet) the built-in categories show. Sub-categories the
+ * data uses but the list lacks come after the listed ones, marked unlisted.
+ */
+export function categoryRows(
+  doc: CategoriesDoc | undefined,
+  names: NameMap,
+  classifications: readonly (Classification | null | undefined)[]
+): CategoryRow[] {
+  const rows: CategoryRow[] = (doc?.categories ?? DEFAULT_CATEGORIES).map((category) => ({
+    id: category.id,
+    label: category.label,
+    description: category.description,
+    rules: 0,
+    transactions: 0,
+    subCategories: category.subCategories.map((sub) => ({ ...sub, listed: true, rules: 0, transactions: 0 }))
+  }));
+  const count = (category: string | null, subCategory: string | null, field: keyof Usage) => {
+    const row = rows.find((candidate) => candidate.id === category);
+    if (!row) {
+      return;
+    }
+    row[field] += 1;
+    if (!subCategory) {
+      return;
+    }
+    let sub = row.subCategories.find((candidate) => candidate.id === subCategory);
+    if (!sub) {
+      sub = { id: subCategory, label: subCategory, listed: false, rules: 0, transactions: 0 };
+      row.subCategories.push(sub);
+    }
+    sub[field] += 1;
+  };
+  for (const entry of Object.values(names)) {
+    if ('category' in entry) {
+      count(entry.category, entry.subCategory, 'rules');
+    }
+  }
+  for (const classification of classifications) {
+    if (classification?.category) {
+      count(classification.category, classification.subCategory, 'transactions');
+    }
+  }
+  return rows;
+}

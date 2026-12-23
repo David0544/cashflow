@@ -45,5 +45,11 @@ service cloud.firestore {
     match /settings/merchant_categories {
       allow read: if isAdmin();
     }
+
+    // The categories list (ADR-016): every screen shows category names, so viewers read it
+    // too. Functions write it.
+    match /settings/categories {
+      allow read: if hasRole();
+    }
   }
 }

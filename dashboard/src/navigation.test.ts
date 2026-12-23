@@ -3,7 +3,7 @@ import { hashFor, openedTabs, tabFromHash, tabsFor } from './navigation.js';
 
 describe('tabsFor', () => {
   it('shows Rules, Settings and System to admins only', () => {
-    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'rules', 'settings', 'system']);
+    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'categorization', 'settings', 'system']);
     expect(tabsFor('viewer')).toEqual(['home', 'transactions']);
   });
 });
@@ -14,8 +14,9 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#settings', 'admin')).toBe('settings');
   });
 
-  it('opens Settings from an old #/admin link', () => {
+  it('opens a renamed tab from an old link', () => {
     expect(tabFromHash('#/admin', 'admin')).toBe('settings');
+    expect(tabFromHash('#/rules', 'admin')).toBe('categorization');
   });
 
   it('falls back to Home for unknown or forbidden tabs', () => {
@@ -24,7 +25,7 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#/settings', 'viewer')).toBe('home');
     expect(tabFromHash('#/admin', 'viewer')).toBe('home');
     expect(tabFromHash('#/system', 'viewer')).toBe('home');
-    expect(tabFromHash('#/rules', 'viewer')).toBe('home');
+    expect(tabFromHash('#/categorization', 'viewer')).toBe('home');
   });
 
   it('round-trips with hashFor', () => {
@@ -40,6 +41,6 @@ describe('openedTabs', () => {
   });
 
   it('drops tabs the role may no longer open', () => {
-    expect(openedTabs(['home', 'transactions', 'rules', 'settings', 'system'], 'home', 'viewer')).toEqual(['home', 'transactions']);
+    expect(openedTabs(['home', 'transactions', 'categorization', 'settings', 'system'], 'home', 'viewer')).toEqual(['home', 'transactions']);
   });
 });

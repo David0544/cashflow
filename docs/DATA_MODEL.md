@@ -110,3 +110,11 @@ The name map (ADR-013, ADR-015): one document, written by the categorization job
 
 * `names`: normalized description (lowercase, trimmed, whitespace collapsed) → entry. A normal name: `{ category, subCategory (string | null) }`; an ask-each-time name: `{ askEachTime: true }`. `byUser: true` on an entry: an admin set it in Edit rules; absent: the AI's answer. The job only adds missing names, so it never changes an admin's entry; to have the AI answer a name again, remove it in Edit rules.
 * About 150 bytes a name, so thousands fit in Firestore's 1 MiB document limit. Each run of the job reads and writes it once, inside a transaction.
+
+### `settings/categories`
+
+The categories list (ADR-016): one document. Everyone with a role reads it (`firestore.rules`): the Categorization tab shows it, and later every category picker and label will. Written only by functions: `importCategories` (admin, from the Categorization tab while there is no list) and `syncCategories` (on every write to the name map). Types: `CategoriesDoc` in `functions/src/categorization/api.ts`.
+
+* `categories`: array, in display order. Each: `id` (the category id transactions and the name map store), `label`, `description` (what belongs in it, for the AI), `subCategories` (array, sorted by label, of `{ id, label }`; `id` is what `subCategory` stores)
+* Created from the 13 built-in categories (`CATEGORY_INFO`) plus every sub-category the name map and the transactions use, each with its text as both id and label, so stored data needs no rewrite.
+* Until sub-categories become a fixed list, the AI and Edit rules can still write new ones as free text; `syncCategories` adds those the map gains (before the list exists, it imports everything, transactions included). Adds only, in a transaction; never removes.

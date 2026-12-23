@@ -1,5 +1,6 @@
 // Pure rules for the Home tab: the date range, totals, spending by category and account
 // labels. No Firebase or React imports; tested in Node.
+import { CATEGORY_INFO } from '../../../functions/src/categorization/api.js';
 import type { TransactionCategory } from '../../../shared/src/categories.js';
 import type { FirestoreAccountDoc, FirestoreTransactionDoc } from '../../../shared/src/firestore-schema.js';
 
@@ -85,21 +86,10 @@ export function totals(transactions: readonly HomeTransaction[]): Totals {
   return result;
 }
 
-export const CATEGORY_LABELS: Record<TransactionCategory, string> = {
-  groceries: 'Groceries',
-  restaurants: 'Restaurants',
-  transport: 'Transport',
-  housing: 'Housing',
-  health: 'Health',
-  shopping: 'Shopping',
-  subscriptions: 'Subscriptions',
-  travel: 'Travel',
-  kids_education: 'Kids & education',
-  insurance_fees: 'Insurance & fees',
-  transfers_cash: 'Transfers & cash',
-  income: 'Income',
-  other: 'Other'
-};
+/** Each category's display label (functions/src/categorization/api.ts). */
+export const CATEGORY_LABELS: Record<TransactionCategory, string> = Object.fromEntries(
+  Object.entries(CATEGORY_INFO).map(([id, info]) => [id, info.label])
+) as Record<TransactionCategory, string>;
 
 export const UNCATEGORIZED = 'uncategorized';
 export type CategoryKey = TransactionCategory | typeof UNCATEGORIZED;
