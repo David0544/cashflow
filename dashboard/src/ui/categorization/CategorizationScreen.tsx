@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  describeMemoRules,
   describeRule,
   EMPTY_RULE_FILTERS,
   filterRuleLines,
@@ -131,7 +132,14 @@ export function CategorizationScreen() {
               {rows.map((line) => (
                 <tr key={line.name} className={selected.has(line.name) ? 'selectable selected' : 'selectable'} {...rowProps(line.name)}>
                   <td dir="auto">{line.sample}</td>
-                  <td>{describeRule(line.entry, list.categories)}</td>
+                  <td>
+                    {describeRule(line.entry, list.categories)}
+                    {describeMemoRules(line.entry, list.categories).map((text, index) => (
+                      <div key={index} className="muted small" dir="auto">
+                        {text}
+                      </div>
+                    ))}
+                  </td>
                   <td>
                     <span className="badge">{sourceOf(line)}</span>
                   </td>

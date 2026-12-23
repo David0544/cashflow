@@ -49,13 +49,15 @@ export function categoryRows(
     transactions: 0,
     subCategories: category.subCategories.map((sub) => ({ ...sub, listed: true, rules: 0, transactions: 0 }))
   }));
-  const count = (category: string | null, subCategory: string | null, field: keyof Usage) => {
+  const countCategory = (category: string, field: keyof Usage) => {
+    const row = rows.find((candidate) => candidate.id === category);
+    if (row) {
+      row[field] += 1;
+    }
+  };
+  const countSubCategory = (category: string, subCategory: string, field: keyof Usage) => {
     const row = rows.find((candidate) => candidate.id === category);
     if (!row) {
-      return;
-    }
-    row[field] += 1;
-    if (!subCategory) {
       return;
     }
     let sub = row.subCategories.find((candidate) => candidate.id === subCategory);
@@ -65,14 +67,22 @@ export function categoryRows(
     }
     sub[field] += 1;
   };
+  // A rule counts once per category and once per sub-category it leads to, through its own
+  // rule or a memo condition (ADR-018), as the functions count it before a move or removal.
   for (const entry of Object.values(names)) {
-    if ('category' in entry) {
-      count(entry.category, entry.subCategory, 'rules');
-    }
+    const targets = [...('category' in entry ? [entry] : []), ...(entry.memoRules ?? [])];
+    new Set(targets.map((target) => target.category)).forEach((category) => countCategory(category, 'rules'));
+    new Set(targets.flatMap((target) => (target.subCategory ? [JSON.stringify([target.category, target.subCategory])] : []))).forEach((key) => {
+      const [category, subCategory] = JSON.parse(key) as [string, string];
+      countSubCategory(category, subCategory, 'rules');
+    });
   }
   for (const classification of classifications) {
     if (classification?.category) {
-      count(classification.category, classification.subCategory, 'transactions');
+      countCategory(classification.category, 'transactions');
+      if (classification.subCategory) {
+        countSubCategory(classification.category, classification.subCategory, 'transactions');
+      }
     }
   }
   return rows;

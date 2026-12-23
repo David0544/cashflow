@@ -81,7 +81,25 @@ export const DEFAULT_CATEGORIES: readonly CategoryDef[] = CATEGORIES.map((id) =>
  * general store) cannot tell the category by itself: each of its transactions is set
  * manually. `byUser`: an admin set this entry in "Edit rules" (ADR-015); absent: the AI's.
  */
-export type NameEntry = ({ category: Category; subCategory: string | null } | { askEachTime: true }) & { byUser?: true };
+export type NameEntry = ({ category: Category; subCategory: string | null } | { askEachTime: true }) & {
+  byUser?: true;
+  /** Checked in order before the entry's own rule; absent when none (ADR-018). Only admins set them. */
+  memoRules?: MemoRule[];
+};
+
+/**
+ * "If the memo contains this text, the category is …" for one name (ADR-018). The text is
+ * matched ignoring case and spacing; the first matching condition of a name wins.
+ */
+export interface MemoRule {
+  contains: string;
+  category: Category;
+  subCategory: string | null;
+}
+
+/** Most memo conditions one name holds, and the longest text one matches. */
+export const MAX_MEMO_RULES = 20;
+export const MAX_MEMO_TEXT = 100;
 
 /**
  * `settings/merchant_categories`: normalized description → entry. One document, written by

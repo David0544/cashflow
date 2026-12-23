@@ -445,6 +445,20 @@ tr.selected > td:first-child {
   background: #dbeafe;
 }
 
+/* A name's memo conditions, in the row under it (ADR-018). */
+.rules-table tr.memo-rules td {
+  border-top: none;
+  padding-top: 0;
+}
+
+.memo-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.25rem 1.5rem;
+}
+
 /* The app name with the build's commit and time under it. */
 .brand {
   display: flex;

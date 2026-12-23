@@ -9,6 +9,7 @@ import {
   type CategoryDef,
   type Classification,
   type EditCategoriesRequest,
+  type NameEntry,
   MAX_CATEGORY_DESCRIPTION,
   MAX_CATEGORY_LABEL,
   MAX_SUB_CATEGORY_LABEL
@@ -48,19 +49,23 @@ type Stored = { id: string; classification: Classification | undefined };
 const holds = (category: Category, subCategory: string) => (value: { category: Category | null; subCategory: string | null } | undefined) =>
   value?.category === category && value.subCategory === subCategory;
 
-/** How many rules (map entries) and transactions use a sub-category of a category. */
+/** True when the entry's own rule or one of its memo conditions (ADR-018) holds the value. */
+const entryUses = (entry: NameEntry, used: ReturnType<typeof holds>): boolean =>
+  ('category' in entry && used(entry)) || (entry.memoRules ?? []).some(used);
+
+/** How many rules (map entries, counting their memo conditions) and transactions use a sub-category of a category. */
 export function subCategoryUsage(names: NameMap, transactions: readonly Stored[], category: Category, subCategory: string): { rules: number; transactions: number } {
   const used = holds(category, subCategory);
   return {
-    rules: Object.values(names).filter((entry) => 'category' in entry && used(entry)).length,
+    rules: Object.values(names).filter((entry) => entryUses(entry, used)).length,
     transactions: transactions.filter((tx) => used(tx.classification)).length
   };
 }
 
 /**
  * Moving a sub-category: the map with each entry of `from` (in the category) set to `to`,
- * and the transactions of `from` with their new classification. Everything else on them
- * (who set it, the Rule mark) stays.
+ * its memo conditions too, and the transactions of `from` with their new classification.
+ * Everything else on them (who set it, the Rule mark) stays.
  */
 export function planSubCategoryMove(
   names: NameMap,
@@ -71,12 +76,16 @@ export function planSubCategoryMove(
   const next: NameMap = {};
   let rules = 0;
   for (const [name, entry] of Object.entries(names)) {
-    if ('category' in entry && used(entry)) {
-      next[name] = { ...entry, subCategory: move.to };
-      rules += 1;
-    } else {
+    if (!entryUses(entry, used)) {
       next[name] = entry;
+      continue;
     }
+    const moved: NameEntry = 'category' in entry && used(entry) ? { ...entry, subCategory: move.to } : { ...entry };
+    if (entry.memoRules) {
+      moved.memoRules = entry.memoRules.map((rule) => (used(rule) ? { ...rule, subCategory: move.to } : rule));
+    }
+    next[name] = moved;
+    rules += 1;
   }
   const writes = transactions.flatMap(({ id, classification }) =>
     classification && used(classification) ? [{ id, classification: { ...classification, subCategory: move.to } }] : []
@@ -161,11 +170,23 @@ export function parseEditCategories(data: unknown): EditCategoriesRequest {
  * the list can change while the dialog is open). Refuses one the category does not list.
  */
 export function withListedSubCategories(categories: readonly CategoryDef[], edits: readonly RuleEdit[]): RuleEdit[] {
-  return edits.map((edit) =>
-    'category' in edit.change
-      ? { ...edit, change: { ...edit.change, subCategory: listedSubCategory(categories, edit.change.category, edit.change.subCategory) } }
-      : edit
-  );
+  return edits.map((edit) => {
+    const { change } = edit;
+    if ('remove' in change) {
+      return edit;
+    }
+    const memo = change.memoRules
+      ? {
+          memoRules: change.memoRules.map((rule) => ({
+            ...rule,
+            subCategory: listedSubCategory(categories, rule.category, rule.subCategory)
+          }))
+        }
+      : {};
+    return 'category' in change
+      ? { ...edit, change: { ...change, subCategory: listedSubCategory(categories, change.category, change.subCategory), ...memo } }
+      : { ...edit, change: { ...change, ...memo } };
+  });
 }
 
 /** A value as the category's listed sub-category id (or none); refuses one the category does not list. */

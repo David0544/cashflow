@@ -1,6 +1,6 @@
 // Pure rules for the "Edit rules" dialog (ADR-015): the names the selected rows hold, each
 // line's draft, and the edits Apply sends. No Firebase or React imports; tested in Node.
-import type { Category, NameEntry } from '../../../functions/src/categorization/api.js';
+import type { Category, MemoRule, NameEntry } from '../../../functions/src/categorization/api.js';
 import { isAskEachTime, isByUser, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
 import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '../../../functions/src/categorization/rules.js';
 import { plural } from '../format.js';
@@ -80,8 +80,18 @@ export function describeRule(entry: NameEntry | undefined, categories: readonly 
   if (isAskEachTime(entry)) {
     return 'Ask each time';
   }
-  const label = categoryLabel(entry.category, categories);
-  return entry.subCategory ? `${label} · ${subCategoryLabel(categories, entry.category, entry.subCategory)}` : label;
+  return categoryText(entry, categories);
+}
+
+/** "Category · Sub-category", or the category alone. */
+function categoryText(value: { category: Category; subCategory: string | null }, categories: readonly CategoryDef[]): string {
+  const label = categoryLabel(value.category, categories);
+  return value.subCategory ? `${label} · ${subCategoryLabel(categories, value.category, value.subCategory)}` : label;
+}
+
+/** A name's memo conditions as text, in order, e.g. 'Memo has "spotify" → Subscriptions · Music' (ADR-018). */
+export function describeMemoRules(entry: NameEntry | undefined, categories: readonly CategoryDef[]): string[] {
+  return (entry?.memoRules ?? []).map((rule) => `Memo has "${rule.contains}" → ${categoryText(rule, categories)}`);
 }
 
 /**
@@ -97,11 +107,22 @@ export interface RuleFilters {
 
 export const EMPTY_RULE_FILTERS: RuleFilters = { text: '', setBy: '', rule: '', subCategory: '' };
 
-/** Lines matching every filter; the text matches the name or its description, case ignored. */
+/**
+ * Lines matching every filter. The text matches the name, its description or a memo
+ * condition's text, case ignored; a category matches the rule or any memo condition.
+ */
 export function filterRuleLines(lines: readonly RuleLine[], filters: RuleFilters): RuleLine[] {
   const text = normalizeName(filters.text);
+  const inCategory = (value: { category: Category; subCategory: string | null }) =>
+    value.category === filters.rule && (filters.subCategory === '' || (value.subCategory ?? NO_SUB_CATEGORY) === filters.subCategory);
   return lines.filter(({ name, sample, entry }) => {
-    if (text && !name.includes(text) && !normalizeName(sample).includes(text)) {
+    const memoRules = entry?.memoRules ?? [];
+    if (
+      text &&
+      !name.includes(text) &&
+      !normalizeName(sample).includes(text) &&
+      !memoRules.some((rule) => normalizeName(rule.contains).includes(text))
+    ) {
       return false;
     }
     if (filters.setBy && (filters.setBy === 'user') !== Boolean(entry?.byUser)) {
@@ -113,12 +134,7 @@ export function filterRuleLines(lines: readonly RuleLine[], filters: RuleFilters
     if (!filters.rule) {
       return true;
     }
-    return (
-      entry !== undefined &&
-      !isAskEachTime(entry) &&
-      entry.category === filters.rule &&
-      (filters.subCategory === '' || (entry.subCategory ?? NO_SUB_CATEGORY) === filters.subCategory)
-    );
+    return entry !== undefined && ((!isAskEachTime(entry) && inCategory(entry)) || memoRules.some(inCategory));
   });
 }
 
@@ -138,16 +154,40 @@ export interface RuleDraft {
    * would mark the AI's entry as set by the admin.
    */
   scopeSet?: true;
+  /** The name's memo conditions as edited (ADR-018); missing counts as none. */
+  memoRules?: MemoRuleDraft[];
 }
+
+/** One memo condition as edited: the text the memo contains, and the category it leads to. */
+export interface MemoRuleDraft {
+  contains: string;
+  /** '' until picked. */
+  category: Category | '';
+  /** Empty for none. */
+  subCategory: string;
+}
+
+export const EMPTY_MEMO_RULE: MemoRuleDraft = { contains: '', category: '', subCategory: '' };
 
 /** A line's draft before any change: the entry as it is; a change applies to all its history. */
 export function initialDraft(entry: NameEntry | undefined): RuleDraft {
+  const base = { scope: 'history' as const, overrideManual: false };
   if (!entry) {
-    return { choice: '', subCategory: '', scope: 'history', overrideManual: false };
+    return { choice: '', subCategory: '', ...base };
   }
+  const memoRules = (entry.memoRules ?? []).map((rule) => ({ contains: rule.contains, category: rule.category, subCategory: rule.subCategory ?? '' }));
+  const memo = memoRules.length > 0 ? { memoRules } : {};
   return isAskEachTime(entry)
-    ? { choice: 'ask', subCategory: '', scope: 'history', overrideManual: false }
-    : { choice: entry.category, subCategory: entry.subCategory ?? '', scope: 'history', overrideManual: false };
+    ? { choice: 'ask', subCategory: '', ...base, ...memo }
+    : { choice: entry.category, subCategory: entry.subCategory ?? '', ...base, ...memo };
+}
+
+/** The memo conditions to send: the ones with text and a category, text tidied. */
+function memoRulesOf(draft: RuleDraft): MemoRule[] {
+  return (draft.memoRules ?? []).flatMap((rule) => {
+    const contains = rule.contains.trim().replace(/\s+/g, ' ');
+    return contains !== '' && rule.category !== '' ? [{ contains, category: rule.category, subCategory: rule.subCategory.trim() || null }] : [];
+  });
 }
 
 function changeOf(draft: RuleDraft): RuleChange | undefined {
@@ -157,16 +197,41 @@ function changeOf(draft: RuleDraft): RuleChange | undefined {
   if (draft.choice === 'remove') {
     return { remove: true };
   }
+  const memoRules = memoRulesOf(draft);
+  const memo = memoRules.length > 0 ? { memoRules } : {};
   if (draft.choice === 'ask') {
-    return { askEachTime: true };
+    return { askEachTime: true, ...memo };
   }
-  return { category: draft.choice, subCategory: draft.subCategory.trim() || null };
+  return { category: draft.choice, subCategory: draft.subCategory.trim() || null, ...memo };
 }
 
-/** Whether the line's rule itself changed (the dropdown or the subcategory). */
+/** Whether the line's rule itself changed (the dropdown, the subcategory or the memo conditions). */
 export function ruleChanged(line: RuleLine, draft: RuleDraft): boolean {
   const before = initialDraft(line.entry);
-  return draft.choice !== before.choice || (draft.choice !== 'remove' && draft.choice !== 'ask' && draft.subCategory.trim() !== before.subCategory.trim());
+  const memoChanged = draft.choice !== 'remove' && JSON.stringify(memoRulesOf(draft)) !== JSON.stringify(memoRulesOf(before));
+  return (
+    draft.choice !== before.choice ||
+    memoChanged ||
+    (draft.choice !== 'remove' && draft.choice !== 'ask' && draft.subCategory.trim() !== before.subCategory.trim())
+  );
+}
+
+/**
+ * Why a line cannot be applied as it is, or undefined: a memo condition half filled in, or
+ * conditions on a name that has no rule of its own yet (it needs one for other memos).
+ */
+export function draftProblem(draft: RuleDraft): string | undefined {
+  if (draft.choice === 'remove') {
+    return undefined;
+  }
+  const rules = draft.memoRules ?? [];
+  if (rules.some((rule) => (rule.contains.trim() === '') !== (rule.category === ''))) {
+    return 'Each memo condition needs both text and a category.';
+  }
+  if (draft.choice === '' && memoRulesOf(draft).length > 0) {
+    return 'Pick a rule for the name too: it applies when no memo condition matches.';
+  }
+  return undefined;
 }
 
 /** A line's draft after a change in the dialog; picking "Apply to" marks it as the admin's choice. */

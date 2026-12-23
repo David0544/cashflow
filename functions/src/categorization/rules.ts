@@ -1,11 +1,17 @@
 // Pure rules for "Edit rules" (ADR-015): an admin changes names' entries in the name map,
 // and per name chooses which existing transactions follow. No Firebase imports; tested in
 // rules.test.ts. The dashboard imports it too, to count what each choice touches.
-import type { Category, Classification, NameEntry } from './api.js';
+import type { Category, Classification, MemoRule, NameEntry } from './api.js';
 import { classificationFor, isByUser, normalizeName, same, type NameMap, type NamedTransaction } from './names.js';
 
-/** A name's new entry: removed (the AI is asked again), ask-each-time, or a category. */
-export type RuleChange = { remove: true } | { askEachTime: true } | { category: Category; subCategory: string | null };
+/**
+ * A name's new entry: removed (the AI is asked again), ask-each-time, or a category. The
+ * last two carry the name's memo conditions (ADR-018), all of them: they replace the old.
+ */
+export type RuleChange =
+  | { remove: true }
+  | { askEachTime: true; memoRules?: MemoRule[] }
+  | { category: Category; subCategory: string | null; memoRules?: MemoRule[] };
 
 /** Which transactions of the name follow the change; the map changes in every case. */
 export type RuleScope = 'future' | 'selected' | 'history';
@@ -30,9 +36,11 @@ export function entryFor(change: RuleChange): NameEntry | undefined {
   if ('remove' in change) {
     return undefined;
   }
+  // Firestore refuses undefined: an entry without conditions has no memoRules field.
+  const memo = change.memoRules?.length ? { memoRules: change.memoRules } : {};
   return 'askEachTime' in change
-    ? { askEachTime: true, byUser: true }
-    : { category: change.category, subCategory: change.subCategory, byUser: true };
+    ? { askEachTime: true, byUser: true, ...memo }
+    : { category: change.category, subCategory: change.subCategory, byUser: true, ...memo };
 }
 
 /** The map after the edits; every entry an edit writes is marked as set by an admin. */
@@ -77,7 +85,7 @@ export function planRuleWrites(
         writes.push({ id: tx.id, classification: null });
       }
     } else {
-      const classification = classificationFor(entry);
+      const classification = classificationFor(entry, tx.memo);
       if (!same(tx.classification, classification)) {
         writes.push({ id: tx.id, classification });
       }

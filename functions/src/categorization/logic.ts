@@ -4,7 +4,7 @@ import { RequestError } from '../admin-access.js';
 import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
 import { normalizeName } from './names.js';
 import type { RuleChange, RuleEdit, RuleScope } from './rules.js';
-import { CATEGORIES, MAX_RULE_EDITS, MAX_SELECTED, type Category, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
+import { CATEGORIES, MAX_MEMO_RULES, MAX_MEMO_TEXT, MAX_RULE_EDITS, MAX_SELECTED, type Category, type MemoRule, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
 
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
@@ -33,22 +33,50 @@ const SCOPES: readonly RuleScope[] = ['future', 'selected', 'history'];
 /** Longest subcategory label kept; the AI's are a word or two. */
 const MAX_SUBCATEGORY = 60;
 
+/** A subcategory value: trimmed text of at most MAX_SUBCATEGORY characters, or null for none. */
+function parseSubCategory(sub: unknown): string | null {
+  if (sub !== null && sub !== undefined && (typeof sub !== 'string' || sub.trim().length > MAX_SUBCATEGORY)) {
+    invalid(`A subcategory is text of at most ${MAX_SUBCATEGORY} characters.`);
+  }
+  return typeof sub === 'string' && sub.trim() !== '' ? sub.trim() : null;
+}
+
+/** A name's memo conditions (ADR-018): at most MAX_MEMO_RULES, each with text to match and a category. */
+function parseMemoRules(value: unknown): MemoRule[] {
+  if (value === undefined) {
+    return [];
+  }
+  if (!Array.isArray(value) || value.length > MAX_MEMO_RULES) {
+    invalid(`A name holds at most ${MAX_MEMO_RULES} memo conditions.`);
+  }
+  return value.map((item: unknown) => {
+    const { contains, category, subCategory } = (item ?? {}) as Record<string, unknown>;
+    // Stored as typed (spacing collapsed); matching ignores case anyway.
+    const text = typeof contains === 'string' ? contains.trim().replace(/\s+/g, ' ') : '';
+    if (text === '' || text.length > MAX_MEMO_TEXT) {
+      invalid(`A memo condition's text is 1 to ${MAX_MEMO_TEXT} characters.`);
+    }
+    if (!isCategory(category)) {
+      invalid('A memo condition needs a known category.');
+    }
+    return { contains: text, category, subCategory: parseSubCategory(subCategory) };
+  });
+}
+
 function parseChange(value: unknown): RuleChange {
   const change = (value ?? {}) as Record<string, unknown>;
   if (change.remove === true) {
     return { remove: true };
   }
+  const memoRules = parseMemoRules(change.memoRules);
+  const memo = memoRules.length > 0 ? { memoRules } : {};
   if (change.askEachTime === true) {
-    return { askEachTime: true };
+    return { askEachTime: true, ...memo };
   }
   if (!isCategory(change.category)) {
     invalid('A rule needs a known category, ask each time, or remove.');
   }
-  const sub = change.subCategory;
-  if (sub !== null && sub !== undefined && (typeof sub !== 'string' || sub.trim().length > MAX_SUBCATEGORY)) {
-    invalid(`A subcategory is text of at most ${MAX_SUBCATEGORY} characters.`);
-  }
-  return { category: change.category, subCategory: typeof sub === 'string' && sub.trim() !== '' ? sub.trim() : null };
+  return { category: change.category, subCategory: parseSubCategory(change.subCategory), ...memo };
 }
 
 function parseEdit(value: unknown): RuleEdit {

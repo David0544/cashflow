@@ -1,7 +1,7 @@
 // Pure planning for the name map (ADR-013): what categorizing changes in the map and in
 // transactions. No Firebase imports; handlers.ts reads and writes, this decides. Tested
 // in names.test.ts.
-import type { Category, Classification, NameEntry } from './api.js';
+import type { Category, Classification, MemoRule, NameEntry } from './api.js';
 
 /** The map key for a description: lowercase, trimmed, whitespace collapsed. */
 export function normalizeName(description: string): string {
@@ -16,6 +16,8 @@ export type NameAnswer = NameEntry;
 export interface NamedTransaction {
   id: string;
   description: string;
+  /** Matched by the name's memo conditions (ADR-018); missing counts as empty. */
+  memo?: string;
   classification?: Classification;
 }
 
@@ -38,8 +40,29 @@ export function currentClassification(value: unknown): Classification | undefine
   return typeof (value as Partial<Classification> | null | undefined)?.byUser === 'boolean' ? (value as Classification) : undefined;
 }
 
-/** A transaction's classification from its name's entry; `byRule` marks an entry an admin set. */
-export function classificationFor(entry: NameEntry): Classification {
+/** The first of the entry's memo conditions the memo matches, ignoring case and spacing (ADR-018). */
+export function memoRuleFor(entry: NameEntry, memo: string | undefined): MemoRule | undefined {
+  const text = normalizeName(memo ?? '');
+  if (text === '') {
+    return undefined;
+  }
+  // Empty text would match every memo; editRules refuses it, and this ignores it anyway.
+  return entry.memoRules?.find((rule) => {
+    const contains = normalizeName(rule.contains);
+    return contains !== '' && text.includes(contains);
+  });
+}
+
+/**
+ * A transaction's classification from its name's entry and its memo: a matching memo
+ * condition first, else the entry's own rule. `byRule` marks a rule an admin set; memo
+ * conditions are only ever an admin's.
+ */
+export function classificationFor(entry: NameEntry, memo?: string): Classification {
+  const memoRule = memoRuleFor(entry, memo);
+  if (memoRule) {
+    return { category: memoRule.category, subCategory: memoRule.subCategory, byUser: false, byRule: true };
+  }
   // Firestore refuses undefined, so byRule is left out rather than false.
   const rule = entry.byUser ? { byRule: true as const } : {};
   return isAskEachTime(entry)
@@ -73,7 +96,7 @@ export function planAsNew<T extends NamedTransaction>(
     if (key === '') {
       continue;
     } else if (entry) {
-      const classification = classificationFor(entry);
+      const classification = classificationFor(entry, tx.memo);
       if (!same(tx.classification, classification)) {
         updates.push({ id: tx.id, classification });
       }
@@ -112,7 +135,7 @@ export function countSources(pending: readonly NamedTransaction[], before: NameM
     } else {
       counts.fromAi += 1;
     }
-    if (isAskEachTime(entry)) {
+    if (isAskEachTime(entry) && !memoRuleFor(entry, tx.memo)) {
       counts.needCategory += 1;
     }
   }
