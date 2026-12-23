@@ -12,7 +12,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 | Credentials service account | `bank-accounts-fn@…` (name kept from before the rename) | Runs only the account credential functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
 | Default compute service account | `941519140362-compute@…` | Runs the other functions and Cloud Build. Editor, which cannot read secret values |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow:<commit-sha>` and `:latest`. Cleanup: delete older than 30 days, keep the 5 newest. `gcf-artifacts` (functions' images) in me-west1 and us-central1: delete older than 1 day |
-| Cloud Build trigger | Push to `main`, `scraper-service/cloudbuild.yaml` | Typecheck, all tests, `nas-update.test.sh`, then builds `scraper-service/Dockerfile` (context = repo root) and pushes `:$COMMIT_SHA` and `:latest`. A failing step pushes nothing |
+| Cloud Build trigger | Push to `main`, `scraper-service/cloudbuild.yaml` | Typecheck, all tests, `nas-update.test.sh`, builds `scraper-service/Dockerfile` (context = repo root), deploys Firebase (functions, hosting, rules, indexes; ADR-014), then pushes `:$COMMIT_SHA` and `:latest`. A failing step deploys and pushes nothing. Runs as the default compute service account |
 | Cloud Scheduler | job of `scheduledScrape` | 06:00 Asia/Jerusalem, cron `1-5,8-31/3`: days 1–5, then 8, 11, …, 29 (created and updated by the functions deploy) |
 | Firebase Hosting | https://cashflow-517913.web.app | The dashboard |
 | Firebase Auth | Identity Platform, Google provider only | Accounts pre-created with a `role` claim (ADR-008) |
@@ -49,7 +49,9 @@ Scrape by hand: Scrape now / Scrape all in the Admin tab, or `curl -X POST http:
 
 ## Dashboard and Functions (Firebase)
 
-Deployed from the dev PC with the Firebase CLI (`firebase.json`, `.firebaserc`); Cloud Build does not deploy them. Predeploy hooks build `functions/lib` and `dashboard/dist`.
+Deployed by the Cloud Build trigger on every push to `main` (ADR-014), after the tests pass: `firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes,functions,hosting --force`. Predeploy hooks build `functions/lib` and `dashboard/dist`. `--force` deletes functions removed from the code and indexes missing from `firestore.indexes.json`, so an index made only in the console is removed on the next push: add indexes to the file. Unchanged functions are skipped, and only changed dashboard files are uploaded. The dashboard shows its build under every page ("Version <commit> · built <time>"; `+local` marks a build from uncommitted changes), so a reload tells whether the browser runs the latest push.
+
+A deploy from the dev PC still works (for example to retry without a push; the next push deploys its own commit again):
 
 ```powershell
 firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   # quotes needed in PowerShell
@@ -77,7 +79,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
 2. **Switch to the name map (ADR-013)**, built and tested, not deployed:
-   1. `firebase deploy --only functions,firestore:rules,hosting` (the deploy deletes the rules-era functions: confirm with `y`).
+   1. Push to `main`: the trigger deploys everything and deletes the rules-era functions (`--force`). Check the build in Cloud Build → History; if the deploy step fails on a missing permission, grant that role to the default compute service account and run the trigger again.
    2. Delete the `rule_sets` and `rule_set_versions` collections in the Firebase console (Firestore → ⋮ → Delete collection). No data migration: a `classification` without `byUser` (rules era) reads as none, so the next step redoes it; leftover `ai` and `manual` fields are ignored. If an earlier draft of ADR-013 was deployed and its "Categorize" was run, also delete the `settings` collection: its map entries have the old shape.
    3. Transactions tab: filter "Not categorized", select all, "Categorize selected". The first run asks the AI about every name (a few minutes at most); a small selection first is a cheap test.
    4. Check: names set to ask each time are highlighted; a dropdown change sets that row alone, with the Manual badge; "Categorize selected" on a selection with Manual rows asks whether to reset them; the next scrape categorizes its new transactions on its own (`categorizeAfterScrape` in the function logs).

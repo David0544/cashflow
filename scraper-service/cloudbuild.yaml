@@ -1,6 +1,8 @@
-# Cloud Build config for the push-to-main trigger. Steps run from the repo root.
-# Tests gate the push: if any step fails, no image is pushed and `latest` keeps
-# pointing at the last good build, which is what the NAS auto-update pulls.
+# Cloud Build config for the push-to-main trigger, for the whole repo (ADR-014). Steps
+# run from the repo root. Tests gate everything: if any step fails, nothing is deployed,
+# no image is pushed and `latest` keeps pointing at the last good build, which is what
+# the NAS auto-update pulls. Firebase (functions, hosting, rules, indexes) deploys after
+# the image builds, so the scraper image and the cloud side ship from the same commit.
 # $COMMIT_SHA is only set for trigger builds, not for a plain `gcloud builds submit`.
 
 steps:
@@ -28,12 +30,30 @@ steps:
       - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:latest
       - .
 
+  # Runs as the trigger's service account (application default credentials). The
+  # predeploy hooks in firebase.json build functions/lib and dashboard/dist from the
+  # node_modules the test step installed. --force deletes functions removed from the
+  # code, and indexes missing from firestore.indexes.json, without a prompt.
+  - id: deploy
+    name: node:22-slim
+    entrypoint: bash
+    # Stamped into the dashboard (vite.config.ts), which shows it under every page.
+    env:
+      - COMMIT_SHA=$COMMIT_SHA
+    args:
+      - -c
+      - >-
+        npx --yes firebase-tools@16.0.1 deploy
+        --only firestore:rules,firestore:indexes,functions,hosting
+        --project $PROJECT_ID --non-interactive --force
+
 # Pushed only after every step succeeds.
 images:
   - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:$COMMIT_SHA
   - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:latest
 
-timeout: 1200s
+# A functions deploy alone can take several minutes.
+timeout: 1800s
 options:
   # Required when a trigger runs as a chosen service account rather than the legacy
   # Cloud Build one; without it the build is rejected before it starts.

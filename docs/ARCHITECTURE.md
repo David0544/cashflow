@@ -4,7 +4,7 @@ Personal finance dashboard: bank and card transactions are scraped on a home NAS
 
 ```
                        ┌──────────────────── Google Cloud / Firebase ─────────────────────┐
- GitHub ──push──▶ Cloud Build (test, build) ──▶ Artifact Registry (cashflow:<sha>, :latest) │
+ GitHub ──push──▶ Cloud Build (test, build, deploy) ──▶ Artifact Registry (cashflow:<sha>)  │
                        │      └─ build notice ─▶ Pub/Sub ─▶ recordBuild ─┐                  │
  Dashboard (Hosting) ──┼─▶ admin-only Functions ──┬─▶ Secret Manager     │                  │
    reads `commands`,   │   (users, bank           │   BANK_CREDENTIALS   ▼                  │
@@ -18,6 +18,8 @@ Personal finance dashboard: bank and card transactions are scraped on a home NAS
                        │ nas-update.sh 05:00  │─▶│ runs commands one at a time            │
                        └──────────────────────┘  └────────────────────────────────────────┘
 ```
+
+Each push to `main` runs one Cloud Build pipeline (`scraper-service/cloudbuild.yaml`): tests, the scraper image, then a Firebase deploy of functions, hosting, Firestore rules and indexes (ADR-014). The NAS picks up the image at its next daily update.
 
 The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
 
