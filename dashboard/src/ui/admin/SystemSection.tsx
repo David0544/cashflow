@@ -2,10 +2,12 @@ import { useState } from 'react';
 import {
   describeEvent,
   EVENT_FILTERS,
+  eventState,
   filterEvents,
   KIND_LABELS,
   scrapeWarning,
   shortVersion,
+  STATE_BADGES,
   type EventFilter
 } from '../../admin/system-view.js';
 import type { SystemEvent, SystemStatus } from '../../../../functions/src/system/api.js';
@@ -27,7 +29,10 @@ interface Props {
  */
 export function SystemSection({ events, status, hasMore, error, pending, loadMore }: Props) {
   const [filter, setFilter] = useState<EventFilter>('all');
-  const warning = status ? scrapeWarning(status.lastSuccessfulScrapeIso, new Date()) : undefined;
+  // Read at each render: every snapshot re-renders, so a release that stops reporting
+  // shows as unknown at the latest on the next change or reload.
+  const now = new Date();
+  const warning = status ? scrapeWarning(status.lastSuccessfulScrapeIso, now) : undefined;
 
   return (
     <section>
@@ -64,28 +69,33 @@ export function SystemSection({ events, status, hasMore, error, pending, loadMor
               </tr>
             </thead>
             <tbody>
-              {filterEvents(events, filter).map((event) => (
-                <tr key={event.id}>
-                  <td>{formatDateTime(event.atIso)}</td>
-                  <td>
-                    <span className={`badge ${event.ok ? 'active' : 'disabled'}`}>
-                      {KIND_LABELS[event.kind]} {event.ok ? '✓' : '✗'}
-                    </span>
-                  </td>
-                  <td>{shortVersion(event.imageVersion)}</td>
-                  <td>
-                    {describeEvent(event)}
-                    {event.kind === 'build' && event.details.logUrl && (
-                      <>
-                        {' · '}
-                        <a href={event.details.logUrl} target="_blank" rel="noreferrer">
-                          log
-                        </a>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {filterEvents(events, filter).map((event) => {
+                const state = eventState(event, now);
+                const badge = STATE_BADGES[state];
+                return (
+                  <tr key={event.id}>
+                    <td>{formatDateTime(event.atIso)}</td>
+                    <td>
+                      <span className={`badge ${badge.className}`}>
+                        {KIND_LABELS[event.kind]}{' '}
+                        <span className={state === 'running' ? 'spin' : undefined}>{badge.mark}</span>
+                      </span>
+                    </td>
+                    <td>{shortVersion(event.imageVersion)}</td>
+                    <td>
+                      {describeEvent(event, now)}
+                      {event.kind === 'build' && event.details.logUrl && (
+                        <>
+                          {' · '}
+                          <a href={event.details.logUrl} target="_blank" rel="noreferrer">
+                            log
+                          </a>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

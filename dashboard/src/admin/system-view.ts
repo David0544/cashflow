@@ -8,6 +8,33 @@ export const SCRAPE_WARNING_DAYS = 5;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * A release still queued or running after this has lost its final status (a notification
+ * that never arrived): the pipeline's own timeout in cloudbuild.yaml is 30 minutes.
+ */
+export const RELEASE_STALE_MS = 30 * 60 * 1000;
+
+// Cloud Build statuses before a build finishes.
+const IN_PROGRESS = new Set(['PENDING', 'QUEUED', 'WORKING']);
+
+/** How an event's badge reads: passed, failed, still running, or no final status in time. */
+export type EventState = 'ok' | 'failed' | 'running' | 'unknown';
+
+export function eventState(event: SystemEvent, now: Date): EventState {
+  if (event.kind === 'build' && IN_PROGRESS.has(event.details.status)) {
+    return now.getTime() - Date.parse(event.atIso) > RELEASE_STALE_MS ? 'unknown' : 'running';
+  }
+  return event.ok ? 'ok' : 'failed';
+}
+
+/** Badge style (a class in styles.css) and mark for each state. */
+export const STATE_BADGES: Record<EventState, { className: string; mark: string }> = {
+  ok: { className: 'active', mark: '✓' },
+  failed: { className: 'disabled', mark: '✗' },
+  running: { className: 'invited', mark: '↻' },
+  unknown: { className: '', mark: '?' }
+};
+
 export type EventFilter = 'all' | SystemEventKind;
 
 /** Filter buttons above the history, in display order, with their labels. */
@@ -35,10 +62,17 @@ export function shortVersion(version: string | null): string {
 }
 
 /** One line describing what happened, for the history's Details column. */
-export function describeEvent(event: SystemEvent): string {
+export function describeEvent(event: SystemEvent, now: Date): string {
   switch (event.kind) {
     case 'build':
-      return describeRelease(event.ok, event.details);
+      switch (eventState(event, now)) {
+        case 'running':
+          return event.details.status === 'WORKING' ? 'Running…' : 'Queued…';
+        case 'unknown':
+          return `Still ${event.details.status.toLowerCase()} after ${RELEASE_STALE_MS / 60_000} minutes; no result received, see the log`;
+        default:
+          return describeRelease(event.ok, event.details);
+      }
     case 'container_start':
       return 'Scraper container started on the NAS';
     case 'scrape':

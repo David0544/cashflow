@@ -7,13 +7,13 @@ export type SystemEventKind = 'build' | 'container_start' | 'scrape';
 
 export interface BuildEventDetails {
   buildId: string;
-  /** Cloud Build's final status: SUCCESS, FAILURE, TIMEOUT, CANCELLED, ... */
+  /** Cloud Build's status: QUEUED or WORKING while in progress, then SUCCESS, FAILURE, TIMEOUT, CANCELLED, ... */
   status: string;
   /** Id of the first step that failed, e.g. "test"; null when none did. */
   failedStep: string | null;
   durationMs: number | null;
   logUrl: string | null;
-  /** Each step's id and final status, in order. Absent on events recorded before 2026-12-23. */
+  /** Each step's id and status, in order. Absent on events recorded before 2026-12-23. */
   steps?: BuildStep[];
   /** Cloud Build's reason for a failure (`failureInfo.detail`); null when it passed or gave none. */
   error?: string | null;

@@ -60,14 +60,14 @@ Date is always included because some sources reuse identifiers across installmen
 
 History shown in the dashboard's Admin tab (System section): builds (shown as *Releases*: tests, scraper image and Firebase deploy, ADR-014), scraper container starts and scrape runs. Kept forever (a few hundred documents a year). Admins' browsers read it live (`firestore.rules`), 50 at a time; Load older widens the live query. Types: `FirestoreSystemEventDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/system/api.ts`).
 
-**Document ID** — `build-<Cloud Build id>` for builds (a redelivered notification overwrites); auto ID otherwise.
+**Document ID** — `build-<Cloud Build id>` for builds: each status notification (queued, running, finished) overwrites the same document, and a redelivered one rewrites it; `recordBuild` writes in a transaction and never replaces a later stage with an earlier one, since Pub/Sub does not keep order. Auto ID otherwise.
 
 * `kind` (`build` | `container_start` | `scrape`)
-* `atIso` (string): when it happened (build or scrape finish, container start)
+* `atIso` (string): when it happened (build or scrape finish, container start); a queued or running build's start (or creation) time until it finishes
 * `imageVersion` (string | null): git commit; builds take it from the trigger's `COMMIT_SHA`, the scraper from its `IMAGE_VERSION` build argument
-* `ok` (boolean): build passed / every scrape config succeeded; always true for a start
+* `ok` (boolean): build passed / every scrape config succeeded; always true for a start; false while a build is queued or running
 * `details` (map), by kind:
-  * `build`: `buildId`, `status` (Cloud Build final status), `failedStep` (first failed step id or null), `durationMs`, `logUrl`, `steps` (each step's `id` and `status`, in order; absent before 2026-12-23), `error` (Cloud Build's `failureInfo.detail` for a failure, else null) — written by the `recordBuild` function from Cloud Build's `cloud-builds` Pub/Sub notifications
+  * `build`: `buildId`, `status` (Cloud Build status: `QUEUED` or `WORKING` while in progress, then the final one), `failedStep` (first failed step id or null), `durationMs` (null until finished), `logUrl`, `steps` (each step's `id` and `status`, in order; absent before 2026-12-23), `error` (Cloud Build's `failureInfo.detail` for a failure, else null) — written by the `recordBuild` function from Cloud Build's `cloud-builds` Pub/Sub notifications
   * `container_start`: empty — written by the scraper when its server starts (image swap or NAS reboot)
   * `scrape`: `startedAtIso`, `durationMs`, `results` (per config id: the `/run-scrape` result), `error` (when the run failed before any config), `trigger` (`http`: the NAS cron; `schedule` or `manual`: a command; absent on older events) — written by the scraper after each run that scraped at least one account
 

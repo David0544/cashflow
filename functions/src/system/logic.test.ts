@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { buildEventFromMessage, type CloudBuildMessage } from './logic.js';
+import { buildEventFromMessage, shouldReplaceBuild, type CloudBuildMessage } from './logic.js';
 
 const finished: CloudBuildMessage = {
   id: 'b1',
@@ -51,8 +51,36 @@ describe('buildEventFromMessage', () => {
     expect(event).toMatchObject({ ok: false, details: { status: 'FAILURE', failedStep: 'build', error: 'Build step failure: build step 1 failed' } });
   });
 
-  it.each(['QUEUED', 'WORKING'])('ignores a build that is still %s', (status) => {
-    expect(buildEventFromMessage({ ...finished, status })).toBeNull();
+  it('records a running build at its start time, without outcome', () => {
+    const event = buildEventFromMessage({
+      ...finished,
+      status: 'WORKING',
+      finishTime: undefined,
+      steps: [
+        { id: 'test', status: 'WORKING' },
+        { id: 'build', status: 'QUEUED' }
+      ]
+    });
+    expect(event).toMatchObject({
+      atIso: '2026-12-20T18:35:00.000Z',
+      ok: false,
+      details: { status: 'WORKING', failedStep: null, durationMs: null, error: null }
+    });
+  });
+
+  it('records a queued build at its creation time', () => {
+    const event = buildEventFromMessage({
+      ...finished,
+      status: 'QUEUED',
+      createTime: '2026-12-20T18:34:50.000Z',
+      startTime: undefined,
+      finishTime: undefined
+    });
+    expect(event).toMatchObject({ atIso: '2026-12-20T18:34:50.000Z', ok: false, details: { status: 'QUEUED' } });
+  });
+
+  it('ignores a status it does not know', () => {
+    expect(buildEventFromMessage({ ...finished, status: 'STATUS_UNKNOWN' })).toBeNull();
   });
 
   it('ignores a build no trigger started, such as a functions deploy', () => {
@@ -62,5 +90,28 @@ describe('buildEventFromMessage', () => {
   it('keeps a build without commit or times', () => {
     const event = buildEventFromMessage({ id: 'b2', status: 'TIMEOUT', buildTriggerId: 'trigger-1' });
     expect(event).toMatchObject({ imageVersion: null, ok: false, details: { durationMs: null, logUrl: null } });
+  });
+});
+
+describe('shouldReplaceBuild', () => {
+  it('writes the first status of a build', () => {
+    expect(shouldReplaceBuild(undefined, 'QUEUED')).toBe(true);
+  });
+
+  it('moves a build forward', () => {
+    expect(shouldReplaceBuild('QUEUED', 'WORKING')).toBe(true);
+    expect(shouldReplaceBuild('WORKING', 'SUCCESS')).toBe(true);
+    expect(shouldReplaceBuild('QUEUED', 'FAILURE')).toBe(true);
+  });
+
+  it('never moves a build back when messages arrive out of order', () => {
+    expect(shouldReplaceBuild('SUCCESS', 'WORKING')).toBe(false);
+    expect(shouldReplaceBuild('FAILURE', 'QUEUED')).toBe(false);
+    expect(shouldReplaceBuild('WORKING', 'QUEUED')).toBe(false);
+  });
+
+  it('rewrites a redelivered status', () => {
+    expect(shouldReplaceBuild('SUCCESS', 'SUCCESS')).toBe(true);
+    expect(shouldReplaceBuild('WORKING', 'WORKING')).toBe(true);
   });
 });

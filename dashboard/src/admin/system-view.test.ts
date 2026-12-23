@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemEvent } from '../../../functions/src/system/api.js';
-import { describeEvent, filterEvents, scrapeWarning, shortVersion } from './system-view.js';
+import { describeEvent, eventState, filterEvents, scrapeWarning, shortVersion } from './system-view.js';
 
 const okScrape = {
   status: 'ok' as const,
@@ -36,6 +36,32 @@ const scrape: SystemEvent = {
   details: { startedAtIso: '2026-12-21T04:00:00.000Z', durationMs: 134_000, results: { isracard_main: okScrape } }
 };
 
+const now = new Date('2026-12-21T12:00:00.000Z');
+
+const running: SystemEvent = {
+  ...build,
+  atIso: '2026-12-21T11:55:00.000Z',
+  ok: false,
+  details: { ...build.details, status: 'WORKING', durationMs: null, steps: [{ id: 'test', status: 'WORKING' }], error: null }
+};
+
+describe('eventState', () => {
+  it('follows ok for finished events', () => {
+    expect(eventState(build, now)).toBe('ok');
+    expect(eventState({ ...scrape, ok: false }, now)).toBe('failed');
+  });
+
+  it('shows a queued or running release as running', () => {
+    expect(eventState(running, now)).toBe('running');
+    expect(eventState({ ...running, details: { ...running.details, status: 'QUEUED' } }, now)).toBe('running');
+  });
+
+  it('gives up on a release running longer than the pipeline timeout', () => {
+    expect(eventState({ ...running, atIso: '2026-12-21T11:30:00.000Z' }, now)).toBe('running');
+    expect(eventState({ ...running, atIso: '2026-12-21T11:29:00.000Z' }, now)).toBe('unknown');
+  });
+});
+
 describe('filterEvents', () => {
   it('keeps all, or one kind', () => {
     expect(filterEvents([build, start, scrape], 'all')).toHaveLength(3);
@@ -52,12 +78,12 @@ describe('shortVersion', () => {
 
 describe('describeEvent', () => {
   it('describes a passed release recorded before steps were kept', () => {
-    expect(describeEvent(build)).toBe('Tests passed, image pushed · 6m 30s');
+    expect(describeEvent(build, now)).toBe('Tests passed, image pushed · 6m 30s');
   });
 
   it('names the failed step of a release recorded before steps were kept', () => {
     const failed: SystemEvent = { ...build, ok: false, details: { ...build.details, status: 'FAILURE', failedStep: 'build' } };
-    expect(describeEvent(failed)).toBe('FAILURE at step "build"; no image pushed · 6m 30s');
+    expect(describeEvent(failed, now)).toBe('FAILURE at step "build"; no image pushed · 6m 30s');
   });
 
   const steps = (test: string, image: string, deploy: string) => [
@@ -68,7 +94,7 @@ describe('describeEvent', () => {
 
   it('lists what each step of a release did', () => {
     const passed: SystemEvent = { ...build, details: { ...build.details, steps: steps('SUCCESS', 'SUCCESS', 'SUCCESS'), error: null } };
-    expect(describeEvent(passed)).toBe('Tests passed · image built · deployed to Firebase · image pushed · 6m 30s');
+    expect(describeEvent(passed, now)).toBe('Tests passed · image built · deployed to Firebase · image pushed · 6m 30s');
   });
 
   it('shows where a release failed, and why', () => {
@@ -77,7 +103,7 @@ describe('describeEvent', () => {
       ok: false,
       details: { ...build.details, status: 'FAILURE', failedStep: 'deploy', steps: steps('SUCCESS', 'SUCCESS', 'FAILURE'), error: 'step exited with status 1' }
     };
-    expect(describeEvent(failed)).toBe('Tests passed · image built · Firebase deploy failed · image not pushed · step exited with status 1 · 6m 30s');
+    expect(describeEvent(failed, now)).toBe('Tests passed · image built · Firebase deploy failed · image not pushed · step exited with status 1 · 6m 30s');
   });
 
   it('skips steps that never ran, and names a release stopped as a whole', () => {
@@ -86,15 +112,26 @@ describe('describeEvent', () => {
       ok: false,
       details: { ...build.details, status: 'CANCELLED', failedStep: null, steps: steps('SUCCESS', 'CANCELLED', 'QUEUED'), error: null }
     };
-    expect(describeEvent(stopped)).toBe('Tests passed · cancelled · image not pushed · 6m 30s');
+    expect(describeEvent(stopped, now)).toBe('Tests passed · cancelled · image not pushed · 6m 30s');
+  });
+
+  it('describes a queued or running release', () => {
+    expect(describeEvent(running, now)).toBe('Running…');
+    expect(describeEvent({ ...running, details: { ...running.details, status: 'QUEUED' } }, now)).toBe('Queued…');
+  });
+
+  it('says when a running release never reported a result', () => {
+    expect(describeEvent({ ...running, atIso: '2026-12-21T11:00:00.000Z' }, now)).toBe(
+      'Still working after 30 minutes; no result received, see the log'
+    );
   });
 
   it('describes a container start', () => {
-    expect(describeEvent(start)).toBe('Scraper container started on the NAS');
+    expect(describeEvent(start, now)).toBe('Scraper container started on the NAS');
   });
 
   it('sums a successful scrape', () => {
-    expect(describeEvent(scrape)).toBe('3 accounts · 27 new/updated · 2m 14s');
+    expect(describeEvent(scrape, now)).toBe('3 accounts · 27 new/updated · 2m 14s');
   });
 
   it('lists failed configs of a scrape', () => {
@@ -103,20 +140,20 @@ describe('describeEvent', () => {
       ok: false,
       details: { ...scrape.details, results: { isracard_main: okScrape, max_card: { status: 'error', message: 'Login failed' } } }
     };
-    expect(describeEvent(failed)).toBe('max_card: Login failed');
+    expect(describeEvent(failed, now)).toBe('max_card: Login failed');
   });
 
   it('marks manual and scheduled scrapes, not cron ones', () => {
     const at = (trigger: 'http' | 'manual' | 'schedule'): SystemEvent =>
       ({ ...scrape, details: { ...scrape.details, trigger } }) as SystemEvent;
-    expect(describeEvent(at('manual'))).toBe('3 accounts · 27 new/updated · 2m 14s · manual');
-    expect(describeEvent(at('schedule'))).toMatch(/ · scheduled$/);
-    expect(describeEvent(at('http'))).toBe('3 accounts · 27 new/updated · 2m 14s');
+    expect(describeEvent(at('manual'), now)).toBe('3 accounts · 27 new/updated · 2m 14s · manual');
+    expect(describeEvent(at('schedule'), now)).toMatch(/ · scheduled$/);
+    expect(describeEvent(at('http'), now)).toBe('3 accounts · 27 new/updated · 2m 14s');
   });
 
   it('shows a run that failed before any config', () => {
     const failed: SystemEvent = { ...scrape, ok: false, details: { ...scrape.details, results: {}, error: 'Secret not found' } };
-    expect(describeEvent(failed)).toBe('Failed: Secret not found');
+    expect(describeEvent(failed, now)).toBe('Failed: Secret not found');
   });
 });
 
