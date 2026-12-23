@@ -6,10 +6,9 @@ import '../setup.js';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { RequestError } from '../admin-access.js';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
-import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc } from './api.js';
+import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
 import { writeUpdates } from './write-updates.js';
 import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
@@ -25,7 +24,6 @@ import {
 } from './names.js';
 
 const TRANSACTIONS = 'transactions';
-const NOT_FOUND = 5;
 
 const nameMapRef = (db: Firestore) => db.collection(NAME_MAP_COLLECTION).doc(NAME_MAP_DOC);
 const namesOf = (data: unknown): NameMap => (data as NameMapDoc | undefined)?.names ?? {};
@@ -148,18 +146,16 @@ async function categorizeAndRecord(
   }
 }
 
-/** Admin-only: the row's dropdown sets that transaction's category manually; nothing else changes. */
-export const setCategory = adminCallable(async (data, callerUid): Promise<void> => {
-  const { transactionId, category } = parseSetCategory(data);
-  try {
-    await getFirestore().collection(TRANSACTIONS).doc(transactionId).update({ classification: manualClassification(category) });
-  } catch (error) {
-    if ((error as { code?: number }).code === NOT_FOUND) {
-      throw new RequestError('not-found', 'The transaction no longer exists.');
-    }
-    throw error;
-  }
-  logger.info('Category set manually', { transactionId, category, callerUid });
+/**
+ * Admin-only: sets the selected transactions to one category manually; nothing else
+ * changes. Categorizing skips them afterwards unless asked to reset them.
+ */
+export const setCategory = adminCallable(async (data, callerUid): Promise<SetCategoryResponse> => {
+  const { transactionIds, category } = parseSetCategory(data);
+  const classification = manualClassification(category);
+  const updated = await writeUpdates(getFirestore(), transactionIds.map((id) => ({ id, classification })));
+  logger.info('Category set manually', { selected: transactionIds.length, updated, category, callerUid });
+  return { updated };
 });
 
 // A first run asks about every name (hundreds): batches of 25, four at a time.

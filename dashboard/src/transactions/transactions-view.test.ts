@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
-import { clickSelection, describeRun, EMPTY_FILTERS, filterTransactions, NEEDS_CATEGORY, NOT_CATEGORIZED, resetManualQuestion } from './transactions-view.js';
+import { clickSelection, describeRun, describeSetCategory, EMPTY_FILTERS, filterTransactions, NEEDS_CATEGORY, NOT_CATEGORIZED, resetManualQuestion } from './transactions-view.js';
 
 function tx(id: string, description: string, classification?: Classification): HomeTransaction {
   return { id, description, memo: '', accountId: 'cal_1', classification } as HomeTransaction;
@@ -66,5 +66,12 @@ describe('clickSelection', () => {
   it('acts as a plain click when the last row clicked is not shown', () => {
     expect(clickSelection(ids, new Set(), 'c', undefined, true)).toEqual({ ids: ['c'], on: true });
     expect(clickSelection(ids, new Set(['c']), 'c', 'gone', true)).toEqual({ ids: ['c'], on: false });
+  });
+});
+
+describe('describeSetCategory', () => {
+  it('names how many were set, and to what', () => {
+    expect(describeSetCategory(12, 'groceries')).toBe('12 transactions set to Groceries.');
+    expect(describeSetCategory(1, 'restaurants')).toBe('1 transaction set to Restaurants.');
   });
 });

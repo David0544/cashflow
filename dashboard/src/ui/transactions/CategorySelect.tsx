@@ -4,13 +4,15 @@ interface Props {
   value: Category | null | undefined;
   onChange: (category: Category) => void;
   disabled?: boolean;
+  /** Shown while there is no category; not choosable back. */
+  placeholder?: string;
 }
 
-/** A dropdown of the fixed categories; "—" while there is none, not choosable back. */
-export function CategorySelect({ value, onChange, disabled }: Props) {
+/** A dropdown of the fixed categories. */
+export function CategorySelect({ value, onChange, disabled, placeholder = '—' }: Props) {
   return (
     <select value={value ?? ''} disabled={disabled} onChange={(event) => event.target.value && onChange(event.target.value as Category)}>
-      {!value && <option value="">—</option>}
+      {!value && <option value="">{placeholder}</option>}
       {CATEGORIES.map((category) => (
         <option key={category} value={category}>
           {CATEGORY_LABELS[category]}

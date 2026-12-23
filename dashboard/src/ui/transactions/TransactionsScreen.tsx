@@ -14,18 +14,18 @@ import {
 } from '../../transactions/transactions-view.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
-import { CategorySelect } from './CategorySelect.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
+import { SelectionActions } from './SelectionActions.js';
 
 /**
- * Transactions tab (ADR-013): every transaction with its category, for admins and
- * viewers. Admins set a transaction's category manually with the dropdown, and
- * categorize selected rows from the name map. A click on a row selects it (shift-click
- * selects a block); selected rows are highlighted.
+ * Transactions tab (ADR-013): every transaction with its category (read-only), for
+ * admins and viewers. Admins select rows (a click selects one, shift-click a block;
+ * selected rows are highlighted) and act on them in SelectionActions: set one category
+ * manually, or categorize them from the name map.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions();
-  const { range, setRange, all, transactions, accounts, selected, saving, running, error, message } = data;
+  const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [question, setQuestion] = useState<string>();
   const labelOf = accountLabels(accounts);
@@ -98,24 +98,18 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
             ))}
           </select>
         </label>
-        {isAdmin && (
-          <div className="actions start">
-            <button
-              disabled={running || selected.size === 0}
-              title="Categorize the selected rows as if new, from the name map; names not in it go to the AI"
-              onClick={categorize}
-            >
-              {running ? 'Categorizing…' : `Categorize selected (${selected.size})`}
-            </button>
-            <button disabled={rows.length === 0} title="Select every row shown" onClick={() => data.select(rowIds, true)}>
-              Select all
-            </button>
-            <button disabled={selected.size === 0} title="Clear the selection, including rows not shown now" onClick={() => data.select([...selected], false)}>
-              Clear
-            </button>
-          </div>
-        )}
       </div>
+      {isAdmin && (
+        <SelectionActions
+          selectedCount={selected.size}
+          shownCount={rows.length}
+          busy={busy}
+          onSetCategory={(category) => void data.setCategory(category)}
+          onCategorize={categorize}
+          onSelectAll={() => data.select(rowIds, true)}
+          onClear={() => data.select([...selected], false)}
+        />
+      )}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
 
@@ -154,9 +148,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                   <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
                   <td className="tx-account muted">{labelOf(tx.accountId)}</td>
                   <td className="tx-category">
-                    {isAdmin ? (
-                      <CategorySelect value={shown?.category} disabled={saving.has(tx.id)} onChange={(category) => void data.setCategory(tx.id, category)} />
-                    ) : shown?.category ? (
+                    {shown?.category ? (
                       CATEGORY_LABELS[shown.category]
                     ) : (
                       <span className="muted">{shown ? 'Needs category' : '—'}</span>

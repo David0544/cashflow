@@ -16,31 +16,35 @@ function isTransactionId(value: unknown): value is string {
   return typeof value === 'string' && value !== '' && value.length <= 200 && !value.includes('/');
 }
 
-/** Validates a setCategory request. */
-export function parseSetCategory(data: unknown): SetCategoryRequest {
-  const { transactionId, category } = (data ?? {}) as Record<string, unknown>;
-  if (!isTransactionId(transactionId)) {
-    invalid('transactionId is not a valid transaction.');
-  }
-  if (!isCategory(category)) {
-    invalid('Unknown category.');
-  }
-  return { transactionId, category };
-}
-
-/** Validates a categorizeSelected request: 1 to MAX_SELECTED ids, repeats dropped. */
-export function parseCategorizeSelected(data: unknown): CategorizeSelectedRequest {
-  const { transactionIds: ids, resetManual } = (data ?? {}) as Record<string, unknown>;
+/** Validates selected transaction ids: 1 to MAX_SELECTED, repeats dropped. */
+function parseIds(ids: unknown): string[] {
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_SELECTED) {
     invalid(`Select 1 to ${MAX_SELECTED} transactions.`);
   }
   if (!ids.every(isTransactionId)) {
     invalid('A transaction id is not valid.');
   }
+  return [...new Set(ids)];
+}
+
+/** Validates a setCategory request: the selected ids and a known category. */
+export function parseSetCategory(data: unknown): SetCategoryRequest {
+  const { transactionIds, category } = (data ?? {}) as Record<string, unknown>;
+  const ids = parseIds(transactionIds);
+  if (!isCategory(category)) {
+    invalid('Unknown category.');
+  }
+  return { transactionIds: ids, category };
+}
+
+/** Validates a categorizeSelected request: 1 to MAX_SELECTED ids, repeats dropped. */
+export function parseCategorizeSelected(data: unknown): CategorizeSelectedRequest {
+  const { transactionIds, resetManual } = (data ?? {}) as Record<string, unknown>;
+  const ids = parseIds(transactionIds);
   if (typeof resetManual !== 'boolean') {
     invalid('resetManual must be true or false.');
   }
-  return { transactionIds: [...new Set(ids)], resetManual };
+  return { transactionIds: ids, resetManual };
 }
 
 export interface CategorizeRun {

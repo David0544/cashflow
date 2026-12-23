@@ -5,13 +5,14 @@ import {
   CATEGORIZATION_FUNCTIONS,
   type CategorizeResponse,
   type CategorizeSelectedRequest,
-  type SetCategoryRequest
+  type SetCategoryRequest,
+  type SetCategoryResponse
 } from '../../../functions/src/categorization/api.js';
 import { functions } from '../firebase/app.js';
 
-/** The row's dropdown: sets that transaction's category manually. */
-export async function setCategory(request: SetCategoryRequest): Promise<void> {
-  await httpsCallable<SetCategoryRequest, void>(functions, CATEGORIZATION_FUNCTIONS.setCategory)(request);
+/** Sets the selected transactions to one category manually. */
+export async function setCategory(request: SetCategoryRequest): Promise<SetCategoryResponse> {
+  return (await httpsCallable<SetCategoryRequest, SetCategoryResponse>(functions, CATEGORIZATION_FUNCTIONS.setCategory)(request)).data;
 }
 
 /** Categorizes the selected transactions as if new; unknown names go to the model. */

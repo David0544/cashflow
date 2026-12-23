@@ -103,6 +103,11 @@ export function runParts(run: RunCounts): string[] {
   return parts;
 }
 
+/** The result line after "Set category". */
+export function describeSetCategory(updated: number, category: Category): string {
+  return `${plural(updated, 'transaction')} set to ${CATEGORY_LABELS[category]}.`;
+}
+
 /** The result line after "Categorize selected". */
 export function describeRun(result: RunCounts & { fromMap: number; fromAi: number; failedNames: number }): string {
   const [sources, ...rest] = runParts(result);

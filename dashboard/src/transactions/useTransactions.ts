@@ -5,7 +5,10 @@ import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
 import { isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
 import * as service from './transactions-service.js';
-import { describeRun } from './transactions-view.js';
+import { describeRun, describeSetCategory } from './transactions-view.js';
+
+/** The actions on the selected rows; more can be added here. */
+export type SelectionAction = 'setCategory' | 'categorize';
 
 /**
  * The Transactions tab's state: every transaction (a selection can span date ranges),
@@ -17,8 +20,8 @@ export function useTransactions() {
   const [all, setAll] = useState<HomeTransaction[]>();
   const [accounts, setAccounts] = useState<HomeAccount[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [saving, setSaving] = useState<Set<string>>(new Set());
-  const [running, setRunning] = useState(false);
+  // The action on the selected rows now running, if any; one runs at a time.
+  const [busy, setBusy] = useState<SelectionAction>();
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
 
@@ -35,35 +38,25 @@ export function useTransactions() {
 
   const { startIso, endIso } = rangeBounds(isValidRange(range) ? range : monthRange(new Date()));
 
-  const setCategory = async (transactionId: string, category: Category) => {
-    setSaving((current) => new Set(current).add(transactionId));
+  // Runs an action on the selected rows; it returns the result line to show.
+  const runAction = async (action: SelectionAction, run: (ids: string[]) => Promise<string>) => {
+    setBusy(action);
     setError(undefined);
     setMessage(undefined);
     try {
-      await service.setCategory({ transactionId, category });
+      setMessage(await run([...selected]));
     } catch (caught) {
       setError(describeCallError(caught));
     } finally {
-      setSaving((current) => {
-        const next = new Set(current);
-        next.delete(transactionId);
-        return next;
-      });
+      setBusy(undefined);
     }
   };
 
-  const categorizeSelected = async (resetManual: boolean) => {
-    setRunning(true);
-    setError(undefined);
-    setMessage(undefined);
-    try {
-      setMessage(describeRun(await service.categorizeSelected({ transactionIds: [...selected], resetManual })));
-    } catch (caught) {
-      setError(describeCallError(caught));
-    } finally {
-      setRunning(false);
-    }
-  };
+  const setCategory = (category: Category) =>
+    runAction('setCategory', async (transactionIds) => describeSetCategory((await service.setCategory({ transactionIds, category })).updated, category));
+
+  const categorizeSelected = (resetManual: boolean) =>
+    runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual })));
 
   return {
     range,
@@ -72,8 +65,7 @@ export function useTransactions() {
     transactions: all?.filter((tx) => tx.date >= startIso && tx.date < endIso),
     accounts,
     selected,
-    saving,
-    running,
+    busy,
     error,
     message,
     select: (ids: readonly string[], on: boolean) =>

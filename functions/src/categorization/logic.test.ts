@@ -3,15 +3,19 @@ import { RequestError } from '../admin-access.js';
 import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
-  it('accepts a transaction id and a known category', () => {
-    expect(parseSetCategory({ transactionId: 'cal_1_abc', category: 'groceries' })).toEqual({ transactionId: 'cal_1_abc', category: 'groceries' });
+  it('accepts selected ids and a known category, and drops repeats', () => {
+    expect(parseSetCategory({ transactionIds: ['cal_1_abc', 'b', 'b'], category: 'groceries' })).toEqual({
+      transactionIds: ['cal_1_abc', 'b'],
+      category: 'groceries'
+    });
   });
 
   it.each([
     ['no data', undefined],
-    ['an id with a slash', { transactionId: 'a/b', category: 'groceries' }],
-    ['an unknown category', { transactionId: 'a', category: 'food' }],
-    ['no category', { transactionId: 'a', category: null }]
+    ['no ids', { transactionIds: [], category: 'groceries' }],
+    ['an id with a slash', { transactionIds: ['a/b'], category: 'groceries' }],
+    ['an unknown category', { transactionIds: ['a'], category: 'food' }],
+    ['no category', { transactionIds: ['a'], category: null }]
   ])('rejects %s', (_, data) => {
     expect(() => parseSetCategory(data)).toThrow(RequestError);
   });

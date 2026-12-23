@@ -48,12 +48,18 @@ export interface Classification {
   byUser: boolean;
 }
 
+/** Selected transactions to set to one category manually (byUser). */
 export interface SetCategoryRequest {
-  transactionId: string;
+  transactionIds: string[];
   category: Category;
 }
 
-/** Most transactions one categorizeSelected call takes (a whole history fits). */
+export interface SetCategoryResponse {
+  /** Transactions written; ones deleted meanwhile (stale pending rows) are skipped. */
+  updated: number;
+}
+
+/** Most transactions one setCategory or categorizeSelected call takes (a whole history fits). */
 export const MAX_SELECTED = 10_000;
 
 /**

@@ -328,6 +328,25 @@ tr.needs-category {
   background: #fff4d6;
 }
 
+/* Transactions tab, admins: the actions on the selected rows. */
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  border: 1px solid #e3e6ea;
+  border-radius: 8px;
+}
+
+.selection-actions .action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 /* Transactions tab, admins: a click on a row selects it. */
 tr.selectable {
   cursor: pointer;
