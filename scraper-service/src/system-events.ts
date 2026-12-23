@@ -3,7 +3,7 @@ import type { FirestoreSystemEventDoc, ScrapeConfigResult, ScrapeTrigger } from 
 
 /**
  * Git commit this image was built from. Cloud Build passes it as a Docker build argument
- * (scraper-service/cloudbuild.yaml); null for local runs.
+ * (cloudbuild.yaml); null for local runs.
  */
 export function readImageVersion(env: Record<string, string | undefined>): string | null {
   return env.IMAGE_VERSION?.trim() || null;

@@ -46,7 +46,7 @@ export function describeEvent(event: SystemEvent): string {
   }
 }
 
-// What each pipeline step did (scraper-service/cloudbuild.yaml): when it passed, and when it failed.
+// What each pipeline step did (cloudbuild.yaml): when it passed, and when it failed.
 const STEP_TEXT: Record<string, [passed: string, failed: string]> = {
   test: ['tests passed', 'tests failed'],
   build: ['image built', 'image build failed'],

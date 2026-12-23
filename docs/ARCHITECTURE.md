@@ -19,7 +19,7 @@ Personal finance dashboard: bank and card transactions are scraped on a home NAS
                        └──────────────────────┘  └────────────────────────────────────────┘
 ```
 
-Each push to `main` runs one Cloud Build pipeline (`scraper-service/cloudbuild.yaml`): tests, the scraper image, then a Firebase deploy of functions, hosting, Firestore rules and indexes (ADR-014). The NAS picks up the image at its next daily update.
+Each push to `main` runs one Cloud Build pipeline (`cloudbuild.yaml`): tests, the scraper image, then a Firebase deploy of functions, hosting, Firestore rules and indexes (ADR-014). The NAS picks up the image at its next daily update.
 
 The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
 
