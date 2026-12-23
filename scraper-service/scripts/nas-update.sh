@@ -35,7 +35,7 @@ start_container() {
   # -p 127.0.0.1:8090:8080  reachable only from the NAS itself, on port 8090
   # --memory 2g             cap for Chromium during scrapes
   # -v ...:ro               the key, read-only, at the path the app expects
-  # -v .../device-trust     device trust files (ADR-017), written by hapoalim-trust.js
+  # -v .../device-trust     device trust files (ADR-017), written by the scraper
   # -e ...                  tell the Google libraries where the key and project are
   docker run -d --name "$NAME" --restart unless-stopped \
     -p 127.0.0.1:8090:8080 \

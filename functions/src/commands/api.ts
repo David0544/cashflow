@@ -40,8 +40,36 @@ export interface ScrapeCommandDoc {
   error: string | null;
 }
 
+/** Where a running trust command is (ADR-017). */
+export type TrustStep = 'logging-in' | 'waiting-for-code' | 'checking-code';
+
+/** Logs in to one account's bank with an SMS code the admin types, and saves the device trust (ADR-017). */
+export interface TrustCommandDoc {
+  type: 'trust';
+  /** The one account whose bank should trust the NAS. */
+  accountIds: string[];
+  source: 'manual';
+  requestedBy: string;
+  requestedAtIso: string;
+  status: CommandStatus;
+  startedAtIso: string | null;
+  finishedAtIso: string | null;
+  expiresAtIso: string;
+  /** Null until the scraper starts, and again once it ends. */
+  step: TrustStep | null;
+  /** The SMS code the admin typed; the scraper clears it the moment it reads it. */
+  code: string | null;
+  /** True when the bank refused the last code, so the dashboard asks for a new one. */
+  codeRefused: boolean;
+  error: string | null;
+}
+
+export type CommandDoc = ScrapeCommandDoc | TrustCommandDoc;
+
 /** A command as the dashboard reads it: the stored fields plus the document id. */
 export type ScrapeCommand = ScrapeCommandDoc & { id: string };
+export type TrustCommand = TrustCommandDoc & { id: string };
+export type Command = CommandDoc & { id: string };
 
 export interface RequestScrapeRequest {
   /** The account to scrape; absent for Scrape all. */
@@ -56,6 +84,31 @@ export type RequestScrapeResponse =
   /** The account was scraped successfully within FRESH_MINUTES. */
   | { outcome: 'fresh'; lastSuccessAtIso: string };
 
+/**
+ * Banks whose scrapes need a device trust, renewed from the dashboard with an SMS code
+ * (ADR-017). The scraper has the login for each (TRUST_LOGINS); keep both in step.
+ */
+export const DEVICE_TRUST_COMPANIES: readonly string[] = ['hapoalim'];
+
+/** How long the scraper waits for the admin to type the SMS code, per code, before giving up. */
+export const TRUST_CODE_WAIT_MINUTES = 5;
+
+export interface RequestTrustRequest {
+  accountId: string;
+}
+
+export type RequestTrustResponse =
+  | { outcome: 'queued'; commandId: string }
+  /** A trust for this account is already waiting or running. */
+  | { outcome: 'busy'; commandId: string };
+
+export interface SubmitTrustCodeRequest {
+  commandId: string;
+  code: string;
+}
+
 export const COMMAND_FUNCTIONS = {
-  requestScrape: 'requestScrape'
+  requestScrape: 'requestScrape',
+  requestTrust: 'requestTrust',
+  submitTrustCode: 'submitTrustCode'
 } as const;

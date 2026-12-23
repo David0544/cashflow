@@ -77,11 +77,11 @@ Composite indexes (`firestore.indexes.json`): `kind` + `atIso` desc (latest cont
 
 ### `commands`
 
-Work for the scraper on the NAS, which the cloud cannot call (ADR-011). Functions create commands (`requestScrape` for Scrape now / Scrape all, `scheduledScrape` daily on days 1–5, then every 3 days); the scraper listens to `status == 'pending'`, claims one at a time in a transaction, runs it, and writes the outcome. Admins' browsers read the collection live (`firestore.rules`) to show progress; nothing else reads or writes it. Kept forever (a few documents a week). Types: `FirestoreScrapeCommandDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/commands/api.ts`).
+Work for the scraper on the NAS, which the cloud cannot call (ADR-011). Functions create commands (`requestScrape` for Scrape now / Scrape all, `scheduledScrape` daily on days 1–5, then every 3 days, `requestTrust` for Trust device, ADR-017); the scraper listens to `status == 'pending'`, claims one at a time in a transaction, runs it, and writes the outcome. Admins' browsers read the collection live (`firestore.rules`) to show progress; nothing else reads or writes it. Kept forever (a few documents a week). Types: `FirestoreScrapeCommandDoc` and `FirestoreTrustCommandDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/commands/api.ts`).
 
 **Document ID** — auto ID.
 
-* `type` (`scrape`; more kinds can join with their own fields)
+* `type` (`scrape` | `trust`); the fields below are a scrape's, and a trust's follow the list
 * `accountIds` (string[] | null): accounts to scrape; null for all
 * `source` (`manual` | `schedule`), `requestedBy` (admin uid | null), `requestedAtIso`
 * `status`: `pending` → `running` → `done` | `failed`; or `pending` → `expired`. `done` means the command ran: per-account failures are in `results`. `failed` means the run failed as a whole (`error`)
@@ -92,6 +92,14 @@ Work for the scraper on the NAS, which the cloud cannot call (ADR-011). Function
 * `skipped` (string[] | null), `error` (string | null)
 
 A container that stops mid-command (image update, crash, reboot) leaves it `running`; the next container start returns it to `pending`, so it runs again.
+
+A **trust** command (ADR-017) renews one account's device trust: `accountIds` holds that one account, `source` is `manual`, `expiresAtIso` is set (10 minutes), and instead of `results`, `skipFreshWithinMs` and `skipped` it has:
+
+* `step` (`logging-in` → `waiting-for-code` → `checking-code` | null): where the running trust is; null before it starts and after it ends
+* `code` (string | null): the SMS code an admin typed, written by `submitTrustCode`; the scraper clears it the moment it reads it
+* `codeRefused` (boolean): the bank refused the last code, so the dashboard asks for a new one
+
+An interrupted trust is not run again (that would send an unasked SMS): the next container start marks it `failed`.
 
 ### `scrape_state`
 

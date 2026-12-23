@@ -11,8 +11,13 @@ import {
   recordSystemEvent,
   requeueInterruptedCommands,
   updateCommand,
+  waitForTrustCode,
   watchPendingCommands
 } from './firestore.js';
+import { saveDeviceTrust, trustFilePath } from './device-trust.js';
+import { loginWithSmsCode } from './sms-login.js';
+import { CODE_WAIT_MINUTES, runTrust } from './trust-command.js';
+import { TRUST_SITES } from './trust-sites.js';
 import { runScrape, type RunScrapeOutcome, type ScrapeSelection } from './run-scrape.js';
 import { readScrapeWindowConfig } from './scrape-window.js';
 import { scrapeAccount } from './scraper.js';
@@ -89,10 +94,35 @@ app.post('/run-scrape', async (_req, res) => {
   }
 });
 
+/**
+ * Renews an account's device trust with the SMS code the admin types in the dashboard
+ * (ADR-017). Under the scrape lock, so the bank never sees a scrape log in meanwhile.
+ */
+function trustDevice(commandId: string, accountId: string): Promise<void> {
+  return exclusive(() =>
+    runTrust(accountId, {
+      loadAccountConfigs,
+      sites: TRUST_SITES,
+      login: (site, credentials, askCode) =>
+        loginWithSmsCode(site, credentials, askCode, (message) => console.log(`Trust ${accountId}: ${message}`)),
+      saveTrust: async (companyId, trust) => {
+        const path = trustFilePath(companyId, process.env.DEVICE_TRUST_DIR);
+        if (!path) {
+          throw new Error('DEVICE_TRUST_DIR is not set');
+        }
+        await saveDeviceTrust(path, trust);
+      },
+      setStep: (step, codeRefused) => updateCommand(commandId, { step, codeRefused }),
+      waitForCode: () => waitForTrustCode(commandId, CODE_WAIT_MINUTES * 60_000)
+    })
+  );
+}
+
 const commandRunner = createCommandRunner({
   claim: (id) => claimCommand(id, new Date()),
   update: updateCommand,
   scrape: scrapeAndRecord,
+  trust: trustDevice,
   now: () => new Date()
 });
 
@@ -102,7 +132,7 @@ const commandRunner = createCommandRunner({
  * policy (`unless-stopped`) starts a fresh container that listens again.
  */
 async function listenForCommands(): Promise<void> {
-  const requeued = await requeueInterruptedCommands();
+  const requeued = await requeueInterruptedCommands(new Date());
   if (requeued > 0) {
     console.log(`Requeued ${requeued} interrupted command(s)`);
   }

@@ -1,6 +1,6 @@
 import {
   FirestoreAccountDoc,
-  FirestoreScrapeCommandDoc,
+  FirestoreCommandDoc,
   FirestoreScrapeStateDoc,
   FirestoreSystemEventDoc,
   FirestoreTransactionDoc,
@@ -9,6 +9,7 @@ import {
 } from '@finance-lab/shared';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { DocumentReference, FieldValue, getFirestore } from 'firebase-admin/firestore';
+import type { CommandUpdate } from './command-runner.js';
 import { planPendingCleanup } from './pending-cleanup.js';
 import { pendingCleanupFrom } from './scrape-window.js';
 import type { ScrapedAccount } from './scraper.js';
@@ -223,11 +224,11 @@ export function watchPendingCommands(onPending: (ids: string[]) => void, onError
 }
 
 /** Moves a pending command to running in a transaction; null when it is not pending any more. */
-export async function claimCommand(id: string, now: Date): Promise<FirestoreScrapeCommandDoc | null> {
+export async function claimCommand(id: string, now: Date): Promise<FirestoreCommandDoc | null> {
   const ref = commands.doc(id);
   return db.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
-    const data = doc.data() as FirestoreScrapeCommandDoc | undefined;
+    const data = doc.data() as FirestoreCommandDoc | undefined;
     if (!data || data.status !== 'pending') {
       return null;
     }
@@ -237,17 +238,57 @@ export async function claimCommand(id: string, now: Date): Promise<FirestoreScra
   });
 }
 
-export async function updateCommand(id: string, fields: Partial<FirestoreScrapeCommandDoc>): Promise<void> {
+export async function updateCommand(id: string, fields: CommandUpdate): Promise<void> {
   await commands.doc(id).update(fields);
+}
+
+/**
+ * Waits for the SMS code an admin types for a trust command (submitTrustCode stores it) and
+ * clears it from the document at once, so it stays in Firestore for about a second. Null
+ * when no code came within timeoutMs.
+ */
+export function waitForTrustCode(id: string, timeoutMs: number): Promise<string | null> {
+  const ref = commands.doc(id);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (outcome: () => void): void => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        unsubscribe();
+        outcome();
+      }
+    };
+    const timer = setTimeout(() => finish(() => resolve(null)), timeoutMs);
+    const unsubscribe = ref.onSnapshot((doc) => {
+      const code = doc.get('code');
+      if (typeof code === 'string' && code !== '') {
+        finish(() => ref.update({ code: null }).then(() => resolve(code), reject));
+      }
+    }, (err) => finish(() => reject(err)));
+  });
 }
 
 /**
  * Returns commands left running by a container that stopped mid-scrape (an image update,
  * a crash, a NAS reboot) to pending, so they run again. Only one scraper container
- * exists, so at startup nothing else can be running them.
+ * exists, so at startup nothing else can be running them. An interrupted trust fails
+ * instead: running it again would send an SMS nobody is waiting for (ADR-017).
  */
-export async function requeueInterruptedCommands(): Promise<number> {
+export async function requeueInterruptedCommands(now: Date): Promise<number> {
   const snapshot = await commands.where('status', '==', 'running').get();
-  await Promise.all(snapshot.docs.map((doc) => doc.ref.update({ status: 'pending', startedAtIso: null })));
+  await Promise.all(
+    snapshot.docs.map((doc) =>
+      doc.get('type') === 'trust'
+        ? doc.ref.update({
+            status: 'failed',
+            finishedAtIso: now.toISOString(),
+            step: null,
+            code: null,
+            error: 'The scraper restarted during the device trust; start it again'
+          })
+        : doc.ref.update({ status: 'pending', startedAtIso: null })
+    )
+  );
   return snapshot.size;
 }

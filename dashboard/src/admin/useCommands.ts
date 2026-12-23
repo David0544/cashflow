@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import type { ScrapeCommand } from '../../../functions/src/commands/api.js';
-import { describeRequestOutcome } from './commands-view.js';
-import { requestScrape, watchRecentCommands } from './commands-service.js';
+import type { Command } from '../../../functions/src/commands/api.js';
+import { describeRequestOutcome, describeTrustRequestOutcome } from './commands-view.js';
+import { requestScrape, requestTrust, submitTrustCode, watchRecentCommands } from './commands-service.js';
 import { describeCallError, describeListenError } from './users-view.js';
 
 // How often `now` advances, so "Waiting for the NAS…" turns into "didn't respond" on time.
 const CLOCK_TICK_MS = 30_000;
 
 /**
- * Live scrape commands for the Settings tab. `request` resolves to a message to show, or
- * undefined when the scrape was queued (its progress then shows from the live list).
+ * Live commands for the Settings tab. `request`, `requestTrust` and `submitCode` resolve to
+ * a message to show, or undefined when it went through (progress then shows from the live list).
  */
 export function useCommands() {
-  const [commands, setCommands] = useState<ScrapeCommand[]>();
+  const [commands, setCommands] = useState<Command[]>();
   const [error, setError] = useState<string>();
   const [now, setNow] = useState(() => new Date());
 
@@ -42,5 +42,22 @@ export function useCommands() {
     }
   }
 
-  return { commands, error, now, request };
+  async function trust(accountId: string): Promise<string | undefined> {
+    try {
+      return describeTrustRequestOutcome(await requestTrust({ accountId }));
+    } catch (caught) {
+      return describeCallError(caught);
+    }
+  }
+
+  async function submitCode(commandId: string, code: string): Promise<string | undefined> {
+    try {
+      await submitTrustCode({ commandId, code });
+      return undefined;
+    } catch (caught) {
+      return describeCallError(caught);
+    }
+  }
+
+  return { commands, error, now, request, trust, submitCode };
 }

@@ -48,11 +48,14 @@ The second line (scrape every 3 days; QNAP counts `*/3` from day 0, so days 3, 6
 
 Scrape by hand: Scrape now / Scrape all in the Settings tab, or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
 
-**Device trust for Bank Hapoalim (ADR-017).** Hapoalim sends an SMS code to an unknown device; scrapes restore a trust saved once by hand. Run this when adding a Hapoalim login, and again when its scrapes time out "waiting for redirect" at the login (reportedly about every 30 days):
+**Device trust (ADR-017).** Banks that send an SMS code to an unknown device (today Hapoalim; the list is `scraper-service/src/trust-sites.ts`) get a saved device trust that their scrapes restore. Renew it when adding such a login, and when its scrapes time out "waiting for redirect" at the login (reportedly about every 30 days):
 
-1. Once only: the folder, owned by the container's user (`docker exec cashflow-scraper id -u` prints its uid): `mkdir -p /share/cashflow-secrets/device-trust && chown <uid> /share/cashflow-secrets/device-trust && chmod 700 /share/cashflow-secrets/device-trust`. The container must mount it: `docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' cashflow-scraper` lists `/trust` (a container from before ADR-017 does not: `docker rm -f cashflow-scraper && sh nas-update.sh`).
-2. `docker exec -it cashflow-scraper node dist/hapoalim-trust.js` (add the account id if there are two Hapoalim logins). It logs in, the SMS arrives, type the code at `Enter the SMS code from Hapoalim:`. It ends with `Saved the device trust to /trust/hapoalim.json`.
-3. Scrape now in the Settings tab.
+1. Settings tab → the account's **Trust device** → the NAS logs in and the bank sends the SMS → type the code in the box that opens → "Trusted at …". A refused code asks for a new one (3 tries); the NAS waits 5 minutes for each code.
+2. Scrape now.
+
+Without the dashboard: `docker exec -it cashflow-scraper node dist/trust-device.js [accountId]` asks for the code in the terminal (the account id is needed only when several logins need a trust).
+
+Once only, before the first trust: the folder, owned by the container's user (`docker exec cashflow-scraper id -u` prints its uid): `mkdir -p /share/cashflow-secrets/device-trust && chown <uid> /share/cashflow-secrets/device-trust && chmod 700 /share/cashflow-secrets/device-trust`. The container must mount it: `docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' cashflow-scraper` lists `/trust` (a container from before ADR-017 does not: `docker rm -f cashflow-scraper && sh nas-update.sh`).
 
 ## Dashboard and Functions (Firebase)
 

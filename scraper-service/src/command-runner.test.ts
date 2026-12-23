@@ -1,6 +1,6 @@
-import type { FirestoreScrapeCommandDoc } from '@finance-lab/shared';
+import type { FirestoreScrapeCommandDoc, FirestoreTrustCommandDoc } from '@finance-lab/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { createCommandRunner, isExpired, type CommandRunnerDeps } from './command-runner.js';
+import { createCommandRunner, isExpired, type CommandRunnerDeps, type CommandUpdate } from './command-runner.js';
 import { createExclusive } from './exclusive.js';
 
 const NOW = new Date('2026-12-21T10:00:00.000Z');
@@ -24,14 +24,34 @@ function command(overrides: Partial<FirestoreScrapeCommandDoc> = {}): FirestoreS
   };
 }
 
+function trustCommand(overrides: Partial<FirestoreTrustCommandDoc> = {}): FirestoreTrustCommandDoc {
+  return {
+    type: 'trust',
+    accountIds: ['poalim'],
+    source: 'manual',
+    requestedBy: 'admin-uid',
+    requestedAtIso: '2026-12-21T09:59:00.000Z',
+    status: 'running',
+    startedAtIso: NOW.toISOString(),
+    finishedAtIso: null,
+    expiresAtIso: '2026-12-21T10:09:00.000Z',
+    step: 'logging-in',
+    code: null,
+    codeRefused: false,
+    error: null,
+    ...overrides
+  };
+}
+
 function deps(overrides: Partial<CommandRunnerDeps> = {}) {
-  const updates: Array<[string, Partial<FirestoreScrapeCommandDoc>]> = [];
+  const updates: Array<[string, CommandUpdate]> = [];
   const d: CommandRunnerDeps = {
     claim: vi.fn(async () => command()),
     update: vi.fn(async (id, fields) => {
       updates.push([id, fields]);
     }),
     scrape: vi.fn(async () => ({ results: { max_card: { status: 'error' as const, message: 'bad password' } }, skipped: [] })),
+    trust: vi.fn(async () => {}),
     now: () => NOW,
     ...overrides
   };
@@ -137,5 +157,48 @@ describe('createExclusive', () => {
     await expect(first).rejects.toThrow('a');
     await second;
     expect(events).toEqual(['a start', 'a end', 'b start', 'b end']);
+  });
+});
+
+describe('createCommandRunner with trust commands', () => {
+  it('renews the device trust of a trust command, without scraping, and ends its step', async () => {
+    const { d, updates } = deps({ claim: vi.fn(async () => trustCommand()) });
+    const runner = createCommandRunner(d);
+    runner.enqueue(['t1']);
+    await runner.idle();
+    expect(d.trust).toHaveBeenCalledWith('t1', 'poalim');
+    expect(d.scrape).not.toHaveBeenCalled();
+    expect(updates).toEqual([['t1', { status: 'done', finishedAtIso: NOW.toISOString(), step: null, code: null }]]);
+  });
+
+  it('marks a trust failed with the reason, and clears any code left', async () => {
+    const { d, updates } = deps({
+      claim: vi.fn(async () => trustCommand()),
+      trust: vi.fn(async () => Promise.reject(new Error('No SMS code was entered within 5 minutes')))
+    });
+    const runner = createCommandRunner(d);
+    runner.enqueue(['t1']);
+    await runner.idle();
+    expect(updates).toEqual([
+      [
+        't1',
+        {
+          status: 'failed',
+          finishedAtIso: NOW.toISOString(),
+          error: 'No SMS code was entered within 5 minutes',
+          step: null,
+          code: null
+        }
+      ]
+    ]);
+  });
+
+  it('expires a trust the NAS picked up too late, without logging in to the bank', async () => {
+    const { d, updates } = deps({ claim: vi.fn(async () => trustCommand({ expiresAtIso: '2026-12-21T09:00:00.000Z' })) });
+    const runner = createCommandRunner(d);
+    runner.enqueue(['t1']);
+    await runner.idle();
+    expect(d.trust).not.toHaveBeenCalled();
+    expect(updates[0][1]).toMatchObject({ status: 'expired' });
   });
 });

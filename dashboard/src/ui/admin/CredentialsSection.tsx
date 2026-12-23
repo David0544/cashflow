@@ -1,7 +1,7 @@
 import type { CredentialSummary } from '../../../../functions/src/credentials/api.js';
 import type { SystemEvent } from '../../../../functions/src/system/api.js';
 import { lastScrapeOf, REVEAL_SECONDS } from '../../admin/credentials-view.js';
-import { activeCommandFor, describeLastScrapeAll } from '../../admin/commands-view.js';
+import { activeCommandFor, describeLastScrapeAll, latestTrustFor } from '../../admin/commands-view.js';
 import type { useCommands } from '../../admin/useCommands.js';
 import { AddCredentialForm } from './AddCredentialForm.js';
 import { CredentialRow } from './CredentialRow.js';
@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * Settings tab's Account credentials section: the bank and card logins the scraper uses, Scrape all and
- * per-account Scrape now (followed live), and the add form.
+ * per-account Scrape now and Trust device (followed live), and the add form.
  */
 export function CredentialsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal, commands }: Props) {
   const lastScrapeAll = describeLastScrapeAll(commands.commands);
@@ -71,6 +71,9 @@ export function CredentialsSection({ accounts, events, error, pending, add, upda
                   activeCommand={activeCommandFor(commands.commands, account.id)}
                   now={commands.now}
                   onScrape={() => commands.request(account.id)}
+                  trustCommand={latestTrustFor(commands.commands, account.id)}
+                  onTrust={() => commands.trust(account.id)}
+                  onSubmitTrustCode={commands.submitCode}
                 />
               ))}
             </tbody>

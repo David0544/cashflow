@@ -38,7 +38,7 @@ COPY --from=build /workspace/shared/dist ./shared/dist
 COPY --from=build /workspace/scraper-service/dist ./scraper-service/dist
 
 # Device trust files of banks that ask for an SMS code on a new device (ADR-017); the NAS
-# mounts its folder here, and dist/hapoalim-trust.js writes them.
+# mounts its folder here; a trust command or dist/trust-device.js writes them.
 ENV DEVICE_TRUST_DIR=/trust
 
 USER pptruser

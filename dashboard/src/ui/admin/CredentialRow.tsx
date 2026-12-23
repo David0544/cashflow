@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { CredentialSummary } from '../../../../functions/src/credentials/api.js';
-import type { ScrapeCommand } from '../../../../functions/src/commands/api.js';
+import type { ScrapeCommand, TrustCommand } from '../../../../functions/src/commands/api.js';
 import {
   companyById,
   filledFields,
@@ -8,10 +8,11 @@ import {
   REVEAL_SECONDS,
   type LastScrape
 } from '../../admin/credentials-view.js';
-import { retryWarning } from '../../admin/commands-view.js';
+import { needsDeviceTrust, retryWarning } from '../../admin/commands-view.js';
 import { formatDateTime } from '../../format.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
 import { ScrapeButton } from './ScrapeButton.js';
+import { TrustDevice } from './TrustDevice.js';
 
 interface Props {
   account: CredentialSummary;
@@ -23,16 +24,22 @@ interface Props {
   activeCommand?: ScrapeCommand;
   now: Date;
   onScrape: () => Promise<string | undefined>;
+  /** The newest trust command, for a bank that needs a device trust (ADR-017). */
+  trustCommand?: TrustCommand;
+  onTrust: () => Promise<string | undefined>;
+  onSubmitTrustCode: (commandId: string, code: string) => Promise<string | undefined>;
 }
 
 /**
- * One account: name, bank, masked login, last scrape result with Scrape now, and
+ * One account: name, bank, masked login, last scrape result with Scrape now (and Trust
+ * device for a bank that sends SMS codes to unknown devices), and
  * Change login / Remove. Scrape now asks first when the last scrape failed.
  * Show fetches the full login and hides it again after REVEAL_SECONDS. Change login opens
  * a form under the row; empty fields keep their stored values.
  */
 export function CredentialRow(props: Props) {
   const { account, lastScrape, pending, onUpdateLogin, onRemove, onReveal, activeCommand, now, onScrape } = props;
+  const { trustCommand, onTrust, onSubmitTrustCode } = props;
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, string>>();
@@ -102,6 +109,9 @@ export function CredentialRow(props: Props) {
               onRequest={onScrape}
             />
           </div>
+          {needsDeviceTrust(account.companyId) && (
+            <TrustDevice command={trustCommand} now={now} onRequest={onTrust} onSubmitCode={onSubmitTrustCode} />
+          )}
         </td>
         <td className="actions">
           {company && (

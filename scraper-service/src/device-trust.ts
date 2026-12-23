@@ -3,8 +3,8 @@ import { posix } from 'node:path';
 import type { CookieData, Page } from 'puppeteer';
 
 // A bank that sends an SMS code to an unknown browser recognizes a device by its cookies
-// and localStorage. dist/hapoalim-trust.js saves them once, after a login with the code;
-// each scrape then restores them before the login, so the bank sees a known device.
+// and localStorage. A trust command (or dist/trust-device.js) saves them after a login with
+// the code; each scrape then restores them before the login, so the bank sees a known device.
 export interface DeviceTrust {
   savedAt: string;
   /** The origin the localStorage entries belong to, e.g. https://login.bankhapoalim.co.il */

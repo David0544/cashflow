@@ -146,6 +146,35 @@ export interface FirestoreScrapeCommandDoc {
   error: string | null;
 }
 
+// Where a running trust command is (ADR-017): logging in to the bank, waiting for the admin
+// to type the SMS code in the dashboard, or checking the code at the bank.
+export type TrustStep = 'logging-in' | 'waiting-for-code' | 'checking-code';
+
+// Logs in to one account's bank with the SMS code an admin types, and saves the device trust
+// its scrapes restore (ADR-017). Never run again after an interruption: a new run would send
+// an SMS nobody asked for.
+export interface FirestoreTrustCommandDoc {
+  type: 'trust';
+  // The one account whose bank should trust the NAS.
+  accountIds: string[];
+  source: 'manual';
+  requestedBy: string;
+  requestedAtIso: string;
+  status: CommandStatus;
+  startedAtIso: string | null;
+  finishedAtIso: string | null;
+  expiresAtIso: string;
+  // Null until the scraper starts, and again once it ends.
+  step: TrustStep | null;
+  // The SMS code the admin typed; the scraper clears it the moment it reads it.
+  code: string | null;
+  // True when the bank refused the last code, so the dashboard asks for a new one.
+  codeRefused: boolean;
+  error: string | null;
+}
+
+export type FirestoreCommandDoc = FirestoreScrapeCommandDoc | FirestoreTrustCommandDoc;
+
 export type FirestoreSystemEventDoc =
   | (SystemEventBase & { kind: 'build'; details: BuildEventDetails })
   | (SystemEventBase & { kind: 'container_start'; details: Record<string, never> })

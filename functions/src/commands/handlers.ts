@@ -1,12 +1,28 @@
-// Functions that queue scrape commands for the scraper on the NAS: the dashboard's
-// "Scrape now" / "Scrape all" and the schedule. The scraper listens to the collection.
+// Functions that queue commands for the scraper on the NAS: the dashboard's "Scrape now" /
+// "Scrape all", the schedule, and "Trust device" with its SMS code (ADR-017). The scraper
+// listens to the collection.
 import '../setup.js';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { adminCallable } from '../admin-callable.js';
-import { COMMANDS_COLLECTION, type RequestScrapeResponse, type ScrapeCommandDoc } from './api.js';
-import { decideScrapeRequest, newScrapeCommand, parseRequestScrape } from './logic.js';
+import {
+  COMMANDS_COLLECTION,
+  type RequestScrapeResponse,
+  type RequestTrustResponse,
+  type ScrapeCommandDoc,
+  type TrustCommandDoc
+} from './api.js';
+import {
+  acceptTrustCode,
+  decideScrapeRequest,
+  decideTrustRequest,
+  newScrapeCommand,
+  newTrustCommand,
+  parseRequestScrape,
+  parseRequestTrust,
+  parseSubmitTrustCode
+} from './logic.js';
 
 /**
  * Queues a scrape unless one already covers it or (for one account) the data is fresh.
@@ -59,4 +75,52 @@ export const requestScrape = adminCallable(async (data, callerUid): Promise<Requ
 export const scheduledScrape = onSchedule({ schedule: '0 6 1-5,8-31/3 * *', timeZone: 'Asia/Jerusalem' }, async () => {
   const response = await enqueueScrape(null, 'schedule', null);
   logger.info('Scheduled scrape', response);
+});
+
+/**
+ * Admin-only: asks the NAS to log in to the account's bank and wait for the SMS code, to
+ * renew the device trust its scrapes need (ADR-017). One trust per account at a time.
+ */
+export const requestTrust = adminCallable(async (data, callerUid): Promise<RequestTrustResponse> => {
+  const { accountId } = parseRequestTrust(data);
+  const db = getFirestore();
+  const commands = db.collection(COMMANDS_COLLECTION);
+  const response = await db.runTransaction(async (tx): Promise<RequestTrustResponse> => {
+    const active = await tx.get(commands.where('status', 'in', ['pending', 'running']));
+    const now = new Date();
+    const decision = decideTrustRequest({
+      accountId,
+      active: active.docs.map((doc) => ({
+        id: doc.id,
+        type: doc.get('type'),
+        accountIds: doc.get('accountIds') ?? null,
+        status: doc.get('status'),
+        expiresAtIso: doc.get('expiresAtIso') ?? null
+      })),
+      now
+    });
+    if (decision.outcome !== 'queue') {
+      return decision;
+    }
+    const ref = commands.doc();
+    tx.create(ref, newTrustCommand({ accountId, requestedBy: callerUid, now }));
+    return { outcome: 'queued', commandId: ref.id };
+  });
+  logger.info('Device trust requested', { accountId, callerUid, ...response });
+  return response;
+});
+
+/**
+ * Admin-only: hands the SMS code to a trust waiting for it. The scraper clears the code the
+ * moment it reads it; the code itself is never logged.
+ */
+export const submitTrustCode = adminCallable(async (data, callerUid): Promise<void> => {
+  const { commandId, code } = parseSubmitTrustCode(data);
+  const db = getFirestore();
+  const ref = db.collection(COMMANDS_COLLECTION).doc(commandId);
+  await db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    tx.update(ref, acceptTrustCode(doc.data() as TrustCommandDoc | undefined, code));
+  });
+  logger.info('Device trust code submitted', { commandId, callerUid });
 });

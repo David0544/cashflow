@@ -1,20 +1,31 @@
 // Runs the commands that functions write to Firestore `commands` (the cloud cannot call the
 // NAS, so the scraper listens instead). I/O is injected so the queue rules are unit-tested
 // without Firestore; index.ts wires the real calls.
-import type { FirestoreScrapeCommandDoc, ScrapeTrigger } from '@finance-lab/shared';
+import type {
+  FirestoreCommandDoc,
+  FirestoreScrapeCommandDoc,
+  FirestoreTrustCommandDoc,
+  ScrapeTrigger
+} from '@finance-lab/shared';
 import type { RunScrapeOutcome, ScrapeSelection } from './run-scrape.js';
+
+/** Fields a runner writes to a command of either kind. */
+export type CommandUpdate = Partial<Omit<FirestoreScrapeCommandDoc, 'type'>> &
+  Partial<Omit<FirestoreTrustCommandDoc, 'type'>>;
 
 export interface CommandRunnerDeps {
   /** Atomically moves a pending command to running; null when it is no longer pending. */
-  claim(id: string): Promise<FirestoreScrapeCommandDoc | null>;
-  update(id: string, fields: Partial<FirestoreScrapeCommandDoc>): Promise<void>;
+  claim(id: string): Promise<FirestoreCommandDoc | null>;
+  update(id: string, fields: CommandUpdate): Promise<void>;
   /** Runs a scrape under the scraper's lock and records it in the history. */
   scrape(selection: ScrapeSelection, trigger: ScrapeTrigger): Promise<RunScrapeOutcome>;
+  /** Renews the account's device trust under the scraper's lock (ADR-017). */
+  trust(id: string, accountId: string): Promise<void>;
   now(): Date;
 }
 
 /** True when a command waited past its deadline, e.g. a "Scrape now" while the NAS was off. */
-export function isExpired(command: Pick<FirestoreScrapeCommandDoc, 'expiresAtIso'>, now: Date): boolean {
+export function isExpired(command: Pick<FirestoreCommandDoc, 'expiresAtIso'>, now: Date): boolean {
   return command.expiresAtIso !== null && now.getTime() > Date.parse(command.expiresAtIso);
 }
 
@@ -37,7 +48,14 @@ export function createCommandRunner(deps: CommandRunnerDeps) {
       await deps.update(id, { status: 'expired', finishedAtIso: deps.now().toISOString() });
       return;
     }
+    // A trust's step and code mean nothing once it ends; a leftover code is cleared too.
+    const ended = command.type === 'trust' ? { step: null, code: null } : {};
     try {
+      if (command.type === 'trust') {
+        await deps.trust(id, command.accountIds[0]);
+        await deps.update(id, { status: 'done', finishedAtIso: deps.now().toISOString(), ...ended });
+        return;
+      }
       const outcome = await deps.scrape(
         { accountIds: command.accountIds, skipFreshWithinMs: command.skipFreshWithinMs },
         command.source
@@ -50,7 +68,7 @@ export function createCommandRunner(deps: CommandRunnerDeps) {
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      await deps.update(id, { status: 'failed', finishedAtIso: deps.now().toISOString(), error: message });
+      await deps.update(id, { status: 'failed', finishedAtIso: deps.now().toISOString(), error: message, ...ended });
     }
   }
 

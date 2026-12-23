@@ -1,11 +1,18 @@
-// Pure display rules for "Scrape now" and "Scrape all". No Firebase or React imports;
-// tested in Node.
-import type { RequestScrapeResponse, ScrapeCommand } from '../../../functions/src/commands/api.js';
+// Pure display rules for "Scrape now", "Scrape all" and "Trust device". No Firebase or React
+// imports; tested in Node.
+import {
+  DEVICE_TRUST_COMPANIES,
+  type Command,
+  type RequestScrapeResponse,
+  type RequestTrustResponse,
+  type ScrapeCommand,
+  type TrustCommand
+} from '../../../functions/src/commands/api.js';
 import { formatDateTime } from '../format.js';
 import type { LastScrape } from './credentials-view.js';
 
 /** True for a command still waiting for the NAS after its deadline: the NAS is off or down. */
-export function isOverdue(command: ScrapeCommand, now: Date): boolean {
+export function isOverdue(command: Command, now: Date): boolean {
   return command.status === 'pending' && command.expiresAtIso !== null && now.getTime() > Date.parse(command.expiresAtIso);
 }
 
@@ -13,9 +20,10 @@ export function isOverdue(command: ScrapeCommand, now: Date): boolean {
  * The newest waiting or running command that covers the account (null: the Scrape all
  * row, which follows only commands for all accounts). Commands are newest first.
  */
-export function activeCommandFor(commands: ScrapeCommand[] | undefined, accountId: string | null): ScrapeCommand | undefined {
+export function activeCommandFor(commands: Command[] | undefined, accountId: string | null): ScrapeCommand | undefined {
   return commands?.find(
-    (command) =>
+    (command): command is ScrapeCommand =>
+      command.type === 'scrape' &&
       (command.status === 'pending' || command.status === 'running') &&
       (accountId === null
         ? command.accountIds === null
@@ -61,8 +69,8 @@ export function retryWarning(accountId: string, lastScrape: LastScrape | undefin
  * Summary of the newest Scrape all once it finished, e.g. "2 scraped, 1 already up to date".
  * Undefined while one runs or when none finished.
  */
-export function describeLastScrapeAll(commands: ScrapeCommand[] | undefined): string | undefined {
-  const last = commands?.find((command) => command.accountIds === null);
+export function describeLastScrapeAll(commands: Command[] | undefined): string | undefined {
+  const last = commands?.find((command): command is ScrapeCommand => command.type === 'scrape' && command.accountIds === null);
   if (!last || last.status === 'pending' || last.status === 'running') {
     return undefined;
   }
@@ -81,4 +89,53 @@ export function describeLastScrapeAll(commands: ScrapeCommand[] | undefined): st
     ...((last.skipped ?? []).length > 0 ? [`${last.skipped!.length} already up to date`] : [])
   ];
   return `Scrape all at ${when}: ${parts.join(', ')}`;
+}
+
+/** True for a bank whose scrapes need a device trust renewed with an SMS code (ADR-017). */
+export function needsDeviceTrust(companyId: string): boolean {
+  return DEVICE_TRUST_COMPANIES.includes(companyId);
+}
+
+/** The account's newest trust command, if the recent ones hold one. Commands are newest first. */
+export function latestTrustFor(commands: Command[] | undefined, accountId: string): TrustCommand | undefined {
+  return commands?.find(
+    (command): command is TrustCommand => command.type === 'trust' && command.accountIds.includes(accountId)
+  );
+}
+
+/**
+ * What the Trust device control shows. `idle`: the button, with the last outcome as text;
+ * `progress`: text only; `code`: a box for the SMS code, with the text as its prompt.
+ */
+export type TrustView = { kind: 'idle' | 'progress' | 'code'; text?: string };
+
+export function describeTrust(command: TrustCommand | undefined, now: Date): TrustView {
+  if (!command) {
+    return { kind: 'idle' };
+  }
+  switch (command.status) {
+    case 'pending':
+      return isOverdue(command, now)
+        ? { kind: 'idle', text: "The NAS didn't respond" }
+        : { kind: 'progress', text: 'Waiting for the NAS…' };
+    case 'running':
+      if (command.step === 'waiting-for-code') {
+        return {
+          kind: 'code',
+          text: command.codeRefused ? 'The bank refused that code. Enter the new SMS code' : 'Enter the SMS code from the bank'
+        };
+      }
+      return { kind: 'progress', text: command.step === 'checking-code' ? 'Checking the code…' : 'Logging in to the bank…' };
+    case 'done':
+      return { kind: 'idle', text: `Trusted at ${formatDateTime(command.finishedAtIso)}` };
+    case 'failed':
+      return { kind: 'idle', text: `Trust failed: ${command.error ?? 'unknown error'}` };
+    case 'expired':
+      return { kind: 'idle', text: "The NAS didn't respond in time" };
+  }
+}
+
+/** Message after asking for a trust; undefined when it was queued (progress shows instead). */
+export function describeTrustRequestOutcome(response: RequestTrustResponse): string | undefined {
+  return response.outcome === 'busy' ? 'A device trust is already in progress' : undefined;
 }

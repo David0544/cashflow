@@ -27,7 +27,7 @@ export {
   revealCredential,
   updateCredential
 } from './credentials/handlers.js';
-export { requestScrape, scheduledScrape } from './commands/handlers.js';
+export { requestScrape, requestTrust, scheduledScrape, submitTrustCode } from './commands/handlers.js';
 export { renameAccount } from './account-names/handlers.js';
 export { categorizeOnScrapeEnd, categorizeSelected, editRules, resetCategory, setCategory } from './categorization/handlers.js';
 export { editCategories } from './categorization/categories-handlers.js';
