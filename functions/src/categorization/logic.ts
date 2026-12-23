@@ -57,8 +57,33 @@ export interface CategorizeRun {
 }
 
 /**
- * The `system_events` record of a categorization run, for the System tab. It passed when
- * it finished and every name got an answer; failed names wait for the next run.
+ * The record written when a run starts, so a run that never ends (stopped at the function
+ * timeout) still shows in the System tab. categorizeEvent's record replaces it.
+ */
+export function categorizeStartEvent(trigger: CategorizeRun['trigger'], startedMs: number): SystemEventDoc {
+  return {
+    kind: 'categorize',
+    atIso: new Date(startedMs).toISOString(),
+    imageVersion: null,
+    ok: false,
+    details: {
+      trigger,
+      considered: 0,
+      categorized: 0,
+      model: null,
+      newNames: 0,
+      askEachTimeNames: 0,
+      failedNames: 0,
+      error: null,
+      durationMs: 0,
+      running: true
+    }
+  };
+}
+
+/**
+ * The `system_events` record of a finished categorization run, for the System tab. It
+ * passed when it finished and every name got an answer; failed names wait for the next run.
  */
 export function categorizeEvent(run: CategorizeRun): SystemEventDoc {
   const response = run.response ?? { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
@@ -73,7 +98,8 @@ export function categorizeEvent(run: CategorizeRun): SystemEventDoc {
       considered: run.considered,
       ...response,
       error: run.failure ?? run.errors[0] ?? null,
-      durationMs: run.finishedMs - run.startedMs
+      durationMs: run.finishedMs - run.startedMs,
+      running: false
     }
   };
 }

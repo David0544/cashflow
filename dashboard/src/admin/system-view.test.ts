@@ -167,6 +167,16 @@ describe('describeEvent', () => {
     expect(describeEvent(failed, now)).toBe('40 checked, 38 categorized · 12 new names from gemini · 1 name failed: Timed out after 90s · 1m 52s · manual');
   });
 
+  it('shows a categorization run in progress, and one that never ended', () => {
+    const started: SystemEvent = { ...categorize, atIso: '2026-12-21T11:58:00.000Z', ok: false, details: { ...categorize.details, running: true } };
+    expect(eventState(started, now)).toBe('running');
+    expect(describeEvent(started, now)).toBe('Running… · after scrape');
+    const stopped: SystemEvent = { ...started, atIso: '2026-12-21T11:49:00.000Z' };
+    expect(eventState(stopped, now)).toBe('unknown');
+    expect(describeEvent(stopped, now)).toBe('No result after 10 minutes: stopped at the function time limit, see the function logs · after scrape');
+    expect(filterEvents([started, stopped], 'all', true, now)).toEqual([stopped]);
+  });
+
   it('describes a categorization run with no AI call, or one that failed as a whole', () => {
     const known: SystemEvent = { ...categorize, details: { ...categorize.details, model: null, newNames: 0, askEachTimeNames: 0 } };
     expect(describeEvent(known, now)).toBe('40 checked, 38 categorized · 1m 52s · after scrape');

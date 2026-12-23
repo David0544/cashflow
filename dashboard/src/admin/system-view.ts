@@ -20,9 +20,19 @@ const IN_PROGRESS = new Set(['PENDING', 'QUEUED', 'WORKING']);
 /** How an event's badge reads: passed, failed, still running, or no final status in time. */
 export type EventState = 'ok' | 'failed' | 'running' | 'unknown';
 
+/**
+ * A categorization run still running after this was stopped: the functions' own timeout is
+ * 540 s (JOB_OPTIONS in functions/src/categorization/handlers.ts).
+ */
+export const CATEGORIZE_STALE_MS = 10 * 60 * 1000;
+
 export function eventState(event: SystemEvent, now: Date): EventState {
+  const stale = (limitMs: number) => (now.getTime() - Date.parse(event.atIso) > limitMs ? 'unknown' : 'running');
   if (event.kind === 'build' && IN_PROGRESS.has(event.details.status)) {
-    return now.getTime() - Date.parse(event.atIso) > RELEASE_STALE_MS ? 'unknown' : 'running';
+    return stale(RELEASE_STALE_MS);
+  }
+  if (event.kind === 'categorize' && event.details.running) {
+    return stale(CATEGORIZE_STALE_MS);
   }
   return event.ok ? 'ok' : 'failed';
 }
@@ -89,8 +99,16 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
       return describeStart(event, history);
     case 'scrape':
       return describeScrape(event.details) + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
-    case 'categorize':
-      return `${describeCategorize(event.ok, event.details)} · ${event.details.trigger === 'manual' ? 'manual' : 'after scrape'}`;
+    case 'categorize': {
+      const state = eventState(event, now);
+      const text =
+        state === 'running'
+          ? 'Running…'
+          : state === 'unknown'
+            ? `No result after ${CATEGORIZE_STALE_MS / 60_000} minutes: stopped at the function time limit, see the function logs`
+            : describeCategorize(event.ok, event.details);
+      return `${text} · ${event.details.trigger === 'manual' ? 'manual' : 'after scrape'}`;
+    }
   }
 }
 

@@ -10,7 +10,7 @@ import { RequestError } from '../admin-access.js';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc } from './api.js';
-import { categorizeEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
   currentClassification,
   isAskEachTime,
@@ -74,10 +74,12 @@ async function categorizeAsNew(db: Firestore, pending: readonly StoredTransactio
   let plan = planAsNew(pending, names);
   const response: CategorizeResponse = { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
   let errors: string[] = [];
+  logger.info('Categorize: planned', { transactions: pending.length, names: Object.keys(names).length, unknownNames: plan.unknown.size });
 
   if (plan.unknown.size > 0) {
     // Loaded here: Genkit and the Vertex client would slow every other function's cold start.
     const { aiClassifier } = await import('./ai/genkit.js');
+    logger.info('Categorize: AI loaded, classifying', { model: aiClassifier.model, names: plan.unknown.size });
     const samples = [...plan.unknown].map(([name, tx]) => ({
       name,
       description: tx.description,
@@ -103,15 +105,17 @@ async function categorizeAsNew(db: Firestore, pending: readonly StoredTransactio
     response.failedNames = failed.length;
   }
 
+  logger.info('Categorize: writing', { updates: plan.updates.length });
   response.categorized = await writeUpdates(db, plan.updates);
   return { response, errors };
 }
 
 /**
  * Runs categorizeAsNew on the picked transactions and records the run in `system_events`
- * for the System tab, also when it fails (then rethrows). A run after a scrape that found
- * nothing to categorize is not recorded: most scrapes bring only known rows. A failed
- * record is logged, never allowed to fail the run.
+ * for the System tab: a running record first, so a run stopped at the function timeout
+ * still shows, then the outcome in its place, also when the run fails (then rethrows). A
+ * run after a scrape that found nothing to categorize leaves no record: most scrapes bring
+ * only known rows. A failed record write is logged, never allowed to fail the run.
  */
 async function categorizeAndRecord(
   db: Firestore,
@@ -119,20 +123,26 @@ async function categorizeAndRecord(
   pick: (all: StoredTransaction[]) => StoredTransaction[]
 ): Promise<CategorizeResponse> {
   const startedMs = Date.now();
-  let considered = 0;
-  const record = async (run: Omit<CategorizeRun, 'trigger' | 'startedMs' | 'finishedMs' | 'considered'>) => {
-    if (trigger === 'scrape' && considered === 0 && !run.failure) {
-      return;
-    }
+  const doc = db.collection(SYSTEM_EVENTS_COLLECTION).doc();
+  const save = async (write: () => Promise<unknown>) => {
     try {
-      await db.collection(SYSTEM_EVENTS_COLLECTION).add(categorizeEvent({ trigger, startedMs, finishedMs: Date.now(), considered, ...run }));
+      await write();
     } catch (error) {
-      logger.error('Could not record the categorization run', { error: String(error) });
+      logger.error('Could not record the categorization run', { eventId: doc.id, error: String(error) });
     }
   };
+  let considered = 0;
+  const record = (run: Omit<CategorizeRun, 'trigger' | 'startedMs' | 'finishedMs' | 'considered'>) =>
+    trigger === 'scrape' && considered === 0 && !run.failure
+      ? save(() => doc.delete())
+      : save(() => doc.set(categorizeEvent({ trigger, startedMs, finishedMs: Date.now(), considered, ...run })));
+  await save(() => doc.set(categorizeStartEvent(trigger, startedMs)));
+  logger.info('Categorize: started', { trigger, eventId: doc.id });
   try {
-    const pending = pick(await readTransactions(db));
+    const all = await readTransactions(db);
+    const pending = pick(all);
     considered = pending.length;
+    logger.info('Categorize: transactions read', { total: all.length, considered });
     const { response, errors } = await categorizeAsNew(db, pending);
     await record({ response, errors });
     return response;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { categorizeEvent, parseCategorizeSelected, parseSetCategory } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
   it('accepts a transaction id and a known category', () => {
@@ -57,8 +57,18 @@ describe('categorizeEvent', () => {
         askEachTimeNames: 3,
         failedNames: 0,
         error: null,
-        durationMs: 112_000
+        durationMs: 112_000,
+        running: false
       }
+    });
+  });
+
+  it('records a run as running when it starts', () => {
+    expect(categorizeStartEvent('scrape', run.startedMs)).toMatchObject({
+      kind: 'categorize',
+      atIso: '2026-12-23T10:00:00.000Z',
+      ok: false,
+      details: { trigger: 'scrape', considered: 0, running: true, error: null }
     });
   });
 

@@ -29,6 +29,10 @@ export function describeCallError(error: unknown): string {
   if (code === 'functions/unauthenticated') {
     return 'Your session has ended. Sign in again.';
   }
+  // The function ran past its time limit (or the browser stopped waiting).
+  if (code === 'functions/deadline-exceeded') {
+    return 'It took too long and was stopped. See the System tab, then try again.';
+  }
   return 'Something went wrong. Please try again.';
 }
 

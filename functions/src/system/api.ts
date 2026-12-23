@@ -63,6 +63,8 @@ export interface CategorizeEventDetails {
   /** The first batch error, or why the whole run failed; null when none. */
   error: string | null;
   durationMs: number;
+  /** True from the run's start until it ends; one still true long after was stopped. Absent on records written before 2026-12-23 12:00. */
+  running?: boolean;
 }
 
 interface SystemEventBase {

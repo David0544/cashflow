@@ -24,6 +24,12 @@ describe('describeCallError', () => {
     );
   });
 
+  it('says when a call ran too long', () => {
+    expect(describeCallError({ code: 'functions/deadline-exceeded', message: 'deadline-exceeded' })).toBe(
+      'It took too long and was stopped. See the System tab, then try again.'
+    );
+  });
+
   it('hides unexpected errors behind a generic message', () => {
     expect(describeCallError({ code: 'functions/internal', message: 'INTERNAL' })).toBe(
       'Something went wrong. Please try again.'
