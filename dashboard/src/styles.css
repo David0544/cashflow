@@ -588,6 +588,10 @@ tr.selected > td:first-child {
     font-weight: 600;
   }
 
+  .tx-table .tx-desc .small {
+    font-weight: 400;
+  }
+
   .tx-table .tx-amount {
     grid-area: amount;
   }

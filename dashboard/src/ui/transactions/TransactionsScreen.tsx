@@ -152,6 +152,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                   <td className="tx-date muted">{formatDay(tx.date)}</td>
                   <td className="tx-desc" dir="auto">
                     {tx.description}
+                    {tx.memo && <div className="muted small">{tx.memo}</div>}
                   </td>
                   <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
                   <td className="tx-account muted">{labelOf(tx.accountId)}</td>
