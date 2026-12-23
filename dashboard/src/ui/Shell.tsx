@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SignedInUser } from '../auth/session.js';
 import { openedTabs, TAB_LABELS, tabsFor, type Tab } from '../navigation.js';
 import { useTab } from '../useTab.js';
+import { appVersion } from '../version.js';
 import { AdminScreen } from './admin/AdminScreen.js';
 import { HomeScreen } from './home/HomeScreen.js';
 import { TransactionsScreen } from './transactions/TransactionsScreen.js';
@@ -11,7 +12,7 @@ interface Props {
   onSignOut: () => void;
 }
 
-/** Frame for a signed-in user: top bar with tabs, name and sign-out, and the current tab's screen. */
+/** Frame for a signed-in user: top bar with tabs, name and sign-out, the current tab's screen, and the build's version. */
 export function Shell({ user, onSignOut }: Props) {
   const [tab, setTab] = useTab(user.role);
   // Tabs opened so far stay mounted (hidden when not shown), so they keep their data.
@@ -50,6 +51,7 @@ export function Shell({ user, onSignOut }: Props) {
           <AdminScreen currentUid={user.uid} />
         </div>
       )}
+      <footer className="version">{appVersion()}</footer>
     </>
   );
 }
