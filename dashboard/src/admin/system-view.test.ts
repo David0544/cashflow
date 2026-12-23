@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemEvent } from '../../../functions/src/system/api.js';
-import { describeEvent, eventState, filterEvents, scrapeWarning, shortVersion } from './system-view.js';
+import { anyRunning, describeEvent, eventState, filterEvents, scrapeWarning, shortVersion } from './system-view.js';
 
 const okScrape = {
   status: 'ok' as const,
@@ -84,6 +84,14 @@ const categorize: SystemEvent = {
   }
 };
 
+describe('anyRunning', () => {
+  it('is true while an event runs, not once it finished or gave up', () => {
+    expect(anyRunning([build, running], now)).toBe(true);
+    expect(anyRunning([build, { ...running, atIso: '2026-12-21T11:00:00.000Z' }], now)).toBe(false);
+    expect(anyRunning([], now)).toBe(false);
+  });
+});
+
 describe('filterEvents', () => {
   it('keeps all, or one kind', () => {
     expect(filterEvents([build, start, scrape], 'all')).toHaveLength(3);
@@ -147,8 +155,9 @@ describe('describeEvent', () => {
   });
 
   it('describes a queued or running release', () => {
-    expect(describeEvent(running, now)).toBe('Running…');
-    expect(describeEvent({ ...running, details: { ...running.details, status: 'QUEUED' } }, now)).toBe('Queued…');
+    expect(describeEvent(running, now)).toBe('Running… 5m 0s');
+    expect(describeEvent({ ...running, details: { ...running.details, status: 'QUEUED' } }, now)).toBe('Queued… 5m 0s');
+    expect(describeEvent({ ...running, atIso: '2026-12-21T12:00:03.000Z' }, now)).toBe('Running… 0s');
   });
 
   it('says when a running release never reported a result', () => {
@@ -184,7 +193,7 @@ describe('describeEvent', () => {
   it('shows a categorization run in progress, and one that never ended', () => {
     const started: SystemEvent = { ...categorize, atIso: '2026-12-21T11:58:00.000Z', ok: false, details: { ...categorize.details, running: true } };
     expect(eventState(started, now)).toBe('running');
-    expect(describeEvent(started, now)).toBe('Running… · after scrape');
+    expect(describeEvent(started, now)).toBe('Running… 2m 0s · after scrape');
     const stopped: SystemEvent = { ...started, atIso: '2026-12-21T11:49:00.000Z' };
     expect(eventState(stopped, now)).toBe('unknown');
     expect(describeEvent(stopped, now)).toBe('No result after 10 minutes: stopped at the function time limit, see the function logs · after scrape');
@@ -246,7 +255,7 @@ describe('describeEvent', () => {
       details: { startedAtIso: '2026-12-21T11:55:00.000Z', durationMs: 0, results: {}, trigger: 'manual', running: true, plannedAccounts: 3 }
     };
     expect(eventState(started, now)).toBe('running');
-    expect(describeEvent(started, now)).toBe('Running… · manual');
+    expect(describeEvent(started, now)).toBe('Running… 5m 0s · manual');
     const stopped: SystemEvent = { ...started, atIso: '2026-12-21T11:53:59.000Z' };
     expect(eventState(stopped, now)).toBe('unknown');
     expect(describeEvent(stopped, now)).toBe('No result after 6 minutes: the scraper stopped mid-run, see the NAS logs · manual');

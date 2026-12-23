@@ -52,6 +52,16 @@ export function eventState(event: SystemEvent, now: Date): EventState {
   return event.ok ? 'ok' : 'failed';
 }
 
+/** How long a running event has run (or waited, for a queued release): since it was recorded as started. */
+function elapsed(event: SystemEvent, now: Date): string {
+  return formatDuration(Math.max(0, now.getTime() - Date.parse(event.atIso)));
+}
+
+/** Whether any event is still running: the System tab then updates its times every second. */
+export function anyRunning(events: readonly SystemEvent[], now: Date): boolean {
+  return events.some((event) => eventState(event, now) === 'running');
+}
+
 /** Badge style (a class in styles.css) and mark for each state. */
 export const STATE_BADGES: Record<EventState, { className: string; mark: string }> = {
   ok: { className: 'active', mark: '✓' },
@@ -104,7 +114,7 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
     case 'build':
       switch (eventState(event, now)) {
         case 'running':
-          return event.details.status === 'WORKING' ? 'Running…' : 'Queued…';
+          return `${event.details.status === 'WORKING' ? 'Running…' : 'Queued…'} ${elapsed(event, now)}`;
         case 'unknown':
           return `Still ${event.details.status.toLowerCase()} after ${RELEASE_STALE_MS / 60_000} minutes; no result received, see the log`;
         default:
@@ -116,7 +126,7 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
       const state = eventState(event, now);
       const text =
         state === 'running'
-          ? 'Running…'
+          ? `Running… ${elapsed(event, now)}`
           : state === 'unknown'
             ? `No result after ${scrapeLimitMs(event.details) / 60_000} minutes: the scraper stopped mid-run, see the NAS logs`
             : describeScrape(event.details);
@@ -126,7 +136,7 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
       const state = eventState(event, now);
       const text =
         state === 'running'
-          ? 'Running…'
+          ? `Running… ${elapsed(event, now)}`
           : state === 'unknown'
             ? `No result after ${CATEGORIZE_STALE_MS / 60_000} minutes: stopped at the function time limit, see the function logs`
             : describeCategorize(event.ok, event.details);

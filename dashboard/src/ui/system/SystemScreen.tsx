@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  anyRunning,
   describeEvent,
   EVENT_FILTERS,
   eventState,
@@ -22,9 +23,18 @@ export function SystemScreen() {
   const { events, status, hasMore, error, pending, loadMore } = useSystemEvents();
   const [filter, setFilter] = useState<EventFilter>('all');
   const [errorsOnly, setErrorsOnly] = useState(false);
-  // Read at each render: every snapshot re-renders, so a release that stops reporting
-  // shows as unknown at the latest on the next change or reload.
-  const now = new Date();
+  // Every snapshot re-renders; while something runs, a tick each second also moves its
+  // running time on, and turns it to unknown once it passes its limit.
+  const [now, setNow] = useState(() => new Date());
+  const ticking = anyRunning(events ?? [], now);
+  useEffect(() => {
+    setNow(new Date());
+    if (!ticking) {
+      return undefined;
+    }
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, [ticking, events]);
   const warning = status ? scrapeWarning(status.lastSuccessfulScrapeIso, now) : undefined;
 
   return (
