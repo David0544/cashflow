@@ -80,7 +80,7 @@ export function SystemScreen() {
                     </td>
                     <td>{shortVersion(event.imageVersion)}</td>
                     <td>
-                      {describeEvent(event, now)}
+                      {describeEvent(event, now, events)}
                       {event.kind === 'build' && event.details.logUrl && (
                         <>
                           {' · '}

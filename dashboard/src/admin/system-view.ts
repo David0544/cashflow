@@ -41,7 +41,7 @@ export type EventFilter = 'all' | SystemEventKind;
 export const EVENT_FILTERS: { filter: EventFilter; label: string }[] = [
   { filter: 'all', label: 'All' },
   { filter: 'build', label: 'Releases' },
-  { filter: 'container_start', label: 'Starts' },
+  { filter: 'container_start', label: 'Scraper' },
   { filter: 'scrape', label: 'Scrapes' },
   { filter: 'categorize', label: 'Categorize' }
 ];
@@ -49,7 +49,7 @@ export const EVENT_FILTERS: { filter: EventFilter; label: string }[] = [
 /** Name shown for each kind of event. A `build` is a release: tests, image and deploy (ADR-014). */
 export const KIND_LABELS: Record<SystemEventKind, string> = {
   build: 'Release',
-  container_start: 'Started',
+  container_start: 'Scraper',
   scrape: 'Scrape',
   categorize: 'Categorize'
 };
@@ -69,8 +69,12 @@ export function shortVersion(version: string | null): string {
   return version ? version.slice(0, 7) : '—';
 }
 
-/** One line describing what happened, for the history's Details column. */
-export function describeEvent(event: SystemEvent, now: Date): string {
+/**
+ * One line describing what happened, for the history's Details column. `history` is the
+ * loaded list, newest first, unfiltered: a scraper start is told apart as an update or a
+ * restart by the start before it.
+ */
+export function describeEvent(event: SystemEvent, now: Date, history: readonly SystemEvent[] = []): string {
   switch (event.kind) {
     case 'build':
       switch (eventState(event, now)) {
@@ -82,7 +86,7 @@ export function describeEvent(event: SystemEvent, now: Date): string {
           return describeRelease(event.ok, event.details);
       }
     case 'container_start':
-      return 'Scraper container started on the NAS';
+      return describeStart(event, history);
     case 'scrape':
       return describeScrape(event.details) + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
     case 'categorize':
@@ -143,6 +147,18 @@ function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, e
   parts.push(formatDuration(durationMs));
   const text = parts.join(' · ');
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A start of the scraper container on the NAS: a new version (the daily update) or the same one again (a restart). */
+function describeStart(event: SystemEvent, history: readonly SystemEvent[]): string {
+  const index = history.findIndex((other) => other.id === event.id);
+  const previous = index < 0 ? undefined : history.slice(index + 1).find((other) => other.kind === 'container_start');
+  if (!previous || !event.imageVersion || !previous.imageVersion) {
+    return 'Started on the NAS';
+  }
+  return event.imageVersion === previous.imageVersion
+    ? 'Restarted, same version'
+    : `Updated (was ${shortVersion(previous.imageVersion)})`;
 }
 
 // Scrapes the NAS cron started (and older events, which have no trigger) get no suffix.

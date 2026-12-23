@@ -174,8 +174,20 @@ describe('describeEvent', () => {
     expect(describeEvent(broken, now)).toBe('Failed: Firestore unavailable · 1m 52s · after scrape');
   });
 
-  it('describes a container start', () => {
-    expect(describeEvent(start, now)).toBe('Scraper container started on the NAS');
+  it('tells a scraper update from a restart by the start before it', () => {
+    const restart: SystemEvent = { ...start, id: 's2', atIso: '2026-12-21T05:00:00.000Z' };
+    const update: SystemEvent = { ...start, id: 's3', atIso: '2026-12-22T03:00:00.000Z', imageVersion: 'b321eb6abcdef' };
+    // Newest first, as the history arrives; other events in between do not matter.
+    const history = [update, scrape, restart, start];
+    expect(describeEvent(update, now, history)).toBe('Updated (was 4d0bee7)');
+    expect(describeEvent(restart, now, history)).toBe('Restarted, same version');
+  });
+
+  it('describes a scraper start with no earlier start, or no version, to compare', () => {
+    expect(describeEvent(start, now, [start])).toBe('Started on the NAS');
+    expect(describeEvent(start, now)).toBe('Started on the NAS');
+    const unknown: SystemEvent = { ...start, id: 's2', imageVersion: null };
+    expect(describeEvent(unknown, now, [unknown, start])).toBe('Started on the NAS');
   });
 
   it('sums a successful scrape', () => {
