@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { hashFor, openedTabs, tabFromHash, tabsFor } from './navigation.js';
 
 describe('tabsFor', () => {
-  it('shows Admin to admins only', () => {
-    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'admin']);
+  it('shows Admin and System to admins only', () => {
+    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'admin', 'system']);
     expect(tabsFor('viewer')).toEqual(['home', 'transactions']);
   });
 });
@@ -18,6 +18,7 @@ describe('tabFromHash', () => {
     expect(tabFromHash('', 'admin')).toBe('home');
     expect(tabFromHash('#/nope', 'admin')).toBe('home');
     expect(tabFromHash('#/admin', 'viewer')).toBe('home');
+    expect(tabFromHash('#/system', 'viewer')).toBe('home');
   });
 
   it('round-trips with hashFor', () => {
@@ -33,6 +34,6 @@ describe('openedTabs', () => {
   });
 
   it('drops tabs the role may no longer open', () => {
-    expect(openedTabs(['home', 'transactions', 'admin'], 'home', 'viewer')).toEqual(['home', 'transactions']);
+    expect(openedTabs(['home', 'transactions', 'admin', 'system'], 'home', 'viewer')).toEqual(['home', 'transactions']);
   });
 });

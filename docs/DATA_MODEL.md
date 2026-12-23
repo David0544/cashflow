@@ -58,7 +58,7 @@ Date is always included because some sources reuse identifiers across installmen
 
 ### `system_events`
 
-History shown in the dashboard's Admin tab (System section): builds (shown as *Releases*: tests, scraper image and Firebase deploy, ADR-014), scraper container starts and scrape runs. Kept forever (a few hundred documents a year). Admins' browsers read it live (`firestore.rules`), 50 at a time; Load older widens the live query. Types: `FirestoreSystemEventDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/system/api.ts`).
+History shown in the dashboard's System tab: builds (shown as *Releases*: tests, scraper image and Firebase deploy, ADR-014), scraper container starts and scrape runs. Kept forever (a few hundred documents a year). Admins' browsers read it live (`firestore.rules`), 50 at a time; Load older widens the live query. Types: `FirestoreSystemEventDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/system/api.ts`).
 
 **Document ID** — `build-<Cloud Build id>` for builds: each status notification (queued, running, finished) overwrites the same document, and a redelivered one rewrites it; `recordBuild` writes in a transaction and never replaces a later stage with an earlier one, since Pub/Sub does not keep order. Auto ID otherwise.
 

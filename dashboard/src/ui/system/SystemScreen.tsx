@@ -10,24 +10,16 @@ import {
   STATE_BADGES,
   type EventFilter
 } from '../../admin/system-view.js';
-import type { SystemEvent, SystemStatus } from '../../../../functions/src/system/api.js';
+import { useSystemEvents } from '../../admin/useSystemEvents.js';
 import { formatDateTime } from '../../format.js';
 
-interface Props {
-  events?: SystemEvent[];
-  status?: SystemStatus;
-  hasMore: boolean;
-  error?: string;
-  pending: boolean;
-  loadMore: () => void;
-}
-
 /**
- * Admin tab's System section: a status line (what runs on the NAS, last successful scrape,
- * warning if scraping stopped) and the history of releases, container starts and scrapes.
- * Data comes from AdminScreen, which also owns the Refresh button.
+ * System tab (admins only): a status line (what runs on the NAS, last successful scrape,
+ * warning if scraping stopped) and the history of releases, container starts and scrapes,
+ * all live.
  */
-export function SystemSection({ events, status, hasMore, error, pending, loadMore }: Props) {
+export function SystemScreen() {
+  const { events, status, hasMore, error, pending, loadMore } = useSystemEvents();
   const [filter, setFilter] = useState<EventFilter>('all');
   // Read at each render: every snapshot re-renders, so a release that stops reporting
   // shows as unknown at the latest on the next change or reload.
@@ -35,8 +27,8 @@ export function SystemSection({ events, status, hasMore, error, pending, loadMor
   const warning = status ? scrapeWarning(status.lastSuccessfulScrapeIso, now) : undefined;
 
   return (
-    <section>
-      <h2>System</h2>
+    <main className="page wide">
+      <h1>System</h1>
       {status && (
         <p className="muted">
           {status.running
@@ -105,6 +97,6 @@ export function SystemSection({ events, status, hasMore, error, pending, loadMor
           Load older
         </button>
       )}
-    </section>
+    </main>
   );
 }

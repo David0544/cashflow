@@ -3,18 +3,19 @@
 import type { Role } from './auth/session.js';
 
 /** Every tab the app has; each one maps to a screen in ui/Shell.tsx. */
-export type Tab = 'home' | 'transactions' | 'admin';
+export type Tab = 'home' | 'transactions' | 'admin' | 'system';
 
 /** Text shown on each tab button. */
 export const TAB_LABELS: Record<Tab, string> = {
   home: 'Home',
   transactions: 'Transactions',
-  admin: 'Admin'
+  admin: 'Admin',
+  system: 'System'
 };
 
-/** Tabs a role may open, in display order. Only admins see Admin. */
+/** Tabs a role may open, in display order. Only admins see Admin and System. */
 export function tabsFor(role: Role): Tab[] {
-  return role === 'admin' ? ['home', 'transactions', 'admin'] : ['home', 'transactions'];
+  return role === 'admin' ? ['home', 'transactions', 'admin', 'system'] : ['home', 'transactions'];
 }
 
 /** Reads the tab from a hash like "#/admin"; anything unknown or not allowed falls back to Home. */

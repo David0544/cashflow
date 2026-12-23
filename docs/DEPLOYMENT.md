@@ -43,7 +43,7 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
 0 6 */3 * * (date; /sbin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
 ```
 
-The second line (scrape every 3 days; QNAP counts `*/3` from day 0, so days 3, 6, …, 30) is replaced by `scheduledScrape`: delete it once a "scheduled" scrape shows in the Admin tab history. Until then both run; the container's lock keeps them from overlapping.
+The second line (scrape every 3 days; QNAP counts `*/3` from day 0, so days 3, 6, …, 30) is replaced by `scheduledScrape`: delete it once a "scheduled" scrape shows in the System tab history. Until then both run; the container's lock keeps them from overlapping.
 
 Scrape by hand: Scrape now / Scrape all in the Admin tab, or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
 
@@ -77,7 +77,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 ## Next Steps
 
-1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the Admin tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
+1. **After 2026-12-23 06:00** (schedule `1-5,8-31/3` deployed 2026-12-21): check for a "Scrape · scheduled" row in the System tab history. Then remove the `run-scrape` line from `/etc/config/crontab` on the NAS (SSH, see NAS above) and reload cron. If no scheduled scrape appears, check the Cloud Scheduler job of `scheduledScrape` in the Console and the function's logs.
 2. **Switch to the name map (ADR-013)**, built and tested, not deployed:
    1. Push to `main`: the trigger deploys everything and deletes the rules-era functions (`--force`). Check the build in Cloud Build → History; if the deploy step fails on a missing permission, grant that role to the default compute service account and run the trigger again.
    2. Delete the `rule_sets` and `rule_set_versions` collections in the Firebase console (Firestore → ⋮ → Delete collection). No data migration: a `classification` without `byUser` (rules era) reads as none, so the next step redoes it; leftover `ai` and `manual` fields are ignored. If an earlier draft of ADR-013 was deployed and its "Categorize" was run, also delete the `settings` collection: its map entries have the old shape.
@@ -105,7 +105,7 @@ Smaller follow-ups: `nas-update.sh` could delete the replaced image after a succ
 * On Windows the Firebase CLI turns `/` in predeploy commands into `\`, so the hooks use folder names (`-w functions`, `-w dashboard`), not `@finance-lab/...`.
 * Functions must import `functions/src/setup.ts` first: ES imports run before the importing file's code, so `setGlobalOptions` in `index.ts` came too late and functions deployed to us-central1.
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`): it cannot import the `shared` workspace package, so its `api.ts` files mirror the shared types (keep both in step). `gcp-build` is empty because `lib/` is compiled locally. The Node version is set only by `engines.node`.
-* The Dockerfile compiles only `shared` and `scraper-service`: the root `npm run build` also compiles packages that are not in the image (`TS5058`), which silently broke every image build for two days in 2026-12. Build failures now show in the Admin tab history.
+* The Dockerfile compiles only `shared` and `scraper-service`: the root `npm run build` also compiles packages that are not in the image (`TS5058`), which silently broke every image build for two days in 2026-12. Build failures now show in the System tab history.
 * The Docker build context is the repo root; image names must be lowercase; TypeScript 7's `tsc` needs a newer Node than the Puppeteer image, hence the two-stage Dockerfile.
 * Test runs sometimes fail every file at `describe` ("Cannot read properties of undefined (reading 'config')"), usually right after files changed. Vitest's on-disk module cache caused it twice and is off (`vitest.config.ts`); the rest is unexplained. It shows up most right after a `tsc` or Vite build. Waiting rarely helps; running a single small file first (`npx vitest run shared/src/categories.test.ts`), then the whole suite, cleared it every time on 2026-12-21. On 2026-12-22 that did not help from a Git Bash shell in `/d/Projects/cashflow`, while `cd D:/Projects/cashflow` (upper-case drive letter) passed at once; the lower-case path then passed too, so the drive letter's spelling is a lead, not a proven cause. Never seen in Cloud Build.
 * Claude Code's safety check blocks running `nas-update.sh` (it contains `docker rm`); the user runs it, or `nas-update.test.sh`, themselves.

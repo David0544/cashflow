@@ -5,7 +5,6 @@ import { useSystemEvents } from '../../admin/useSystemEvents.js';
 import { useUsers } from '../../admin/useUsers.js';
 import { CredentialsSection } from './CredentialsSection.js';
 import { CardsSection } from './CardsSection.js';
-import { SystemSection } from './SystemSection.js';
 import { UsersSection } from './UsersSection.js';
 
 interface Props {
@@ -13,10 +12,10 @@ interface Props {
 }
 
 /**
- * Admin tab (admins only): system status and history, account credentials, card names, then
- * users. The history, scrape progress and cards are live Firestore reads; users and credentials load on
- * the first visit, stay while other tabs show (see ui/Shell.tsx), and reload with Refresh
- * or after an action.
+ * Admin tab (admins only): account credentials, card names, then users. Scrape progress,
+ * last scrapes (from the system history; the history itself has its own System tab) and
+ * cards are live Firestore reads; users and credentials load on the first visit, stay
+ * while other tabs show (see ui/Shell.tsx), and reload with Refresh or after an action.
  */
 export function AdminScreen({ currentUid }: Props) {
   const system = useSystemEvents();
@@ -40,7 +39,6 @@ export function AdminScreen({ currentUid }: Props) {
           {pending ? 'Loading…' : 'Refresh'}
         </button>
       </div>
-      <SystemSection {...system} />
       <CredentialsSection {...credentials} events={system.events} commands={commands} />
       <CardsSection {...cards} />
       <UsersSection {...users} currentUid={currentUid} />

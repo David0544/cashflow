@@ -5,6 +5,7 @@ import { useTab } from '../useTab.js';
 import { appVersion } from '../version.js';
 import { AdminScreen } from './admin/AdminScreen.js';
 import { HomeScreen } from './home/HomeScreen.js';
+import { SystemScreen } from './system/SystemScreen.js';
 import { TransactionsScreen } from './transactions/TransactionsScreen.js';
 
 interface Props {
@@ -54,6 +55,11 @@ export function Shell({ user, onSignOut }: Props) {
       {opened.includes('admin') && (
         <div hidden={tab !== 'admin'}>
           <AdminScreen currentUid={user.uid} />
+        </div>
+      )}
+      {opened.includes('system') && (
+        <div hidden={tab !== 'system'}>
+          <SystemScreen />
         </div>
       )}
     </>

@@ -1,4 +1,4 @@
-// Pure display rules for the Admin tab's system history. No Firebase or React imports;
+// Pure display rules for the System tab's history. No Firebase or React imports;
 // tested in Node.
 import type { BuildEventDetails, ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
 import { formatDateTime, formatDuration } from '../format.js';

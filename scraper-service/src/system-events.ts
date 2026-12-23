@@ -1,4 +1,4 @@
-// Pure builders for the events the scraper adds to `system_events` (Admin tab history).
+// Pure builders for the events the scraper adds to `system_events` (System tab history).
 import type { FirestoreSystemEventDoc, ScrapeConfigResult, ScrapeTrigger } from '@finance-lab/shared';
 
 /**
