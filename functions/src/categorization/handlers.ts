@@ -10,6 +10,7 @@ import { RequestError } from '../admin-access.js';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc } from './api.js';
+import { writeUpdates } from './write-updates.js';
 import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
   currentClassification,
@@ -19,8 +20,7 @@ import {
   mergeAnswers,
   planAsNew,
   type NameMap,
-  type NamedTransaction,
-  type TransactionUpdate
+  type NamedTransaction
 } from './names.js';
 
 const TRANSACTIONS = 'transactions';
@@ -46,22 +46,6 @@ async function readTransactions(db: Firestore): Promise<StoredTransaction[]> {
     currency: String(doc.get('chargedCurrency') ?? 'ILS'),
     classification: currentClassification(doc.get('classification'))
   }));
-}
-
-/** Writes each transaction's classification; one deleted meanwhile (a stale pending row) is skipped. */
-async function writeUpdates(db: Firestore, updates: readonly TransactionUpdate[]): Promise<number> {
-  const writer = db.bulkWriter();
-  writer.onWriteError((error) => error.code !== NOT_FOUND && error.failedAttempts < 3);
-  const results = await Promise.allSettled(
-    updates.map(({ id, classification }) => writer.update(db.collection(TRANSACTIONS).doc(id), { classification }))
-  );
-  await writer.close();
-  const failures = results.flatMap((result) => (result.status === 'rejected' ? [result.reason as { code?: number }] : []));
-  const real = failures.find((failure) => failure.code !== NOT_FOUND);
-  if (real) {
-    throw real;
-  }
-  return results.length - failures.length;
 }
 
 /**
