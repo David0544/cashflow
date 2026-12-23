@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseResetCategory, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
   it('accepts selected ids and a known category, and drops repeats', () => {
@@ -18,6 +18,20 @@ describe('parseSetCategory', () => {
     ['no category', { transactionIds: ['a'], category: null }]
   ])('rejects %s', (_, data) => {
     expect(() => parseSetCategory(data)).toThrow(RequestError);
+  });
+});
+
+describe('parseResetCategory', () => {
+  it('accepts selected ids and drops repeats', () => {
+    expect(parseResetCategory({ transactionIds: ['a', 'b', 'a'] })).toEqual({ transactionIds: ['a', 'b'] });
+  });
+
+  it.each([
+    ['no data', undefined],
+    ['no ids', { transactionIds: [] }],
+    ['an invalid id', { transactionIds: ['a/b'] }]
+  ])('rejects %s', (_, data) => {
+    expect(() => parseResetCategory(data)).toThrow(RequestError);
   });
 });
 

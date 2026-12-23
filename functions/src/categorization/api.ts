@@ -59,6 +59,11 @@ export interface SetCategoryResponse {
   updated: number;
 }
 
+/** Selected transactions to reset to not categorized: their classification is removed. */
+export interface ResetCategoryRequest {
+  transactionIds: string[];
+}
+
 /** Most transactions one setCategory or categorizeSelected call takes (a whole history fits). */
 export const MAX_SELECTED = 10_000;
 
@@ -90,5 +95,6 @@ export interface CategorizeResponse {
 
 export const CATEGORIZATION_FUNCTIONS = {
   setCategory: 'setCategory',
+  resetCategory: 'resetCategory',
   categorizeSelected: 'categorizeSelected'
 } as const;

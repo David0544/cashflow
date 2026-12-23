@@ -10,10 +10,12 @@ import {
   needsCategory,
   NOT_CATEGORIZED,
   resetManualQuestion,
+  resetQuestion,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
 import { SelectionActions } from './SelectionActions.js';
 
@@ -28,6 +30,8 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [question, setQuestion] = useState<string>();
+  // Reset's confirmation question while it is open.
+  const [resetAsk, setResetAsk] = useState<string>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
@@ -106,6 +110,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           busy={busy}
           onSetCategory={(category) => void data.setCategory(category)}
           onCategorize={categorize}
+          onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
           onSelectAll={() => data.select(rowIds, true)}
           onClear={() => data.select([...selected], false)}
         />
@@ -176,6 +181,17 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
       </p>
 
+      {resetAsk && (
+        <ConfirmDialog
+          question={resetAsk}
+          confirmLabel="Reset"
+          onCancel={() => setResetAsk(undefined)}
+          onConfirm={() => {
+            setResetAsk(undefined);
+            void data.resetCategory();
+          }}
+        />
+      )}
       {question && (
         <ResetManualDialog
           question={question}

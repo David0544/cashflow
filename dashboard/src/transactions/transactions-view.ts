@@ -103,6 +103,22 @@ export function runParts(run: RunCounts): string[] {
   return parts;
 }
 
+/**
+ * What "Reset" asks before removing the selected rows' categories: how many, how many of
+ * those were set manually (lost too), and that the next scrape categorizes them again.
+ */
+export function resetQuestion(selected: readonly HomeTransaction[]): string {
+  const manual = selected.filter(isByUser).length;
+  const who = manual === selected.length && manual > 1 ? 'All of them' : String(manual);
+  const lost = manual === 0 ? '' : ` ${who} ${manual === 1 ? 'has' : 'have'} a category set manually.`;
+  return `Reset ${plural(selected.length, 'transaction')} to not categorized?${lost} The next scrape categorizes them again from the name map.`;
+}
+
+/** The result line after "Reset". */
+export function describeReset(updated: number): string {
+  return `${plural(updated, 'transaction')} reset to not categorized.`;
+}
+
 /** The result line after "Set category". */
 export function describeSetCategory(updated: number, category: Category): string {
   return `${plural(updated, 'transaction')} set to ${CATEGORY_LABELS[category]}.`;

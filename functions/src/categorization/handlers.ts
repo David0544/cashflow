@@ -3,14 +3,14 @@
 // admin-only dropdown that sets one transaction's category manually. names.ts decides;
 // this module reads and writes.
 import '../setup.js';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
 import { writeUpdates } from './write-updates.js';
-import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseResetCategory, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
   countSources,
   currentClassification,
@@ -155,6 +155,18 @@ export const setCategory = adminCallable(async (data, callerUid): Promise<SetCat
   const classification = manualClassification(category);
   const updated = await writeUpdates(getFirestore(), transactionIds.map((id) => ({ id, classification })));
   logger.info('Category set manually', { selected: transactionIds.length, updated, category, callerUid });
+  return { updated };
+});
+
+/**
+ * Admin-only: resets the selected transactions to not categorized by removing their
+ * classification, manual ones included. categorizeAfterScrape takes every transaction
+ * without one, so the next scrape categorizes them again from the name map.
+ */
+export const resetCategory = adminCallable(async (data, callerUid): Promise<SetCategoryResponse> => {
+  const { transactionIds } = parseResetCategory(data);
+  const updated = await writeUpdates(getFirestore(), transactionIds.map((id) => ({ id, classification: FieldValue.delete() })));
+  logger.info('Categories reset', { selected: transactionIds.length, updated, callerUid });
   return { updated };
 });
 

@@ -2,7 +2,7 @@
 // imports; tested in logic.test.ts.
 import { RequestError } from '../admin-access.js';
 import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
-import { CATEGORIES, MAX_SELECTED, type Category, type CategorizeResponse, type CategorizeSelectedRequest, type SetCategoryRequest } from './api.js';
+import { CATEGORIES, MAX_SELECTED, type Category, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
 
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
@@ -25,6 +25,11 @@ function parseIds(ids: unknown): string[] {
     invalid('A transaction id is not valid.');
   }
   return [...new Set(ids)];
+}
+
+/** Validates a resetCategory request: the selected ids. */
+export function parseResetCategory(data: unknown): ResetCategoryRequest {
+  return { transactionIds: parseIds(((data ?? {}) as Record<string, unknown>).transactionIds) };
 }
 
 /** Validates a setCategory request: the selected ids and a known category. */

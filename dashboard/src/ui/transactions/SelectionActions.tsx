@@ -10,16 +10,17 @@ interface Props {
   busy?: SelectionAction;
   onSetCategory: (category: Category) => void;
   onCategorize: () => void;
+  onReset: () => void;
   onSelectAll: () => void;
   onClear: () => void;
 }
 
 /**
  * The Transactions tab's actions on the selected rows (admins only): set them to one
- * category manually, or categorize them from the name map; then selecting all shown rows
- * or clearing the selection. New actions on the selection go here.
+ * category manually, categorize them from the name map, or reset them to not categorized;
+ * then selecting all shown rows or clearing the selection. New actions on the selection go here.
  */
-export function SelectionActions({ selectedCount, shownCount, busy, onSetCategory, onCategorize, onSelectAll, onClear }: Props) {
+export function SelectionActions({ selectedCount, shownCount, busy, onSetCategory, onCategorize, onReset, onSelectAll, onClear }: Props) {
   const [category, setCategory] = useState<Category>();
   const blocked = selectedCount === 0 || busy !== undefined;
 
@@ -38,6 +39,9 @@ export function SelectionActions({ selectedCount, shownCount, busy, onSetCategor
       </span>
       <button disabled={blocked} title="Categorize the selected rows as if new, from the name map; names not in it go to the AI" onClick={onCategorize}>
         {busy === 'categorize' ? 'Categorizing…' : 'Categorize'}
+      </button>
+      <button disabled={blocked} title="Remove the selected rows' categories, as if never categorized" onClick={onReset}>
+        {busy === 'reset' ? 'Resetting…' : 'Reset'}
       </button>
       <span className="action-group">
         <button disabled={shownCount === 0} title="Select every row shown" onClick={onSelectAll}>

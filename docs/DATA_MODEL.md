@@ -49,7 +49,7 @@ Date is always included because some sources reuse identifiers across installmen
 * `memo` (string): additional notes/details if provided
 * `status` (`pending` | `completed`)
 * `type` (string): transaction type from scraper
-* `classification` (object, optional): the transaction's category (ADR-013), written only by the categorization functions (the post-scrape job, `categorizeSelected`, `setCategory`). Absent = not categorized yet (the job has not run, or the model failed on the name).
+* `classification` (object, optional): the transaction's category (ADR-013), written only by the categorization functions (the post-scrape job, `categorizeSelected`, `setCategory`, `resetCategory`). Absent = not categorized yet (the job has not run, the model failed on the name, or an admin reset it; the next post-scrape run categorizes it again).
   * `category`: one of the fixed IDs in `shared/src/categories.ts` (`groceries`, `restaurants`, `transport`, `housing`, `health`, `shopping`, `subscriptions`, `travel`, `kids_education`, `insurance_fees`, `transfers_cash`, `income`, `other`), or null: an ask-each-time name whose transaction has not been set manually yet ("needs category"). IDs are stored values: add new ones rather than renaming.
   * `subCategory` (string | null): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `byUser` (boolean): true = set manually on this transaction (categorizing skips it unless the admin resets it); false = from the name map. A `classification` without `byUser` (earlier designs) reads as none.

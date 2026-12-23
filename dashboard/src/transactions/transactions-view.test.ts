@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
-import { clickSelection, describeRun, describeSetCategory, EMPTY_FILTERS, filterTransactions, NEEDS_CATEGORY, NOT_CATEGORIZED, resetManualQuestion } from './transactions-view.js';
+import {
+  clickSelection,
+  describeReset,
+  describeRun,
+  describeSetCategory,
+  EMPTY_FILTERS,
+  filterTransactions,
+  NEEDS_CATEGORY,
+  NOT_CATEGORIZED,
+  resetManualQuestion,
+  resetQuestion
+} from './transactions-view.js';
 
 function tx(id: string, description: string, classification?: Classification): HomeTransaction {
   return { id, description, memo: '', accountId: 'cal_1', classification } as HomeTransaction;
@@ -73,5 +84,25 @@ describe('describeSetCategory', () => {
   it('names how many were set, and to what', () => {
     expect(describeSetCategory(12, 'groceries')).toBe('12 transactions set to Groceries.');
     expect(describeSetCategory(1, 'restaurants')).toBe('1 transaction set to Restaurants.');
+  });
+});
+
+describe('resetQuestion', () => {
+  it('asks how many, and warns about categories set manually', () => {
+    expect(resetQuestion([tx('a', 'Wolt', fromMap('restaurants')), tx('b', 'New shop')])).toBe(
+      'Reset 2 transactions to not categorized? The next scrape categorizes them again from the name map.'
+    );
+    expect(resetQuestion([tx('a', 'Wolt', manual('groceries')), tx('b', 'Bit', fromMap(null))])).toBe(
+      'Reset 2 transactions to not categorized? 1 has a category set manually. The next scrape categorizes them again from the name map.'
+    );
+    expect(resetQuestion([tx('a', 'Wolt', manual('groceries')), tx('b', 'Bit', manual('transfers_cash'))])).toBe(
+      'Reset 2 transactions to not categorized? All of them have a category set manually. The next scrape categorizes them again from the name map.'
+    );
+  });
+});
+
+describe('describeReset', () => {
+  it('names how many were reset', () => {
+    expect(describeReset(3)).toBe('3 transactions reset to not categorized.');
   });
 });

@@ -1,7 +1,13 @@
 // Writes categorization results. Takes the Firestore instance as a parameter (types only),
 // so write-updates.test.ts can run it against a fake BulkWriter.
-import type { Firestore } from 'firebase-admin/firestore';
-import type { TransactionUpdate } from './names.js';
+import type { FieldValue, Firestore } from 'firebase-admin/firestore';
+import type { Classification } from './api.js';
+
+/** A transaction's new classification; FieldValue.delete() removes it (not categorized). */
+export interface ClassificationWrite {
+  id: string;
+  classification: Classification | FieldValue;
+}
 
 const TRANSACTIONS = 'transactions';
 const NOT_FOUND = 5;
@@ -12,7 +18,7 @@ const NOT_FOUND = 5;
  * when flushed, so it is closed before its write promises are awaited: awaiting them first
  * waits forever whenever the last batch is not full.
  */
-export async function writeUpdates(db: Firestore, updates: readonly TransactionUpdate[]): Promise<number> {
+export async function writeUpdates(db: Firestore, updates: readonly ClassificationWrite[]): Promise<number> {
   const writer = db.bulkWriter();
   writer.onWriteError((error) => error.code !== NOT_FOUND && error.failedAttempts < 3);
   const writes = updates.map(({ id, classification }) => writer.update(db.collection(TRANSACTIONS).doc(id), { classification }));
