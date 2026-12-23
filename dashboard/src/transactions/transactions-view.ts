@@ -20,9 +20,14 @@ export interface TransactionFilters {
   /** Account doc id; '' for all. */
   accountId: string;
   category: Category | typeof NEEDS_CATEGORY | typeof NOT_CATEGORIZED | '';
+  /** With a category: a sub-category id, NO_SUB_CATEGORY, or '' for all of the category. */
+  subCategory: string;
 }
 
-export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '' };
+/** The sub-category filter's "No sub-category"; no real sub-category is spelled like this. */
+export const NO_SUB_CATEGORY = '(none)';
+
+export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '' };
 
 export const needsCategory = (tx: HomeTransaction): boolean => tx.classification?.category === null;
 
@@ -34,7 +39,8 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
       (text === '' || tx.description.toLowerCase().includes(text) || tx.memo.toLowerCase().includes(text)) &&
       (filters.accountId === '' || tx.accountId === filters.accountId) &&
       (filters.category === '' ||
-        (filters.category === NEEDS_CATEGORY ? category === null : filters.category === NOT_CATEGORIZED ? !tx.classification : category === filters.category))
+        (filters.category === NEEDS_CATEGORY ? category === null : filters.category === NOT_CATEGORIZED ? !tx.classification : category === filters.category)) &&
+      (filters.subCategory === '' || (tx.classification?.subCategory ?? NO_SUB_CATEGORY) === filters.subCategory)
     );
   });
 }

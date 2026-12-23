@@ -113,8 +113,9 @@ The name map (ADR-013, ADR-015): one document, written by the categorization job
 
 ### `settings/categories`
 
-The categories list (ADR-016): one document. Everyone with a role reads it (`firestore.rules`): the Categorization tab shows it, and later every category picker and label will. Written only by functions: `importCategories` (admin, from the Categorization tab while there is no list) and `syncCategories` (on every write to the name map). Types: `CategoriesDoc` in `functions/src/categorization/api.ts`.
+The categories list (ADR-016): one document. Everyone with a role reads it (`firestore.rules`): the Categorization tab shows and edits it, Edit rules and the Transactions tab's sub-category filter pick from it, and the categorization job sends it to the AI. Written only by the admin-only `editCategories` function. Types: `CategoriesDoc` in `functions/src/categorization/api.ts`.
 
 * `categories`: array, in display order. Each: `id` (the category id transactions and the name map store), `label`, `description` (what belongs in it, for the AI), `subCategories` (array, sorted by label, of `{ id, label }`; `id` is what `subCategory` stores)
-* Created from the 13 built-in categories (`CATEGORY_INFO`) plus every sub-category the name map and the transactions use, each with its text as both id and label, so stored data needs no rewrite.
-* Until sub-categories become a fixed list, the AI and Edit rules can still write new ones as free text; `syncCategories` adds those the map gains (before the list exists, it imports everything, transactions included). Adds only, in a transaction; never removes.
+* Created once (2026-12-23, by a one-time import since removed) from the 13 built-in categories (`CATEGORY_INFO`) plus every sub-category the name map and the transactions used, each with its text as both id and label, so stored data needed no rewrite. Without the document, everything falls back to the built-in categories with no sub-categories.
+* A fixed list: the AI may answer only with a listed sub-category of the category (anything else is saved as none), and `editRules` refuses an unlisted one. Values are matched by id, then by id or label ignoring case and spacing.
+* `editCategories` moves a sub-category (every name map entry and transaction of it, in its category, to another listed one or to none; the map first, in a transaction) or removes one, refused while any entry or transaction uses it.

@@ -2,8 +2,11 @@
 // mapped back from short per-call ids. The flow is injected so tests need no model.
 import * as logger from 'firebase-functions/logger';
 import type { ClassifyResult, NameClassifier, NameSample } from '../classifier.js';
+import type { CategoryDef } from '../api.js';
+import { resolveSubCategory } from '../categories.js';
 import type { NameAnswer } from '../names.js';
 import { categorizeInBatches } from './batches.js';
+import type { PromptCategory } from './prompt.js';
 import type { CategorizeNamesOutput, NameInput, NameOutput } from './schemas.js';
 
 // 25 names per call keeps answers reliable; a few calls at once keeps a first run (hundreds
@@ -16,22 +19,32 @@ const CONCURRENCY = 4;
 const BATCH_TIMEOUT_MS = 90_000;
 const START_WITHIN_MS = 330_000;
 
-export function answerFrom(output: NameOutput): NameAnswer {
+/**
+ * The answer to save. A sub-category the list lacks (the model invented one despite the
+ * prompt) is dropped rather than saved, so the map only holds listed ones (ADR-016).
+ */
+export function answerFrom(output: NameOutput, categories: readonly CategoryDef[]): NameAnswer {
   if (output.askEachTime || output.category === null) {
     return { askEachTime: true };
   }
-  return { category: output.category, subCategory: output.subCategory?.trim() || null };
+  return { category: output.category, subCategory: resolveSubCategory(categories, output.category, output.subCategory) ?? null };
+}
+
+/** The list as the prompt shows it: sub-categories by label. */
+export function promptCategories(categories: readonly CategoryDef[]): PromptCategory[] {
+  return categories.map(({ id, description, subCategories }) => ({ id, description, subCategories: subCategories.map((sub) => sub.label) }));
 }
 
 export function createAiClassifier(
   model: string,
-  categorizeBatch: (input: { names: NameInput[] }, signal: AbortSignal) => Promise<CategorizeNamesOutput>
+  categorizeBatch: (input: { names: NameInput[]; categories: PromptCategory[] }, signal: AbortSignal) => Promise<CategorizeNamesOutput>
 ): NameClassifier {
   return {
     model,
-    async classify(samples: readonly NameSample[]): Promise<ClassifyResult> {
+    async classify(samples: readonly NameSample[], categories: readonly CategoryDef[]): Promise<ClassifyResult> {
       const inputs = samples.map(({ name: _name, ...sample }, index) => ({ id: String(index + 1), ...sample }));
-      const outcome = await categorizeInBatches(inputs, (names, signal) => categorizeBatch({ names }, signal), {
+      const listed = promptCategories(categories);
+      const outcome = await categorizeInBatches(inputs, (names, signal) => categorizeBatch({ names, categories: listed }, signal), {
         batchSize: BATCH_SIZE,
         concurrency: CONCURRENCY,
         timeoutMs: BATCH_TIMEOUT_MS,
@@ -44,7 +57,7 @@ export function createAiClassifier(
       }
       const answers = new Map<string, NameAnswer>();
       for (const output of outcome.answers) {
-        answers.set(samples[Number(output.id) - 1].name, answerFrom(output));
+        answers.set(samples[Number(output.id) - 1].name, answerFrom(output, categories));
       }
       return { answers, failed: samples.filter(({ name }) => !answers.has(name)).map(({ name }) => name), errors: outcome.errors };
     }

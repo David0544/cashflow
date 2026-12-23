@@ -9,6 +9,7 @@ import {
   EMPTY_FILTERS,
   filterTransactions,
   NEEDS_CATEGORY,
+  NO_SUB_CATEGORY,
   NOT_CATEGORIZED,
   resetManualQuestion,
   resetQuestion
@@ -27,6 +28,18 @@ describe('filterTransactions', () => {
     expect(filterTransactions(rows, { ...EMPTY_FILTERS, category: 'restaurants' }).map((t) => t.id)).toEqual(['a']);
     expect(filterTransactions(rows, { ...EMPTY_FILTERS, category: NEEDS_CATEGORY }).map((t) => t.id)).toEqual(['b']);
     expect(filterTransactions(rows, { ...EMPTY_FILTERS, category: NOT_CATEGORIZED }).map((t) => t.id)).toEqual(['c']);
+  });
+
+  it('filters by sub-category, or by having none', () => {
+    const subRows = [
+      tx('a', 'Burger', { category: 'restaurants', subCategory: 'Fast food', byUser: false }),
+      tx('b', 'Aroma', { category: 'restaurants', subCategory: 'Cafe', byUser: false }),
+      tx('c', 'Wolt', fromMap('restaurants'))
+    ];
+    const restaurants = { ...EMPTY_FILTERS, category: 'restaurants' as const };
+    expect(filterTransactions(subRows, { ...restaurants, subCategory: 'Cafe' }).map((t) => t.id)).toEqual(['b']);
+    expect(filterTransactions(subRows, { ...restaurants, subCategory: NO_SUB_CATEGORY }).map((t) => t.id)).toEqual(['c']);
+    expect(filterTransactions(subRows, restaurants).map((t) => t.id)).toEqual(['a', 'b', 'c']);
   });
 
   it('filters by text, ignoring case', () => {

@@ -154,6 +154,18 @@ select {
   gap: 0.25rem;
 }
 
+/* A badge that is a button: no button frame, a hint that it opens something. */
+button.badge.chip {
+  border: 1px solid transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+button.badge.chip:hover {
+  border-color: #c4c9d0;
+}
+
 /* A running release's mark. */
 .spin {
   display: inline-block;

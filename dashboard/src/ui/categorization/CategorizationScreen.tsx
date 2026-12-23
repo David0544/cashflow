@@ -7,6 +7,7 @@ import {
   type RuleFilters
 } from '../../transactions/rules-view.js';
 import { CATEGORIES, CATEGORY_LABELS } from '../../transactions/transactions-view.js';
+import { useCategories } from '../../transactions/useCategories.js';
 import { useRules } from '../../transactions/useRules.js';
 import { RulesDialog, sourceOf } from '../transactions/RulesDialog.js';
 import { useRowSelection } from '../useRowSelection.js';
@@ -20,6 +21,7 @@ import { CategoriesSection } from './CategoriesSection.js';
  */
 export function CategorizationScreen() {
   const data = useRules();
+  const list = useCategories();
   const { names, all, selected, saving, error, message } = data;
   const [filters, setFilters] = useState<RuleFilters>(EMPTY_RULE_FILTERS);
   const [editing, setEditing] = useState(false);
@@ -34,6 +36,7 @@ export function CategorizationScreen() {
     <main className="page wide">
       <h1>Categorization</h1>
       <CategoriesSection
+        list={list}
         names={names}
         classifications={all?.map((tx) => tx.classification)}
         picked={filters.rule}
@@ -132,6 +135,7 @@ export function CategorizationScreen() {
           lines={lines.filter((line) => selected.has(line.name))}
           all={all}
           selectedIds={new Set()}
+          categories={list.categories}
           allowSelected={false}
           onCancel={() => setEditing(false)}
           onApply={(edits) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CategoriesDoc } from '../../../functions/src/categorization/api.js';
-import { categoryRows } from './categories-view.js';
+import { categoryRows, describeEditCategories, subCategoriesOf, subCategoryLabel } from './categories-view.js';
 
 const doc: CategoriesDoc = {
   categories: [
@@ -48,3 +48,31 @@ describe('categoryRows', () => {
     expect(rows).toHaveLength(13);
   });
 });
+
+describe('subCategoryLabel and subCategoriesOf', () => {
+  it("gives a sub-category's label, or its id when the list lacks it", () => {
+    expect(subCategoryLabel(doc.categories, 'restaurants', 'Cafe')).toBe('Coffee');
+    expect(subCategoryLabel(doc.categories, 'restaurants', 'Pizza')).toBe('Pizza');
+  });
+
+  it("lists a category's sub-categories, none for an unknown one", () => {
+    expect(subCategoriesOf(doc.categories, 'groceries')).toEqual([{ id: 'Bakery', label: 'Bakery' }]);
+    expect(subCategoriesOf(doc.categories, 'travel')).toEqual([]);
+  });
+});
+
+describe('describeEditCategories', () => {
+  it('describes a move, to a sub-category or to none, and a remove', () => {
+    const counts = { rules: 1, transactions: 5 };
+    expect(describeEditCategories({ action: 'moveSubCategory', category: 'restaurants', from: 'Fast Food', to: 'Fast food' }, counts)).toBe(
+      '1 rule and 5 transactions moved from "Fast Food" to "Fast food".'
+    );
+    expect(describeEditCategories({ action: 'moveSubCategory', category: 'restaurants', from: 'Pizza', to: null }, counts)).toBe(
+      '1 rule and 5 transactions moved from "Pizza" to no sub-category.'
+    );
+    expect(describeEditCategories({ action: 'removeSubCategory', category: 'restaurants', subCategory: 'Pizza' }, { rules: 0, transactions: 0 })).toBe(
+      '"Pizza" removed.'
+    );
+  });
+});
+

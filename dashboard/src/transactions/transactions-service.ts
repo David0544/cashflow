@@ -9,8 +9,9 @@ import {
   NAME_MAP_DOC,
   type EditRulesRequest,
   type CategoriesDoc,
+  type EditCategoriesRequest,
+  type EditCategoriesResponse,
   type EditRulesResponse,
-  type ImportCategoriesResponse,
   type NameMapDoc,
   type CategorizeResponse,
   type CategorizeSelectedRequest,
@@ -59,7 +60,7 @@ export function watchCategories(onChange: (doc: CategoriesDoc | undefined) => vo
   return onSnapshot(doc(firestore, NAME_MAP_COLLECTION, CATEGORIES_DOC), (snapshot) => onChange(snapshot.data() as CategoriesDoc | undefined), onError);
 }
 
-/** Creates the categories list from the sub-categories the data uses. */
-export async function importCategories(): Promise<ImportCategoriesResponse> {
-  return (await httpsCallable<void, ImportCategoriesResponse>(functions, CATEGORIZATION_FUNCTIONS.importCategories, { timeout: 120_000 })()).data;
+/** Moves a sub-category's rules and transactions to another, or removes an unused one. */
+export async function editCategories(request: EditCategoriesRequest): Promise<EditCategoriesResponse> {
+  return (await httpsCallable<EditCategoriesRequest, EditCategoriesResponse>(functions, CATEGORIZATION_FUNCTIONS.editCategories, { timeout: 300_000 })(request)).data;
 }

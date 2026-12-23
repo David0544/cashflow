@@ -1,67 +1,144 @@
-// Pure rules for the categories list (ADR-016): which sub-categories the data uses, and
-// the list with them added. No Firebase imports; tested in categories.test.ts.
-import { CATEGORIES, DEFAULT_CATEGORIES, type CategoriesDoc, type Category, type CategoryDef } from './api.js';
+// Pure rules for the categories list (ADR-016): matching a value to the list, and moving
+// or removing a sub-category. No Firebase imports; tested in categories.test.ts.
+import { RequestError } from '../admin-access.js';
+import {
+  CATEGORIES,
+  DEFAULT_CATEGORIES,
+  type CategoriesDoc,
+  type Category,
+  type CategoryDef,
+  type Classification,
+  type EditCategoriesRequest
+} from './api.js';
 import type { NameMap } from './names.js';
-
-/** A sub-category the data uses, under its category. */
-export interface SubCategoryUse {
-  category: Category;
-  subCategory: string;
-}
+import type { RuleEdit } from './rules.js';
 
 const isCategory = (value: unknown): value is Category => CATEGORIES.includes(value as Category);
 
+/** The list to work with: the stored one, or the built-in categories while there is none. */
+export function categoriesOf(doc: CategoriesDoc | undefined): readonly CategoryDef[] {
+  return doc?.categories ?? DEFAULT_CATEGORIES;
+}
+
+const loose = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+
 /**
- * Every category / sub-category pair in the name map's entries and the given
- * classifications (transactions'). Entries without a sub-category, ask-each-time names and
- * categories from earlier designs give none.
+ * The listed sub-category a value stands for in a category: its id, matched exactly, else
+ * by id or label ignoring case and spacing (the AI writes "Fast Food" for "Fast food").
+ * Null stays null (none); undefined: not in the category's list.
  */
-export function subCategoriesInUse(
-  names: NameMap,
-  classifications: Iterable<{ category: unknown; subCategory: unknown } | null | undefined> = []
-): SubCategoryUse[] {
-  const uses: SubCategoryUse[] = [];
-  const add = (category: unknown, subCategory: unknown) => {
-    const text = typeof subCategory === 'string' ? subCategory.trim() : '';
-    if (isCategory(category) && text) {
-      uses.push({ category, subCategory: text });
-    }
+export function resolveSubCategory(categories: readonly CategoryDef[], category: Category, value: string | null): string | null | undefined {
+  if (value === null || value.trim() === '') {
+    return null;
+  }
+  const subs = categories.find((candidate) => candidate.id === category)?.subCategories ?? [];
+  const exact = subs.find((sub) => sub.id === value);
+  if (exact) {
+    return exact.id;
+  }
+  const key = loose(value);
+  return subs.find((sub) => loose(sub.id) === key || loose(sub.label) === key)?.id;
+}
+
+type Stored = { id: string; classification: Classification | undefined };
+
+const holds = (category: Category, subCategory: string) => (value: { category: Category | null; subCategory: string | null } | undefined) =>
+  value?.category === category && value.subCategory === subCategory;
+
+/** How many rules (map entries) and transactions use a sub-category of a category. */
+export function subCategoryUsage(names: NameMap, transactions: readonly Stored[], category: Category, subCategory: string): { rules: number; transactions: number } {
+  const used = holds(category, subCategory);
+  return {
+    rules: Object.values(names).filter((entry) => 'category' in entry && used(entry)).length,
+    transactions: transactions.filter((tx) => used(tx.classification)).length
   };
-  for (const entry of Object.values(names)) {
-    if ('category' in entry) {
-      add(entry.category, entry.subCategory);
-    }
-  }
-  for (const classification of classifications) {
-    add(classification?.category, classification?.subCategory);
-  }
-  return uses;
 }
 
 /**
- * The list with every used sub-category it lacks added under its category, with its text
- * as both id and label (so stored data needs no rewrite), sorted by label. Starts from the
- * built-in categories when there is no list yet. `added` counts the new sub-categories;
- * `changed` is false when the stored list is already complete, so nothing needs writing.
+ * Moving a sub-category: the map with each entry of `from` (in the category) set to `to`,
+ * and the transactions of `from` with their new classification. Everything else on them
+ * (who set it, the Rule mark) stays.
  */
-export function withSubCategories(
-  current: CategoriesDoc | undefined,
-  uses: readonly SubCategoryUse[]
-): { doc: CategoriesDoc; added: number; changed: boolean } {
-  const categories: CategoryDef[] = (current?.categories ?? DEFAULT_CATEGORIES).map((category) => ({
-    ...category,
-    subCategories: [...category.subCategories]
-  }));
-  let added = 0;
-  for (const { category, subCategory } of uses) {
-    const target = categories.find((candidate) => candidate.id === category);
-    if (target && !target.subCategories.some((sub) => sub.id === subCategory)) {
-      target.subCategories.push({ id: subCategory, label: subCategory });
-      added += 1;
+export function planSubCategoryMove(
+  names: NameMap,
+  transactions: readonly Stored[],
+  move: { category: Category; from: string; to: string | null }
+): { names: NameMap; rules: number; writes: { id: string; classification: Classification }[] } {
+  const used = holds(move.category, move.from);
+  const next: NameMap = {};
+  let rules = 0;
+  for (const [name, entry] of Object.entries(names)) {
+    if ('category' in entry && used(entry)) {
+      next[name] = { ...entry, subCategory: move.to };
+      rules += 1;
+    } else {
+      next[name] = entry;
     }
   }
-  for (const category of categories) {
-    category.subCategories.sort((a, b) => a.label.localeCompare(b.label));
-  }
-  return { doc: { categories }, added, changed: !current || added > 0 };
+  const writes = transactions.flatMap(({ id, classification }) =>
+    classification && used(classification) ? [{ id, classification: { ...classification, subCategory: move.to } }] : []
+  );
+  return { names: next, rules, writes };
 }
+
+/** The list without a sub-category; undefined when the category does not list it. */
+export function withoutSubCategory(doc: CategoriesDoc, category: Category, subCategory: string): CategoriesDoc | undefined {
+  const target = doc.categories.find((candidate) => candidate.id === category);
+  if (!target?.subCategories.some((sub) => sub.id === subCategory)) {
+    return undefined;
+  }
+  return {
+    categories: doc.categories.map((candidate) =>
+      candidate === target ? { ...candidate, subCategories: candidate.subCategories.filter((sub) => sub.id !== subCategory) } : candidate
+    )
+  };
+}
+
+function invalid(message: string): never {
+  throw new RequestError('invalid-argument', message);
+}
+
+const subCategoryText = (value: unknown, what: string): string => {
+  if (typeof value !== 'string' || value.trim() === '' || value.length > 100) {
+    invalid(`${what} is missing.`);
+  }
+  return value;
+};
+
+/** Validates an editCategories request's shape; whether its sub-categories exist is checked against the list. */
+export function parseEditCategories(data: unknown): EditCategoriesRequest {
+  const { action, category, from, to, subCategory } = (data ?? {}) as Record<string, unknown>;
+  if (!isCategory(category)) {
+    invalid('Unknown category.');
+  }
+  if (action === 'moveSubCategory') {
+    const source = subCategoryText(from, 'The sub-category to move');
+    const target = to === null ? null : subCategoryText(to, 'The sub-category to move to');
+    if (source === target) {
+      invalid('Move to a different sub-category.');
+    }
+    return { action, category, from: source, to: target };
+  }
+  if (action === 'removeSubCategory') {
+    return { action, category, subCategory: subCategoryText(subCategory, 'The sub-category to remove') };
+  }
+  invalid('Unknown action.');
+}
+
+/**
+ * The edits with each sub-category as its listed id (Edit rules picks from the list, but
+ * the list can change while the dialog is open). Refuses one the category does not list.
+ */
+export function withListedSubCategories(categories: readonly CategoryDef[], edits: readonly RuleEdit[]): RuleEdit[] {
+  return edits.map((edit) => {
+    if (!('category' in edit.change)) {
+      return edit;
+    }
+    const subCategory = resolveSubCategory(categories, edit.change.category, edit.change.subCategory);
+    if (subCategory === undefined) {
+      invalid(`"${edit.change.subCategory}" is not a sub-category of ${edit.change.category}. Pick one from the list.`);
+    }
+    return { ...edit, change: { ...edit.change, subCategory } };
+  });
+}
+

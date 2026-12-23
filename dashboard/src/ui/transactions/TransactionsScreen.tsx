@@ -7,12 +7,15 @@ import {
   filterTransactions,
   NEEDS_CATEGORY,
   needsCategory,
+  NO_SUB_CATEGORY,
   NOT_CATEGORIZED,
   resetManualQuestion,
   resetQuestion,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
+import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
 import { ruleLines } from '../../transactions/rules-view.js';
+import { useCategories } from '../../transactions/useCategories.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { useRowSelection } from '../useRowSelection.js';
@@ -30,6 +33,7 @@ import { SelectionActions } from './SelectionActions.js';
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions();
+  const { categories } = useCategories();
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [question, setQuestion] = useState<string>();
@@ -75,13 +79,33 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         </label>
         <label className="field">
           Category
-          <select value={filters.category} onChange={(event) => setFilter({ category: event.target.value as TransactionFilters['category'] })}>
+          <select
+            value={filters.category}
+            onChange={(event) => setFilter({ category: event.target.value as TransactionFilters['category'], subCategory: '' })}
+          >
             <option value="">All</option>
             <option value={NEEDS_CATEGORY}>Needs category</option>
             <option value={NOT_CATEGORIZED}>Not categorized</option>
             {CATEGORIES.map((category) => (
               <option key={category} value={category}>
                 {CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Sub-category
+          <select
+            value={filters.subCategory}
+            disabled={!(CATEGORIES as readonly string[]).includes(filters.category)}
+            title="Pick a category first"
+            onChange={(event) => setFilter({ subCategory: event.target.value })}
+          >
+            <option value="">All</option>
+            <option value={NO_SUB_CATEGORY}>No sub-category</option>
+            {subCategoriesOf(categories, filters.category).map((sub) => (
+              <option key={sub.id} value={sub.id}>
+                {sub.label}
               </option>
             ))}
           </select>
@@ -134,7 +158,10 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                   <td className="tx-account muted">{labelOf(tx.accountId)}</td>
                   <td className="tx-category">
                     {shown?.category ? (
-                      CATEGORY_LABELS[shown.category]
+                      <>
+                        {CATEGORY_LABELS[shown.category]}
+                        {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
+                      </>
                     ) : (
                       <span className="muted">{shown ? 'Needs category' : '—'}</span>
                     )}
@@ -174,6 +201,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           )}
           all={all ?? []}
           selectedIds={selected}
+          categories={categories}
           onCancel={data.closeRules}
           onApply={(edits) => void data.editRules(edits)}
         />

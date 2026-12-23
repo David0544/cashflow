@@ -1,7 +1,15 @@
 // Pure rules for the Categorization tab's categories table (ADR-016). No Firebase or React
 // imports; tested in Node.
-import { DEFAULT_CATEGORIES, type CategoriesDoc, type Classification } from '../../../functions/src/categorization/api.js';
+import {
+  DEFAULT_CATEGORIES,
+  type CategoriesDoc,
+  type CategoryDef,
+  type Classification,
+  type EditCategoriesRequest,
+  type EditCategoriesResponse
+} from '../../../functions/src/categorization/api.js';
 import type { NameMap } from '../../../functions/src/categorization/names.js';
+import { plural } from '../format.js';
 
 /** How many rules (name map entries) and transactions use a category or sub-category. */
 export interface Usage {
@@ -69,3 +77,23 @@ export function categoryRows(
   }
   return rows;
 }
+
+/** A sub-category's label in its category; the id itself when the list lacks it. */
+export function subCategoryLabel(categories: readonly CategoryDef[], category: string, subCategory: string): string {
+  return categories.find((candidate) => candidate.id === category)?.subCategories.find((sub) => sub.id === subCategory)?.label ?? subCategory;
+}
+
+/** A category's listed sub-categories; none for an unknown category. */
+export function subCategoriesOf(categories: readonly CategoryDef[], category: string): CategoryDef['subCategories'] {
+  return categories.find((candidate) => candidate.id === category)?.subCategories ?? [];
+}
+
+/** The result line after moving or removing a sub-category. */
+export function describeEditCategories(request: EditCategoriesRequest, result: EditCategoriesResponse): string {
+  if (request.action === 'removeSubCategory') {
+    return `"${request.subCategory}" removed.`;
+  }
+  const to = request.to === null ? 'no sub-category' : `"${request.to}"`;
+  return `${plural(result.rules, 'rule')} and ${plural(result.transactions, 'transaction')} moved from "${request.from}" to ${to}.`;
+}
+

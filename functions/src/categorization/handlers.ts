@@ -9,6 +9,8 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION, type SystemEventDoc } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type EditRulesResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
+import { withListedSubCategories } from './categories.js';
+import { readCategories } from './categories-store.js';
 import { applyRuleEdits, planRuleWrites } from './rules.js';
 import { writeUpdates } from './write-updates.js';
 import { categorizeEvent, categorizeStartEvent, endsScrapeWithData, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory, type CategorizeRun } from './logic.js';
@@ -81,7 +83,7 @@ async function categorizeAsNew(db: Firestore, pending: readonly StoredTransactio
       signedAmount: tx.signedAmount,
       currency: tx.currency
     }));
-    const result = await aiClassifier.classify(samples);
+    const result = await aiClassifier.classify(samples, await readCategories(db));
     const { answers, failed } = result;
     errors = result.errors;
     const added = await db.runTransaction(async (transaction) => {
@@ -181,8 +183,10 @@ const JOB_OPTIONS = { timeoutSeconds: 540, memory: '512MiB' } as const;
  * The map is written first, in a transaction, so a failed rewrite can be retried.
  */
 export const editRules = adminCallable(async (data, callerUid): Promise<EditRulesResponse> => {
-  const { edits, transactionIds } = parseEditRules(data);
   const db = getFirestore();
+  const request = parseEditRules(data);
+  const { transactionIds } = request;
+  const edits = withListedSubCategories(await readCategories(db), request.edits);
   await db.runTransaction(async (transaction) => {
     const names = namesOf((await transaction.get(nameMapRef(db))).data());
     transaction.set(nameMapRef(db), { names: applyRuleEdits(names, edits) } satisfies NameMapDoc);

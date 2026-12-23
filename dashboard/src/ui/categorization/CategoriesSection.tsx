@@ -2,9 +2,12 @@ import { useState } from 'react';
 import type { Classification } from '../../../../functions/src/categorization/api.js';
 import type { NameMap } from '../../../../functions/src/categorization/names.js';
 import { categoryRows } from '../../transactions/categories-view.js';
-import { useCategories } from '../../transactions/useCategories.js';
+import type { useCategories } from '../../transactions/useCategories.js';
+import { SubCategoryDialog } from './SubCategoryDialog.js';
 
 interface Props {
+  /** The list, loaded by the Categorization tab (its rules dialog uses it too). */
+  list: ReturnType<typeof useCategories>;
   /** Loaded by the Categorization tab for its rules; undefined while loading. */
   names?: NameMap;
   classifications?: readonly (Classification | null | undefined)[];
@@ -15,31 +18,27 @@ interface Props {
 }
 
 /**
- * The Categorization tab's categories table (ADR-016), read-only for now: each category
- * with its sub-categories and how many rules and transactions use them. Collapsible, so
- * the rules below are in reach.
+ * The Categorization tab's categories table (ADR-016): each category with its
+ * sub-categories and how many rules and transactions use them. Clicking a sub-category
+ * opens its dialog: move what uses it to another, or remove it once unused. Collapsible,
+ * so the rules below are in reach.
  */
-export function CategoriesSection({ names, classifications, picked, onPick }: Props) {
-  const { doc, loaded, importing, error, message, importList } = useCategories();
+export function CategoriesSection({ list, names, classifications, picked, onPick }: Props) {
   const [open, setOpen] = useState(true);
-  const rows = names && classifications ? categoryRows(doc, names, classifications) : undefined;
+  const [chosen, setChosen] = useState<{ category: string; sub: string }>();
+  const rows = names && classifications ? categoryRows(list.doc, names, classifications) : undefined;
+  const chosenRow = rows?.find((row) => row.id === chosen?.category);
+  const chosenSub = chosenRow?.subCategories.find((sub) => sub.id === chosen?.sub);
 
   return (
     <section>
       <div className="section-header">
         <h2>Categories</h2>
-        <span className="action-group">
-          {loaded && !doc && (
-            <button disabled={importing} title="Create the list from the categories and the sub-categories in use" onClick={() => void importList()}>
-              {importing ? 'Importing…' : 'Import categories'}
-            </button>
-          )}
-          <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>
-        </span>
+        <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>
       </div>
-      {loaded && !doc && <p className="muted">Not imported yet: the built-in categories show, without their sub-categories.</p>}
-      {error && <p className="error">{error}</p>}
-      {message && <p className="muted">{message}</p>}
+      {list.error && <p className="error">{list.error}</p>}
+      {list.busy && <p className="muted">Saving…</p>}
+      {list.message && <p className="muted">{list.message}</p>}
 
       {open &&
         (!rows ? (
@@ -73,13 +72,18 @@ export function CategoriesSection({ names, classifications, picked, onPick }: Pr
                       ) : (
                         <span className="chips">
                           {row.subCategories.map((sub) => (
-                            <span
+                            <button
                               key={sub.id}
-                              className={sub.listed ? 'badge' : 'badge invited'}
-                              title={`${sub.listed ? '' : 'Not in the list yet · '}${sub.rules} rules · ${sub.transactions} transactions`}
+                              type="button"
+                              className={sub.listed ? 'badge chip' : 'badge chip invited'}
+                              title={`${sub.listed ? '' : 'Not in the list · '}${sub.rules} rules · ${sub.transactions} transactions. Click to move or remove.`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setChosen({ category: row.id, sub: sub.id });
+                              }}
                             >
                               {sub.label} {sub.transactions}
-                            </span>
+                            </button>
                           ))}
                         </span>
                       )}
@@ -92,6 +96,10 @@ export function CategoriesSection({ names, classifications, picked, onPick }: Pr
             </table>
           </div>
         ))}
+
+      {chosenRow && chosenSub && (
+        <SubCategoryDialog category={chosenRow} sub={chosenSub} onEdit={(request) => void list.edit(request)} onClose={() => setChosen(undefined)} />
+      )}
     </section>
   );
 }

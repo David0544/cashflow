@@ -1,5 +1,5 @@
 import type { Genkit, ModelArgument } from 'genkit';
-import { buildUserPrompt, SYSTEM_PROMPT } from './prompt.js';
+import { buildSystemPrompt, buildUserPrompt, DEFAULT_PROMPT_CATEGORIES } from './prompt.js';
 import { reconcileAnswers } from './reconcile.js';
 import { CategorizeNamesInputSchema, CategorizeNamesOutputSchema, ModelOutputSchema } from './schemas.js';
 
@@ -11,11 +11,11 @@ export function defineCategorizeFlow(ai: Genkit, model: ModelArgument) {
       inputSchema: CategorizeNamesInputSchema,
       outputSchema: CategorizeNamesOutputSchema
     },
-    async ({ names }, { abortSignal }) => {
+    async ({ names, categories }, { abortSignal }) => {
       const response = await ai.generate({
         model,
         abortSignal,
-        system: SYSTEM_PROMPT,
+        system: buildSystemPrompt(categories ?? DEFAULT_PROMPT_CATEGORIES),
         prompt: buildUserPrompt(names),
         output: { schema: ModelOutputSchema }
       });

@@ -1,73 +1,93 @@
-// The categories list (ADR-016), `settings/categories`: imported once from the data, then
-// kept in step with the name map. categories.ts decides what to add; this module reads and
-// writes.
+// Admins' changes to the categories list (ADR-016), `settings/categories`. categories.ts
+// decides; this module reads and writes.
 import '../setup.js';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { RequestError } from '../admin-access.js';
 import { adminCallable } from '../admin-callable.js';
-import { CATEGORIES_DOC, NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategoriesDoc, type ImportCategoriesResponse, type NameMapDoc } from './api.js';
-import { subCategoriesInUse, withSubCategories, type SubCategoryUse } from './categories.js';
-import type { NameMap } from './names.js';
+import {
+  NAME_MAP_COLLECTION,
+  NAME_MAP_DOC,
+  type CategoriesDoc,
+  type EditCategoriesRequest,
+  type EditCategoriesResponse,
+  type NameMapDoc
+} from './api.js';
+import {
+  parseEditCategories,
+  planSubCategoryMove,
+  resolveSubCategory,
+  subCategoryUsage,
+  withoutSubCategory
+} from './categories.js';
+import { categoriesRef, readCategories } from './categories-store.js';
+import { currentClassification, type NameMap } from './names.js';
+import { writeUpdates } from './write-updates.js';
 
-const categoriesRef = (db: Firestore) => db.collection(NAME_MAP_COLLECTION).doc(CATEGORIES_DOC);
+const nameMapRef = (db: Firestore) => db.collection(NAME_MAP_COLLECTION).doc(NAME_MAP_DOC);
 const namesOf = (data: unknown): NameMap => (data as NameMapDoc | undefined)?.names ?? {};
 
-type StoredClassification = { category: unknown; subCategory: unknown } | undefined;
-
-/** Every transaction's classification as stored; only that field is read. */
-async function readClassifications(db: Firestore): Promise<StoredClassification[]> {
+/** Every transaction's id and classification; only that field is read. */
+async function readClassified(db: Firestore) {
   const snapshot = await db.collection('transactions').select('classification').get();
-  return snapshot.docs.map((doc) => doc.get('classification') as StoredClassification);
-}
-
-const readNames = async (db: Firestore): Promise<NameMap> =>
-  namesOf((await db.collection(NAME_MAP_COLLECTION).doc(NAME_MAP_DOC).get()).data());
-
-/**
- * Adds the sub-categories in `uses` that the list lacks, creating the list from the
- * built-in categories when there is none. In a transaction, so two writers never drop
- * each other's additions. Returns how many it added.
- */
-async function addSubCategories(db: Firestore, uses: readonly SubCategoryUse[]): Promise<number> {
-  return db.runTransaction(async (transaction) => {
-    const snapshot = await transaction.get(categoriesRef(db));
-    const { doc, added, changed } = withSubCategories(snapshot.data() as CategoriesDoc | undefined, uses);
-    if (changed) {
-      transaction.set(categoriesRef(db), doc);
-    }
-    return added;
-  });
-}
-
-/** Every sub-category the name map and the transactions use. */
-async function allUses(db: Firestore): Promise<SubCategoryUse[]> {
-  const [names, classifications] = await Promise.all([readNames(db), readClassifications(db)]);
-  return subCategoriesInUse(names, classifications);
+  return snapshot.docs.map((doc) => ({ id: doc.id, classification: currentClassification(doc.get('classification')) }));
 }
 
 /**
- * Admin-only: creates the list, or completes it, from every sub-category the name map and
- * the transactions use. The Categorization tab offers it while there is no list.
+ * Moves every rule and transaction of a sub-category to another one of the same category
+ * (or to none). The map is written first, in a transaction, so a failed transaction
+ * rewrite can be retried by moving again.
  */
-export const importCategories = adminCallable(async (_data, callerUid): Promise<ImportCategoriesResponse> => {
-  const db = getFirestore();
-  const added = await addSubCategories(db, await allUses(db));
-  logger.info('Categories imported', { added, callerUid });
-  return { added };
-});
-
-/**
- * Until sub-categories become a fixed list (ADR-016's next step), the AI and "Edit rules"
- * can still write new ones as free text: each write to the name map adds them to the list.
- * Before the list exists it imports everything, transactions included.
- */
-export const syncCategories = onDocumentWritten(`${NAME_MAP_COLLECTION}/${NAME_MAP_DOC}`, async (event) => {
-  const db = getFirestore();
-  const exists = (await categoriesRef(db).get()).exists;
-  const uses = exists ? subCategoriesInUse(namesOf(event.data?.after.data())) : await allUses(db);
-  const added = await addSubCategories(db, uses);
-  if (added > 0) {
-    logger.info('Sub-categories added to the list', { added, imported: !exists });
+async function moveSubCategory(db: Firestore, request: Extract<EditCategoriesRequest, { action: 'moveSubCategory' }>): Promise<EditCategoriesResponse> {
+  const categories = await readCategories(db);
+  if (request.to !== null && resolveSubCategory(categories, request.category, request.to) !== request.to) {
+    throw new RequestError('invalid-argument', `"${request.to}" is not a sub-category of ${request.category}.`);
   }
-});
+  const rules = await db.runTransaction(async (transaction) => {
+    const plan = planSubCategoryMove(namesOf((await transaction.get(nameMapRef(db))).data()), [], request);
+    if (plan.rules > 0) {
+      transaction.set(nameMapRef(db), { names: plan.names } satisfies NameMapDoc);
+    }
+    return plan.rules;
+  });
+  const { writes } = planSubCategoryMove({}, await readClassified(db), request);
+  const transactions = await writeUpdates(db, writes);
+  return { rules, transactions };
+}
+
+/**
+ * Removes a sub-category from the list, refused while a rule or transaction uses it. A run
+ * that picks it in the moment between the check and the write leaves an unlisted value,
+ * which the table shows and a move fixes.
+ */
+async function removeSubCategory(db: Firestore, request: Extract<EditCategoriesRequest, { action: 'removeSubCategory' }>): Promise<EditCategoriesResponse> {
+  const [names, transactions] = await Promise.all([nameMapRef(db).get(), readClassified(db)]);
+  const usage = subCategoryUsage(namesOf(names.data()), transactions, request.category, request.subCategory);
+  if (usage.rules > 0 || usage.transactions > 0) {
+    throw new RequestError(
+      'failed-precondition',
+      `"${request.subCategory}" is still used by ${usage.rules} rules and ${usage.transactions} transactions. Move them first.`
+    );
+  }
+  await db.runTransaction(async (transaction) => {
+    const doc = (await transaction.get(categoriesRef(db))).data() as CategoriesDoc | undefined;
+    const next = doc && withoutSubCategory(doc, request.category, request.subCategory);
+    if (!next) {
+      throw new RequestError('not-found', `"${request.subCategory}" is not in the list.`);
+    }
+    transaction.set(categoriesRef(db), next);
+  });
+  return { rules: 0, transactions: 0 };
+}
+
+/** Admin-only changes to the categories list (ADR-016): move a sub-category's data, or remove an unused one. */
+export const editCategories = adminCallable(
+  async (data, callerUid): Promise<EditCategoriesResponse> => {
+    const request = parseEditCategories(data);
+    const db = getFirestore();
+    const response = request.action === 'moveSubCategory' ? await moveSubCategory(db, request) : await removeSubCategory(db, request);
+    logger.info('Categories edited', { ...request, ...response, callerUid });
+    return response;
+  },
+  { timeoutSeconds: 300 }
+);

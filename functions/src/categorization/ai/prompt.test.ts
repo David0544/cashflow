@@ -1,16 +1,28 @@
 import { CATEGORIES } from '../api.js';
 import { describe, expect, it } from 'vitest';
-import { buildUserPrompt, SYSTEM_PROMPT } from './prompt.js';
+import { buildSystemPrompt, buildUserPrompt, DEFAULT_PROMPT_CATEGORIES } from './prompt.js';
 
-describe('SYSTEM_PROMPT', () => {
+describe('buildSystemPrompt', () => {
+  const prompt = buildSystemPrompt(DEFAULT_PROMPT_CATEGORIES);
+
   it('lists every category id', () => {
     for (const id of CATEGORIES) {
-      expect(SYSTEM_PROMPT).toContain(`- ${id}: `);
+      expect(prompt).toContain(`- ${id}: `);
     }
   });
 
   it('explains ask-each-time names', () => {
-    expect(SYSTEM_PROMPT).toContain('Set askEachTime to true');
+    expect(prompt).toContain('Set askEachTime to true');
+  });
+
+  it("lists each category's sub-categories, or says it has none", () => {
+    const listed = buildSystemPrompt([
+      { id: 'groceries', description: 'food', subCategories: ['Bakery', 'Supermarket'] },
+      { id: 'other', description: 'rest', subCategories: [] }
+    ]);
+    expect(listed).toContain('- groceries: food\n  Sub-categories: "Bakery", "Supermarket"');
+    expect(listed).toContain('- other: rest\n  Sub-categories: none (use null)');
+    expect(listed).toContain('Never invent one');
   });
 });
 

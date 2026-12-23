@@ -30,4 +30,4 @@ export {
 export { requestScrape, scheduledScrape } from './commands/handlers.js';
 export { renameAccount } from './account-names/handlers.js';
 export { categorizeOnScrapeEnd, categorizeSelected, editRules, resetCategory, setCategory } from './categorization/handlers.js';
-export { importCategories, syncCategories } from './categorization/categories-handlers.js';
+export { editCategories } from './categorization/categories-handlers.js';

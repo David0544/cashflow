@@ -172,10 +172,20 @@ export const CATEGORIZATION_FUNCTIONS = {
   resetCategory: 'resetCategory',
   editRules: 'editRules',
   categorizeSelected: 'categorizeSelected',
-  importCategories: 'importCategories'
+  editCategories: 'editCategories'
 } as const;
 
-export interface ImportCategoriesResponse {
-  /** Sub-categories added to the list by this call. */
-  added: number;
+/**
+ * A change to the categories list (ADR-016). Move: every rule and transaction of `from`
+ * in the category goes to `to` (a listed sub-category, or null for none), so `from` can
+ * then be removed. Remove: only a sub-category nothing uses.
+ */
+export type EditCategoriesRequest =
+  | { action: 'moveSubCategory'; category: Category; from: string; to: string | null }
+  | { action: 'removeSubCategory'; category: Category; subCategory: string };
+
+export interface EditCategoriesResponse {
+  /** Rules and transactions a move changed; zero for a remove. */
+  rules: number;
+  transactions: number;
 }

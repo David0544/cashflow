@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import type { CategoriesDoc } from '../../../functions/src/categorization/api.js';
+import { DEFAULT_CATEGORIES, type CategoriesDoc, type EditCategoriesRequest } from '../../../functions/src/categorization/api.js';
 import { describeCallError, describeListenError } from '../admin/users-view.js';
-import { plural } from '../format.js';
+import { describeEditCategories } from './categories-view.js';
 import * as service from './transactions-service.js';
 
 /**
  * The categories list (ADR-016), live: `doc` is undefined while there is none, and
- * `loaded` tells that apart from not read yet. `importList` creates it from the data.
+ * `loaded` tells that apart from not read yet; `categories` is the list to show either
+ * way. `edit` moves or removes a sub-category.
  */
 export function useCategories() {
   const [doc, setDoc] = useState<CategoriesDoc>();
   const [loaded, setLoaded] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
 
@@ -30,19 +31,27 @@ export function useCategories() {
     []
   );
 
-  const importList = async () => {
-    setImporting(true);
+  /** Runs one call: clears the last result, then shows its message or error. */
+  const run = async (call: () => Promise<string>) => {
+    setBusy(true);
     setError(undefined);
     setMessage(undefined);
     try {
-      const { added } = await service.importCategories();
-      setMessage(`Categories imported with ${plural(added, 'sub-category', 'sub-categories')}.`);
+      setMessage(await call());
     } catch (caught) {
       setError(describeCallError(caught));
     } finally {
-      setImporting(false);
+      setBusy(false);
     }
   };
 
-  return { doc, loaded, importing, error, message, importList };
+  return {
+    doc,
+    categories: doc?.categories ?? DEFAULT_CATEGORIES,
+    loaded,
+    busy,
+    error,
+    message,
+    edit: (request: EditCategoriesRequest) => run(async () => describeEditCategories(request, await service.editCategories(request)))
+  };
 }

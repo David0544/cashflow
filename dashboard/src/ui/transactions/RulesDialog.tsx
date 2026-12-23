@@ -10,6 +10,8 @@ import {
   type RuleLine,
   type RuleScope
 } from '../../transactions/rules-view.js';
+import type { CategoryDef } from '../../../../functions/src/categorization/api.js';
+import { subCategoriesOf } from '../../transactions/categories-view.js';
 import { CATEGORIES, CATEGORY_LABELS } from '../../transactions/transactions-view.js';
 import type { HomeTransaction } from '../../home/home-view.js';
 
@@ -18,6 +20,8 @@ interface Props {
   /** Every transaction, to count what Apply would write. */
   all: readonly HomeTransaction[];
   selectedIds: ReadonlySet<string>;
+  /** The categories list (ADR-016): each category's sub-categories to pick from. */
+  categories: readonly CategoryDef[];
   /** Offer "+ selected": only when the lines come from selected transactions. */
   allowSelected?: boolean;
   onApply: (edits: RuleEdit[]) => void;
@@ -32,10 +36,10 @@ export function sourceOf(line: RuleLine): string {
 /**
  * "Edit rules" (ADR-015): one line per name among the selected rows. Each line's dropdown
  * removes the name from the map, makes it ask each time, or sets its category (with an
- * optional subcategory); "Apply to" says which existing transactions follow; "Override
+ * optional sub-category from the category's list); "Apply to" says which existing transactions follow; "Override
  * manual" lets them replace categories set by hand. Changed lines are highlighted.
  */
-export function RulesDialog({ lines, all, selectedIds, allowSelected = true, onApply, onCancel }: Props) {
+export function RulesDialog({ lines, all, selectedIds, categories, allowSelected = true, onApply, onCancel }: Props) {
   const [drafts, setDrafts] = useState<Map<string, RuleDraft>>(() => new Map(lines.map((line) => [line.name, initialDraft(line.entry)])));
   // Lines can change while the dialog is open (the table is live): a new one starts as it is.
   const draftOf = (line: RuleLine, from: ReadonlyMap<string, RuleDraft> = drafts) => from.get(line.name) ?? initialDraft(line.entry);
@@ -55,7 +59,7 @@ export function RulesDialog({ lines, all, selectedIds, allowSelected = true, onA
               <tr>
                 <th>Name</th>
                 <th>Rule</th>
-                <th>Subcategory</th>
+                <th>Sub-category</th>
                 <th>Apply to</th>
                 <th>Manual</th>
               </tr>
@@ -64,6 +68,9 @@ export function RulesDialog({ lines, all, selectedIds, allowSelected = true, onA
               {lines.map((line) => {
                 const draft = draftOf(line);
                 const isCategory = draft.choice !== '' && draft.choice !== 'remove' && draft.choice !== 'ask';
+                const subs = isCategory ? subCategoriesOf(categories, draft.choice) : [];
+                // A value the list lacks (set before it existed) stays choosable until changed.
+                const unlisted = isCategory && draft.subCategory !== '' && !subs.some((sub) => sub.id === draft.subCategory);
                 const changed = ruleChanged(line, draft) || draft.scope !== 'future';
                 return (
                   <tr key={line.name} className={changed ? 'changed' : undefined}>
@@ -74,7 +81,7 @@ export function RulesDialog({ lines, all, selectedIds, allowSelected = true, onA
                       </div>
                     </td>
                     <td>
-                      <select value={draft.choice} onChange={(event) => update(line, { choice: event.target.value as RuleChoice })}>
+                      <select value={draft.choice} onChange={(event) => update(line, { choice: event.target.value as RuleChoice, subCategory: '' })}>
                         {!line.entry && <option value="">— not in map —</option>}
                         <option value="remove">Remove from map (ask the AI again)</option>
                         <option value="ask">Ask each time</option>
@@ -87,14 +94,15 @@ export function RulesDialog({ lines, all, selectedIds, allowSelected = true, onA
                       </select>
                     </td>
                     <td>
-                      <input
-                        dir="auto"
-                        value={isCategory ? draft.subCategory : ''}
-                        disabled={!isCategory}
-                        maxLength={60}
-                        placeholder={isCategory ? 'optional' : ''}
-                        onChange={(event) => update(line, { subCategory: event.target.value })}
-                      />
+                      <select value={isCategory ? draft.subCategory : ''} disabled={!isCategory} onChange={(event) => update(line, { subCategory: event.target.value })}>
+                        <option value="">{isCategory ? 'None' : ''}</option>
+                        {subs.map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.label}
+                          </option>
+                        ))}
+                        {unlisted && <option value={draft.subCategory}>{draft.subCategory} (not in list)</option>}
+                      </select>
                     </td>
                     <td>
                       <select
