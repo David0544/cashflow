@@ -5,6 +5,7 @@ import { createExclusive } from './exclusive.js';
 import {
   claimCommand,
   getLastSuccessAtIso,
+  newSystemEventId,
   persistScrapedAccounts,
   recordScrapeSuccess,
   recordSystemEvent,
@@ -16,16 +17,16 @@ import { runScrape, type RunScrapeOutcome, type ScrapeSelection } from './run-sc
 import { readScrapeWindowConfig } from './scrape-window.js';
 import { scrapeAccount } from './scraper.js';
 import { loadAccountConfigs } from './secrets.js';
-import { containerStartEvent, readImageVersion, scrapeEvent } from './system-events.js';
+import { containerStartEvent, readImageVersion, scrapeEvent, scrapeStartEvent } from './system-events.js';
 
 // Read at startup so a bad value stops the deploy instead of failing every run.
 const scrapeWindow = readScrapeWindowConfig(process.env);
 const imageVersion = readImageVersion(process.env);
 
 // The history is for the dashboard only: a failed write is logged and never fails a scrape.
-async function recordEventSafely(event: FirestoreSystemEventDoc): Promise<void> {
+async function recordEventSafely(event: FirestoreSystemEventDoc, id?: string): Promise<void> {
   try {
-    await recordSystemEvent(event);
+    await recordSystemEvent(event, id);
   } catch (err: unknown) {
     console.error('Could not record system event:', err instanceof Error ? err.message : String(err));
   }
@@ -35,12 +36,14 @@ async function recordEventSafely(event: FirestoreSystemEventDoc): Promise<void> 
 const exclusive = createExclusive();
 
 /**
- * Runs a scrape under the lock and records it in the history. A run that skipped every
- * account as fresh scraped nothing, so it adds no event.
+ * Runs a scrape under the lock and records it in the history: as running from the first
+ * account it scrapes, then its outcome in the same entry. A run that skipped every account
+ * as fresh scraped nothing, so it adds no event.
  */
 function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Promise<RunScrapeOutcome> {
   return exclusive(async () => {
     const startedAt = new Date();
+    const eventId = newSystemEventId();
     try {
       const outcome = await runScrape(
         {
@@ -50,19 +53,22 @@ function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Pr
           persistScrapedAccounts,
           recordScrapeSuccess,
           scrapeWindow,
-          now: () => new Date()
+          now: () => new Date(),
+          onScrapeStart: (plannedAccounts) =>
+            recordEventSafely(scrapeStartEvent({ imageVersion, startedAt, plannedAccounts, trigger }), eventId)
         },
         selection
       );
       if (Object.keys(outcome.results).length > 0) {
         await recordEventSafely(
-          scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results: outcome.results, trigger })
+          scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results: outcome.results, trigger }),
+          eventId
         );
       }
       return outcome;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), error: message, trigger }));
+      await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), error: message, trigger }), eventId);
       throw err;
     }
   });

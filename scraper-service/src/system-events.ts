@@ -15,6 +15,33 @@ export function containerStartEvent(imageVersion: string | null, now: Date): Fir
 }
 
 /**
+ * Written when a run starts scraping, shown as running in the System tab; the run's
+ * scrapeEvent replaces it. A run whose container stops first stays running, and the
+ * dashboard gives up on it after 2 minutes per planned account.
+ */
+export function scrapeStartEvent(params: {
+  imageVersion: string | null;
+  startedAt: Date;
+  plannedAccounts: number;
+  trigger: ScrapeTrigger;
+}): FirestoreSystemEventDoc {
+  return {
+    kind: 'scrape',
+    atIso: params.startedAt.toISOString(),
+    imageVersion: params.imageVersion,
+    ok: false,
+    details: {
+      startedAtIso: params.startedAt.toISOString(),
+      durationMs: 0,
+      results: {},
+      trigger: params.trigger,
+      running: true,
+      plannedAccounts: params.plannedAccounts
+    }
+  };
+}
+
+/**
  * Written at the end of every /run-scrape. `ok` only when every config succeeded, so one
  * failing card is enough for the dashboard to flag the run.
  */

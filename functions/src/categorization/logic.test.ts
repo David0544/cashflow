@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory } from './logic.js';
+import type { SystemEventDoc } from '../system/api.js';
+import { categorizeEvent, categorizeStartEvent, endsScrapeWithData, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
   it('accepts selected ids and a known category, and drops repeats', () => {
@@ -133,5 +134,36 @@ describe('categorizeEvent', () => {
       ok: false,
       details: { trigger: 'scrape', categorized: 0, model: null, failedNames: 0, error: 'Firestore unavailable' }
     });
+  });
+});
+
+describe('endsScrapeWithData', () => {
+  const ok = { status: 'ok' as const, startDate: '2026-12-11T04:00:00.000Z', accountsUpdated: 1, transactionsUpserted: 3, transactionsSkipped: 0, stalePendingRemoved: 0 };
+  const failed = { status: 'error' as const, message: 'Login failed' };
+  const scrape = (details: Partial<Extract<SystemEventDoc, { kind: 'scrape' }>['details']>): SystemEventDoc => ({
+    kind: 'scrape',
+    atIso: '2026-12-23T10:00:00.000Z',
+    imageVersion: null,
+    ok: false,
+    details: { startedAtIso: '2026-12-23T10:00:00.000Z', durationMs: 0, results: {}, ...details }
+  });
+  const running = scrape({ running: true, plannedAccounts: 2 });
+
+  it('starts on a finished scrape with at least one account scraped', () => {
+    expect(endsScrapeWithData(undefined, scrape({ results: { a: ok } }))).toBe(true);
+    expect(endsScrapeWithData(running, scrape({ results: { a: ok, b: failed } }))).toBe(true);
+  });
+
+  it('skips a scrape where every account failed, or that failed as a whole', () => {
+    expect(endsScrapeWithData(running, scrape({ results: { a: failed } }))).toBe(false);
+    expect(endsScrapeWithData(undefined, scrape({ error: 'Secret not found' }))).toBe(false);
+  });
+
+  it('skips a running record, a rewrite of a finished one, a deletion and other events', () => {
+    expect(endsScrapeWithData(undefined, running)).toBe(false);
+    const done = scrape({ results: { a: ok } });
+    expect(endsScrapeWithData(done, done)).toBe(false);
+    expect(endsScrapeWithData(done, undefined)).toBe(false);
+    expect(endsScrapeWithData(undefined, categorizeStartEvent('scrape', 0))).toBe(false);
   });
 });

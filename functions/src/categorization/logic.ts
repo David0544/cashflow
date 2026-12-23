@@ -120,6 +120,20 @@ export interface CategorizeRun {
 }
 
 /**
+ * Whether a write to `system_events` ends a scrape that may have brought new transactions:
+ * the record became a finished scrape (created finished, or a running one given its
+ * result) and at least one account succeeded. Rewrites of a finished record, running
+ * records, failed scrapes and every other kind of event start nothing.
+ */
+export function endsScrapeWithData(before: SystemEventDoc | undefined, after: SystemEventDoc | undefined): boolean {
+  if (after?.kind !== 'scrape' || after.details.running) {
+    return false;
+  }
+  const wasFinished = before?.kind === 'scrape' && !before.details.running;
+  return !wasFinished && Object.values(after.details.results).some((result) => result.status === 'ok');
+}
+
+/**
  * The record written when a run starts, so a run that never ends (stopped at the function
  * timeout) still shows in the System tab. categorizeEvent's record replaces it.
  */

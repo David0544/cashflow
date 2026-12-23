@@ -27,6 +27,17 @@ export type EventState = 'ok' | 'failed' | 'running' | 'unknown';
  */
 export const CATEGORIZE_STALE_MS = 10 * 60 * 1000;
 
+/**
+ * A scrape still running after this long per account it planned was stopped (the NAS or
+ * its container restarted mid-run): one account takes under 2 minutes.
+ */
+export const SCRAPE_STALE_MS_PER_ACCOUNT = 2 * 60 * 1000;
+
+/** How long a running scrape may take before it counts as stopped. */
+function scrapeLimitMs(details: ScrapeEventDetails): number {
+  return SCRAPE_STALE_MS_PER_ACCOUNT * Math.max(1, details.plannedAccounts ?? 1);
+}
+
 export function eventState(event: SystemEvent, now: Date): EventState {
   const stale = (limitMs: number) => (now.getTime() - Date.parse(event.atIso) > limitMs ? 'unknown' : 'running');
   if (event.kind === 'build' && IN_PROGRESS.has(event.details.status)) {
@@ -34,6 +45,9 @@ export function eventState(event: SystemEvent, now: Date): EventState {
   }
   if (event.kind === 'categorize' && event.details.running) {
     return stale(CATEGORIZE_STALE_MS);
+  }
+  if (event.kind === 'scrape' && event.details.running) {
+    return stale(scrapeLimitMs(event.details));
   }
   return event.ok ? 'ok' : 'failed';
 }
@@ -98,8 +112,16 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
       }
     case 'container_start':
       return describeStart(event, history);
-    case 'scrape':
-      return describeScrape(event.details) + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
+    case 'scrape': {
+      const state = eventState(event, now);
+      const text =
+        state === 'running'
+          ? 'Running…'
+          : state === 'unknown'
+            ? `No result after ${scrapeLimitMs(event.details) / 60_000} minutes: the scraper stopped mid-run, see the NAS logs`
+            : describeScrape(event.details);
+      return text + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
+    }
     case 'categorize': {
       const state = eventState(event, now);
       const text =

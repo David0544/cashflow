@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerStartEvent, readImageVersion, scrapeEvent } from './system-events.js';
+import { containerStartEvent, readImageVersion, scrapeEvent, scrapeStartEvent } from './system-events.js';
 
 const startedAt = new Date('2026-12-21T04:00:00.000Z');
 const finishedAt = new Date('2026-12-21T04:02:14.000Z');
@@ -28,6 +28,25 @@ describe('containerStartEvent', () => {
       imageVersion: 'abc123',
       ok: true,
       details: {}
+    });
+  });
+});
+
+describe('scrapeStartEvent', () => {
+  it('records a running scrape, not ok yet, with the accounts it plans', () => {
+    expect(scrapeStartEvent({ imageVersion: 'abc123', startedAt, plannedAccounts: 3, trigger: 'schedule' })).toEqual({
+      kind: 'scrape',
+      atIso: '2026-12-21T04:00:00.000Z',
+      imageVersion: 'abc123',
+      ok: false,
+      details: {
+        startedAtIso: '2026-12-21T04:00:00.000Z',
+        durationMs: 0,
+        results: {},
+        trigger: 'schedule',
+        running: true,
+        plannedAccounts: 3
+      }
     });
   });
 });

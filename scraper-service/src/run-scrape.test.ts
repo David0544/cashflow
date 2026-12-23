@@ -144,4 +144,33 @@ describe('runScrape', () => {
     expect(outcome.skipped).toEqual(['leumi_main']);
     expect(Object.keys(outcome.results)).toEqual(['max_card']);
   });
+
+  it('announces the start once, before the first scraped account, with the accounts planned', async () => {
+    const calls: string[] = [];
+    const d = deps({
+      getLastSuccessAtIso: vi.fn(async (id: string) => (id === 'leumi_main' ? '2026-12-16T05:50:00.000Z' : undefined)),
+      scrapeAccount: vi.fn(async (config: AccountScraperConfig) => {
+        calls.push(`scrape ${config.id}`);
+        return [];
+      }),
+      onScrapeStart: vi.fn(async (planned: number) => {
+        calls.push(`start ${planned}`);
+      })
+    });
+    await runScrape(d, { skipFreshWithinMs: 15 * 60_000 });
+    expect(calls).toEqual(['start 2', 'scrape max_card']);
+  });
+
+  it('counts only the selected accounts, and does not announce a run that skipped them all', async () => {
+    const onScrapeStart = vi.fn(async () => {});
+    await runScrape(deps({ onScrapeStart }), { accountIds: ['max_card'] });
+    expect(onScrapeStart).toHaveBeenCalledWith(1);
+
+    const fresh = vi.fn(async () => {});
+    await runScrape(
+      deps({ onScrapeStart: fresh, getLastSuccessAtIso: vi.fn(async () => '2026-12-16T05:55:00.000Z') }),
+      { skipFreshWithinMs: 15 * 60_000 }
+    );
+    expect(fresh).not.toHaveBeenCalled();
+  });
 });

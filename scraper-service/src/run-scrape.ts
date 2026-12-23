@@ -19,6 +19,11 @@ export interface RunScrapeDeps {
   recordScrapeSuccess(params: { configId: string; startedAt: Date; startDate: Date }): Promise<void>;
   scrapeWindow: ScrapeWindowConfig;
   now(): Date;
+  /**
+   * Called once, before the first account that is not skipped as fresh, with the number of
+   * accounts the run means to scrape. Not called when every account is skipped.
+   */
+  onScrapeStart?(plannedAccounts: number): Promise<void>;
 }
 
 // Same shape as stored in scrape events, so a run's results go to system_events as-is.
@@ -49,16 +54,15 @@ export async function runScrape(deps: RunScrapeDeps, selection: ScrapeSelection 
   const skipped: string[] = [];
 
   const wanted = selection.accountIds ?? null;
+  const planned = configs.filter((config) => !wanted || wanted.includes(config.id));
+  let started = false;
   for (const id of wanted ?? []) {
     if (!configs.some((config) => config.id === id)) {
       results[id] = { status: 'error', message: `No account named ${id}` };
     }
   }
 
-  for (const config of configs) {
-    if (wanted && !wanted.includes(config.id)) {
-      continue;
-    }
+  for (const config of planned) {
     try {
       const startedAt = deps.now();
       const lastSuccessAtIso = await deps.getLastSuccessAtIso(config.id);
@@ -69,6 +73,10 @@ export async function runScrape(deps: RunScrapeDeps, selection: ScrapeSelection 
       ) {
         skipped.push(config.id);
         continue;
+      }
+      if (!started) {
+        started = true;
+        await deps.onScrapeStart?.(planned.length);
       }
       const startDate = resolveStartDate(lastSuccessAtIso, startedAt, deps.scrapeWindow);
       const accounts = await deps.scrapeAccount(config, startDate);

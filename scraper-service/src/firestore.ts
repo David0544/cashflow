@@ -194,9 +194,18 @@ export async function recordScrapeSuccess(params: {
   );
 }
 
-/** Adds one entry to the Admin tab's history (`system_events`, auto ID). */
-export async function recordSystemEvent(event: FirestoreSystemEventDoc): Promise<void> {
-  await db.collection('system_events').add(event);
+/**
+ * Writes one entry of the Admin tab's history (`system_events`): under `id` when given,
+ * replacing what is there (a running scrape's record), else as a new entry (auto ID).
+ */
+export async function recordSystemEvent(event: FirestoreSystemEventDoc, id?: string): Promise<void> {
+  const events = db.collection('system_events');
+  await (id ? events.doc(id).set(event) : events.add(event));
+}
+
+/** A new auto ID for a `system_events` entry that is written more than once. */
+export function newSystemEventId(): string {
+  return db.collection('system_events').doc().id;
 }
 
 const commands = db.collection('commands');

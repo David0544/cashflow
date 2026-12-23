@@ -44,6 +44,10 @@ export interface ScrapeEventDetails {
   error?: string;
   /** What started the run; absent on events written before commands existed. */
   trigger?: 'http' | 'schedule' | 'manual';
+  /** True from the first account's scrape until the run ends; absent once it ended, and on records before 2026-12-23. */
+  running?: boolean;
+  /** Accounts the run means to scrape, set while running: the dashboard gives up on it after 2 minutes each. */
+  plannedAccounts?: number;
 }
 
 /** A categorization run (ADR-013), written by the categorization functions when it ends. */

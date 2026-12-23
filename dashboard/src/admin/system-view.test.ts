@@ -238,6 +238,21 @@ describe('describeEvent', () => {
     expect(describeEvent(at('http'), now)).toBe('3 accounts · 27 new/updated · 2m 14s');
   });
 
+  it('shows a scrape in progress, and one that stopped after 2 minutes per planned account', () => {
+    const started: SystemEvent = {
+      ...scrape,
+      atIso: '2026-12-21T11:55:00.000Z',
+      ok: false,
+      details: { startedAtIso: '2026-12-21T11:55:00.000Z', durationMs: 0, results: {}, trigger: 'manual', running: true, plannedAccounts: 3 }
+    };
+    expect(eventState(started, now)).toBe('running');
+    expect(describeEvent(started, now)).toBe('Running… · manual');
+    const stopped: SystemEvent = { ...started, atIso: '2026-12-21T11:53:59.000Z' };
+    expect(eventState(stopped, now)).toBe('unknown');
+    expect(describeEvent(stopped, now)).toBe('No result after 6 minutes: the scraper stopped mid-run, see the NAS logs · manual');
+    expect(filterEvents([started, stopped], 'all', true, now)).toEqual([stopped]);
+  });
+
   it('shows a run that failed before any config', () => {
     const failed: SystemEvent = { ...scrape, ok: false, details: { ...scrape.details, results: {}, error: 'Secret not found' } };
     expect(describeEvent(failed, now)).toBe('Failed: Secret not found');

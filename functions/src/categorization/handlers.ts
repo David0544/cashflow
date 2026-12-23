@@ -5,13 +5,13 @@
 import '../setup.js';
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { adminCallable } from '../admin-callable.js';
-import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
+import { SYSTEM_EVENTS_COLLECTION, type SystemEventDoc } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type EditRulesResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
 import { applyRuleEdits, planRuleWrites } from './rules.js';
 import { writeUpdates } from './write-updates.js';
-import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory, type CategorizeRun } from './logic.js';
+import { categorizeEvent, categorizeStartEvent, endsScrapeWithData, parseCategorizeSelected, parseEditRules, parseResetCategory, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
   countSources,
   currentClassification,
@@ -161,7 +161,7 @@ export const setCategory = adminCallable(async (data, callerUid): Promise<SetCat
 
 /**
  * Admin-only: resets the selected transactions to not categorized by removing their
- * classification, manual ones included. categorizeAfterScrape takes every transaction
+ * classification, manual ones included. categorizeOnScrapeEnd takes every transaction
  * without one, so the next scrape categorizes them again from the name map.
  */
 export const resetCategory = adminCallable(async (data, callerUid): Promise<SetCategoryResponse> => {
@@ -210,12 +210,16 @@ export const categorizeSelected = adminCallable(async (data, callerUid): Promise
 }, JOB_OPTIONS);
 
 /**
- * After each scrape (the scraper's event in system_events), categorizes what it brought.
- * It also fires for the other events in the collection, its own run records included, and
- * ignores them.
+ * When a scrape ends with at least one account scraped (its record in system_events turns
+ * finished), categorizes what it brought. It fires on every write to the collection, its
+ * own run records and the scrape's running record included, and ignores those
+ * (endsScrapeWithData). Replaced categorizeAfterScrape, which ran on every new scrape
+ * record: Firebase cannot move a deployed function from created to written events.
  */
-export const categorizeAfterScrape = onDocumentCreated({ document: `${SYSTEM_EVENTS_COLLECTION}/{eventId}`, ...JOB_OPTIONS }, async (event) => {
-  if (event.data?.get('kind') !== 'scrape') {
+export const categorizeOnScrapeEnd = onDocumentWritten({ document: `${SYSTEM_EVENTS_COLLECTION}/{eventId}`, ...JOB_OPTIONS }, async (event) => {
+  const before = event.data?.before.data() as SystemEventDoc | undefined;
+  const after = event.data?.after.data() as SystemEventDoc | undefined;
+  if (!endsScrapeWithData(before, after)) {
     return;
   }
   const response = await categorizeAndRecord(getFirestore(), 'scrape', (all) => all.filter((tx) => !tx.classification));
