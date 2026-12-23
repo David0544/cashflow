@@ -13,6 +13,7 @@ import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMa
 import { writeUpdates } from './write-updates.js';
 import { categorizeEvent, categorizeStartEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
+  countSources,
   currentClassification,
   isAskEachTime,
   isByUser,
@@ -54,9 +55,19 @@ async function readTransactions(db: Firestore): Promise<StoredTransaction[]> {
  * fails on keep what they had, for the next run. Also returns the classifier's errors.
  */
 async function categorizeAsNew(db: Firestore, pending: readonly StoredTransaction[]): Promise<{ response: CategorizeResponse; errors: string[] }> {
-  let names = namesOf((await nameMapRef(db).get()).data());
+  const before = namesOf((await nameMapRef(db).get()).data());
+  let names = before;
   let plan = planAsNew(pending, names);
-  const response: CategorizeResponse = { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
+  const response: CategorizeResponse = {
+    model: null,
+    categorized: 0,
+    fromMap: 0,
+    fromAi: 0,
+    needCategory: 0,
+    newNames: 0,
+    askEachTimeNames: 0,
+    failedNames: 0
+  };
   let errors: string[] = [];
   logger.info('Categorize: planned', { transactions: pending.length, names: Object.keys(names).length, unknownNames: plan.unknown.size });
 
@@ -89,6 +100,7 @@ async function categorizeAsNew(db: Firestore, pending: readonly StoredTransactio
     response.failedNames = failed.length;
   }
 
+  Object.assign(response, countSources(pending, before, names));
   logger.info('Categorize: writing', { updates: plan.updates.length });
   response.categorized = await writeUpdates(db, plan.updates);
   return { response, errors };

@@ -82,6 +82,41 @@ export function planAsNew<T extends NamedTransaction>(
   return { updates, unknown };
 }
 
+/** Where a run's transactions got their category: counted per transaction, not per name. */
+export interface SourceCounts {
+  /** Names the map already had before the run. */
+  fromMap: number;
+  /** Names the classifier answered in this run. */
+  fromAi: number;
+  /** Of both, names marked ask-each-time: no category, shown as "Needs category". */
+  needCategory: number;
+}
+
+/**
+ * Counts the transactions a run categorized by where their name's entry came from: the
+ * map as it was before the run, or the classifier's answers added during it. Names still
+ * missing afterwards (the classifier failed on them) and empty descriptions count nowhere.
+ */
+export function countSources(pending: readonly NamedTransaction[], before: NameMap, after: NameMap): SourceCounts {
+  const counts: SourceCounts = { fromMap: 0, fromAi: 0, needCategory: 0 };
+  for (const tx of pending) {
+    const key = normalizeName(tx.description);
+    const entry = key === '' ? undefined : (before[key] ?? after[key]);
+    if (!entry) {
+      continue;
+    }
+    if (before[key]) {
+      counts.fromMap += 1;
+    } else {
+      counts.fromAi += 1;
+    }
+    if (isAskEachTime(entry)) {
+      counts.needCategory += 1;
+    }
+  }
+  return counts;
+}
+
 /**
  * Adds the classifier's answers for names still missing: an entry another run added
  * meanwhile stays, so a name's transactions never disagree between two runs.

@@ -52,8 +52,13 @@ export interface CategorizeEventDetails {
   trigger: 'manual' | 'scrape';
   /** Transactions the run looked at: the selection (less rows set manually, unless reset) or the uncategorized ones. */
   considered: number;
-  /** Transactions whose category it wrote. */
+  /** Transactions whose category it wrote (changed); the others already had it. */
   categorized: number;
+  /** Transactions by where their category came from: the map as it was, or the classifier in this run; absent on records before 2026-12-23 15:30. */
+  fromMap?: number;
+  fromAi?: number;
+  /** Transactions whose name is ask-each-time (shown as "Needs category"); absent like fromMap. */
+  needCategory?: number;
   /** The classifier used; null when every name was already in the map. */
   model: string | null;
   newNames: number;

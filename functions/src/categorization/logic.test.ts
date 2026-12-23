@@ -38,7 +38,7 @@ describe('categorizeEvent', () => {
     startedMs: Date.parse('2026-12-23T10:00:00.000Z'),
     finishedMs: Date.parse('2026-12-23T10:01:52.000Z'),
     considered: 40,
-    response: { model: 'gemini', categorized: 38, newNames: 12, askEachTimeNames: 3, failedNames: 0 },
+    response: { model: 'gemini', categorized: 38, fromMap: 25, fromAi: 15, needCategory: 4, newNames: 12, askEachTimeNames: 3, failedNames: 0 },
     errors: []
   };
 
@@ -53,6 +53,9 @@ describe('categorizeEvent', () => {
         considered: 40,
         model: 'gemini',
         categorized: 38,
+        fromMap: 25,
+        fromAi: 15,
+        needCategory: 4,
         newNames: 12,
         askEachTimeNames: 3,
         failedNames: 0,

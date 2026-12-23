@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Classification } from './api.js';
 import {
   classificationFor,
+  countSources,
   currentClassification,
   isByUser,
   manualClassification,
@@ -85,5 +86,20 @@ describe('currentClassification', () => {
     expect(currentClassification(fromMap('groceries'))).toEqual(fromMap('groceries'));
     expect(currentClassification({ category: 'groceries', subCategory: null, source: 'ai', byName: true })).toBeUndefined();
     expect(currentClassification(undefined)).toBeUndefined();
+  });
+});
+
+describe('countSources', () => {
+  const known: NameMap = { wolt: { category: 'restaurants', subCategory: null }, paypal: { askEachTime: true } };
+  const after: NameMap = { ...known, 'new shop': { category: 'shopping', subCategory: null }, bit: { askEachTime: true } };
+  const named = (id: string, description: string): NamedTransaction => ({ id, description });
+
+  it('counts transactions by where their name came from, and those needing a category', () => {
+    const pending = [named('1', 'Wolt'), named('2', 'WOLT '), named('3', 'PayPal'), named('4', 'New shop'), named('5', 'Bit')];
+    expect(countSources(pending, known, after)).toEqual({ fromMap: 3, fromAi: 2, needCategory: 2 });
+  });
+
+  it('leaves out names still unanswered and empty descriptions', () => {
+    expect(countSources([named('1', 'Failed name'), named('2', '  ')], known, after)).toEqual({ fromMap: 0, fromAi: 0, needCategory: 0 });
   });
 });

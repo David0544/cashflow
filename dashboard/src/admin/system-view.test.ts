@@ -72,6 +72,9 @@ const categorize: SystemEvent = {
     trigger: 'scrape',
     considered: 40,
     categorized: 38,
+    fromMap: 25,
+    fromAi: 15,
+    needCategory: 4,
     model: 'gemini',
     newNames: 12,
     askEachTimeNames: 3,
@@ -155,7 +158,9 @@ describe('describeEvent', () => {
   });
 
   it('describes a categorization run', () => {
-    expect(describeEvent(categorize, now)).toBe('40 checked, 38 categorized · 12 new names from gemini (3 ask each time) · 1m 52s · after scrape');
+    expect(describeEvent(categorize, now)).toBe(
+      '40 checked: 25 from the name map, 15 by gemini (12 new names) · 4 need a category · 38 changed · 1m 52s · after scrape'
+    );
   });
 
   it('shows the names a categorization run failed on, and why', () => {
@@ -164,7 +169,16 @@ describe('describeEvent', () => {
       ok: false,
       details: { ...categorize.details, trigger: 'manual', failedNames: 1, askEachTimeNames: 0, error: 'Timed out after 90s' }
     };
-    expect(describeEvent(failed, now)).toBe('40 checked, 38 categorized · 12 new names from gemini · 1 name failed: Timed out after 90s · 1m 52s · manual');
+    expect(describeEvent(failed, now)).toBe(
+      '40 checked: 25 from the name map, 15 by gemini (12 new names) · 4 need a category · 38 changed · 1 name failed: Timed out after 90s · 1m 52s · manual'
+    );
+  });
+
+  it('describes a categorization run recorded before the counts were kept', () => {
+    const { fromMap: _fromMap, fromAi: _fromAi, needCategory: _needCategory, ...older } = categorize.kind === 'categorize' ? categorize.details : ({} as never);
+    expect(describeEvent({ ...categorize, details: older } as SystemEvent, now)).toBe(
+      '40 checked: 38 categorized · 12 new names from gemini · 1m 52s · after scrape'
+    );
   });
 
   it('shows a categorization run in progress, and one that never ended', () => {
@@ -178,8 +192,11 @@ describe('describeEvent', () => {
   });
 
   it('describes a categorization run with no AI call, or one that failed as a whole', () => {
-    const known: SystemEvent = { ...categorize, details: { ...categorize.details, model: null, newNames: 0, askEachTimeNames: 0 } };
-    expect(describeEvent(known, now)).toBe('40 checked, 38 categorized · 1m 52s · after scrape');
+    const known: SystemEvent = {
+      ...categorize,
+      details: { ...categorize.details, model: null, fromMap: 40, fromAi: 0, needCategory: 0, newNames: 0, askEachTimeNames: 0 }
+    };
+    expect(describeEvent(known, now)).toBe('40 checked: 40 from the name map · 38 changed · 1m 52s · after scrape');
     const broken: SystemEvent = { ...categorize, ok: false, details: { ...categorize.details, error: 'Firestore unavailable' } };
     expect(describeEvent(broken, now)).toBe('Failed: Firestore unavailable · 1m 52s · after scrape');
   });

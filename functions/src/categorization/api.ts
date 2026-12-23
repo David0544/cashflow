@@ -68,8 +68,13 @@ export interface CategorizeSelectedRequest {
 export interface CategorizeResponse {
   /** The classifier used; null when every name was already in the map. */
   model: string | null;
-  /** Transactions whose category changed (including to "needs category"). */
+  /** Transactions whose category changed (including to "needs category"); the others already had it. */
   categorized: number;
+  /** Transactions by where their category came from: the map as it was, or the classifier in this run. */
+  fromMap: number;
+  fromAi: number;
+  /** Transactions whose name is ask-each-time: no category, shown as "Needs category". */
+  needCategory: number;
   /** Names the model answered, and how many of those it set to ask each time. */
   newNames: number;
   askEachTimeNames: number;

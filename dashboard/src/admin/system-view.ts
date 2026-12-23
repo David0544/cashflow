@@ -2,6 +2,7 @@
 // tested in Node.
 import type { BuildEventDetails, CategorizeEventDetails, ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
 import { formatDateTime, formatDuration, plural } from '../format.js';
+import { runParts } from '../transactions/transactions-view.js';
 
 /** Show a warning when the last successful scrape is older than this. The cron runs every 3 days (sometimes 4). */
 export const SCRAPE_WARNING_DAYS = 5;
@@ -112,17 +113,18 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
   }
 }
 
-/** e.g. "40 checked, 38 categorized · 12 new names from gemini-… · 3 names failed: Timed out after 90s · 1m 52s". */
+/**
+ * e.g. "40 checked: 25 from the name map, 15 by gemini (12 new names) · 4 need a category ·
+ * 38 changed · 3 names failed: Timed out after 90s · 1m 52s".
+ */
 function describeCategorize(ok: boolean, details: CategorizeEventDetails): string {
-  const { considered, categorized, model, newNames, askEachTimeNames, failedNames, error, durationMs } = details;
+  const { considered, failedNames, error, durationMs } = details;
   if (!ok && failedNames === 0) {
     // No name failed, so the run itself did.
     return `Failed: ${error ?? 'unknown error'} · ${formatDuration(durationMs)}`;
   }
-  const parts = [`${considered} checked, ${categorized} categorized`];
-  if (model) {
-    parts.push(`${plural(newNames, 'new name')} from ${model}${askEachTimeNames > 0 ? ` (${askEachTimeNames} ask each time)` : ''}`);
-  }
+  const [sources, ...rest] = runParts(details);
+  const parts = [`${considered} checked: ${sources}`, ...rest];
   if (failedNames > 0) {
     parts.push(`${plural(failedNames, 'name')} failed${error ? `: ${error}` : ''}`);
   }

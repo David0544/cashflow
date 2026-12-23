@@ -70,6 +70,9 @@ export function categorizeStartEvent(trigger: CategorizeRun['trigger'], startedM
       trigger,
       considered: 0,
       categorized: 0,
+      fromMap: 0,
+      fromAi: 0,
+      needCategory: 0,
       model: null,
       newNames: 0,
       askEachTimeNames: 0,
@@ -86,7 +89,16 @@ export function categorizeStartEvent(trigger: CategorizeRun['trigger'], startedM
  * passed when it finished and every name got an answer; failed names wait for the next run.
  */
 export function categorizeEvent(run: CategorizeRun): SystemEventDoc {
-  const response = run.response ?? { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
+  const response: CategorizeResponse = run.response ?? {
+    model: null,
+    categorized: 0,
+    fromMap: 0,
+    fromAi: 0,
+    needCategory: 0,
+    newNames: 0,
+    askEachTimeNames: 0,
+    failedNames: 0
+  };
   return {
     kind: 'categorize',
     atIso: new Date(run.finishedMs).toISOString(),

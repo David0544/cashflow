@@ -54,12 +54,38 @@ export function resetManualQuestion(selected: readonly HomeTransaction[]): strin
   return `${which} ${have} a category set manually. Reset ${them} too?`;
 }
 
-/** The result line after "Categorize selected". */
-export function describeRun(result: { model: string | null; categorized: number; newNames: number; askEachTimeNames: number; failedNames: number }): string {
-  const parts = [`${plural(result.categorized, 'transaction')} categorized`];
-  if (result.model) {
-    parts.push(`${plural(result.newNames, 'new name')} from ${result.model} (${result.askEachTimeNames} set to ask each time)`);
+/** What a categorization run reports; the counts are absent on runs recorded before they were kept. */
+export interface RunCounts {
+  model: string | null;
+  categorized: number;
+  fromMap?: number;
+  fromAi?: number;
+  needCategory?: number;
+  newNames: number;
+}
+
+/**
+ * Where a run's categories came from, how many need one, and how many changed, e.g.
+ * ["15 from the name map, 3 by gemini (2 new names)", "2 need a category", "11 changed"].
+ * Shared by the result line and the System tab.
+ */
+export function runParts(run: RunCounts): string[] {
+  if (run.fromMap === undefined) {
+    return [`${run.categorized} categorized`, ...(run.model ? [`${plural(run.newNames, 'new name')} from ${run.model}`] : [])];
   }
+  const ai = run.model ? `, ${run.fromAi ?? 0} by ${run.model} (${plural(run.newNames, 'new name')})` : '';
+  const parts = [`${run.fromMap} from the name map${ai}`];
+  if (run.needCategory) {
+    parts.push(`${run.needCategory} ${run.needCategory === 1 ? 'needs' : 'need'} a category`);
+  }
+  parts.push(`${run.categorized} changed`);
+  return parts;
+}
+
+/** The result line after "Categorize selected". */
+export function describeRun(result: RunCounts & { fromMap: number; fromAi: number; failedNames: number }): string {
+  const [sources, ...rest] = runParts(result);
+  const parts = [`${plural(result.fromMap + result.fromAi, 'transaction')} categorized: ${sources}`, ...rest];
   if (result.failedNames > 0) {
     parts.push(`${plural(result.failedNames, 'name')} failed; run again to retry`);
   }

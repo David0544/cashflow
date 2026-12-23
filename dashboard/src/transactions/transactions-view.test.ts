@@ -40,10 +40,12 @@ describe('resetManualQuestion', () => {
 });
 
 describe('describeRun', () => {
-  it('summarizes a run with and without the model', () => {
-    expect(describeRun({ model: 'gemini', categorized: 12, newNames: 3, askEachTimeNames: 1, failedNames: 1 })).toBe(
-      '12 transactions categorized; 3 new names from gemini (1 set to ask each time); 1 name failed; run again to retry.'
+  it('summarizes where categories came from, with and without the model', () => {
+    expect(describeRun({ model: 'gemini', categorized: 12, fromMap: 15, fromAi: 3, needCategory: 2, newNames: 2, failedNames: 1 })).toBe(
+      '18 transactions categorized: 15 from the name map, 3 by gemini (2 new names); 2 need a category; 12 changed; 1 name failed; run again to retry.'
     );
-    expect(describeRun({ model: null, categorized: 1, newNames: 0, askEachTimeNames: 0, failedNames: 0 })).toBe('1 transaction categorized.');
+    expect(describeRun({ model: null, categorized: 0, fromMap: 1, fromAi: 0, needCategory: 1, newNames: 0, failedNames: 0 })).toBe(
+      '1 transaction categorized: 1 from the name map; 1 needs a category; 0 changed.'
+    );
   });
 });
