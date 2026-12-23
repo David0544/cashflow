@@ -1,9 +1,8 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useState } from 'react';
 import { accountLabel, accountLabels, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
-  clickSelection,
   EMPTY_FILTERS,
   filterTransactions,
   NEEDS_CATEGORY,
@@ -16,6 +15,7 @@ import {
 import { ruleLines } from '../../transactions/rules-view.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
+import { useRowSelection } from '../useRowSelection.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
 import { RulesDialog } from './RulesDialog.js';
@@ -38,27 +38,8 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
-  // The row last clicked, where a shift-click's block starts.
-  const [anchor, setAnchor] = useState<string>();
+  const rowProps = useRowSelection(rowIds, selected, data.select);
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
-
-  const toggleRow = (id: string, shift: boolean) => {
-    const { ids, on } = clickSelection(rowIds, selected, id, anchor, shift);
-    data.select(ids, on);
-    setAnchor(id);
-  };
-  const onRowClick = (id: string) => (event: MouseEvent<HTMLTableRowElement>) => {
-    // The category dropdown works on its own; it does not select the row.
-    if (!(event.target as HTMLElement).closest('select, button, a, input')) {
-      toggleRow(id, event.shiftKey);
-    }
-  };
-  const onRowKey = (id: string) => (event: KeyboardEvent<HTMLTableRowElement>) => {
-    if (event.target === event.currentTarget && (event.key === ' ' || event.key === 'Enter')) {
-      event.preventDefault();
-      toggleRow(id, event.shiftKey);
-    }
-  };
 
   const categorize = () => {
     const asked = resetManualQuestion((all ?? []).filter((tx) => selected.has(tx.id)));
@@ -143,12 +124,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                 <tr
                   key={tx.id}
                   className={[needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected'].filter(Boolean).join(' ') || undefined}
-                  aria-selected={isAdmin ? selected.has(tx.id) : undefined}
-                  tabIndex={isAdmin ? 0 : undefined}
-                  // Keeps a shift-click from selecting the page's text.
-                  onMouseDown={isAdmin ? (event) => event.shiftKey && event.preventDefault() : undefined}
-                  onClick={isAdmin ? onRowClick(tx.id) : undefined}
-                  onKeyDown={isAdmin ? onRowKey(tx.id) : undefined}
+                  {...(isAdmin ? rowProps(tx.id) : {})}
                 >
                   <td className="tx-date muted">{formatDay(tx.date)}</td>
                   <td className="tx-desc" dir="auto">

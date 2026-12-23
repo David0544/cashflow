@@ -4,7 +4,7 @@ import type { Category, NameEntry } from '../../../functions/src/categorization/
 import { isAskEachTime, isByUser, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
 import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '../../../functions/src/categorization/rules.js';
 import { plural } from '../format.js';
-import type { HomeTransaction } from '../home/home-view.js';
+import { CATEGORY_LABELS, type HomeTransaction } from '../home/home-view.js';
 
 export type { NameMap, RuleEdit, RuleScope };
 
@@ -23,6 +23,32 @@ export interface RuleLine {
   manualHistory: number;
 }
 
+const emptyLine = (name: string, sample: string, names: NameMap): RuleLine => ({
+  name,
+  sample,
+  entry: names[name],
+  selected: 0,
+  history: 0,
+  manualSelected: 0,
+  manualHistory: 0
+});
+
+/** Counts each line's transactions in all history, takes a sample description, and sorts: most transactions first. */
+function countHistory(lines: Map<string, RuleLine>, all: readonly HomeTransaction[]): RuleLine[] {
+  for (const tx of all) {
+    const line = lines.get(normalizeName(tx.description));
+    if (line) {
+      line.history += 1;
+      line.manualHistory += isByUser(tx) ? 1 : 0;
+      // A map name is lowercase; the bank's own spelling reads better.
+      if (line.sample === line.name) {
+        line.sample = tx.description.trim();
+      }
+    }
+  }
+  return [...lines.values()].sort((a, b) => b.history - a.history || a.name.localeCompare(b.name));
+}
+
 /** The selected rows' names, most transactions first; rows with an empty description have none. */
 export function ruleLines(selected: readonly HomeTransaction[], all: readonly HomeTransaction[], names: NameMap): RuleLine[] {
   const lines = new Map<string, RuleLine>();
@@ -31,19 +57,54 @@ export function ruleLines(selected: readonly HomeTransaction[], all: readonly Ho
     if (name === '') {
       continue;
     }
-    const line = lines.get(name) ?? { name, sample: tx.description.trim(), entry: names[name], selected: 0, history: 0, manualSelected: 0, manualHistory: 0 };
+    const line = lines.get(name) ?? emptyLine(name, tx.description.trim(), names);
     line.selected += 1;
     line.manualSelected += isByUser(tx) ? 1 : 0;
     lines.set(name, line);
   }
-  for (const tx of all) {
-    const line = lines.get(normalizeName(tx.description));
-    if (line) {
-      line.history += 1;
-      line.manualHistory += isByUser(tx) ? 1 : 0;
-    }
+  return countHistory(lines, all);
+}
+
+/** Every name in the map, for the Rules tab; a name no transaction has any more shows as stored. */
+export function mapLines(names: NameMap, all: readonly HomeTransaction[]): RuleLine[] {
+  return countHistory(new Map(Object.keys(names).map((name) => [name, emptyLine(name, name, names)])), all);
+}
+
+/** A rule as text, e.g. "Groceries · Supermarket", "Ask each time", or "Not in map". */
+export function describeRule(entry: NameEntry | undefined): string {
+  if (!entry) {
+    return 'Not in map';
   }
-  return [...lines.values()].sort((a, b) => b.history - a.history || a.name.localeCompare(b.name));
+  if (isAskEachTime(entry)) {
+    return 'Ask each time';
+  }
+  return entry.subCategory ? `${CATEGORY_LABELS[entry.category]} · ${entry.subCategory}` : CATEGORY_LABELS[entry.category];
+}
+
+/** The Rules tab's filters. `rule`: a category, 'ask' for ask-each-time, or '' for all. */
+export interface RuleFilters {
+  text: string;
+  setBy: '' | 'ai' | 'user';
+  rule: '' | 'ask' | Category;
+}
+
+export const EMPTY_RULE_FILTERS: RuleFilters = { text: '', setBy: '', rule: '' };
+
+/** Lines matching every filter; the text matches the name or its description, case ignored. */
+export function filterRuleLines(lines: readonly RuleLine[], filters: RuleFilters): RuleLine[] {
+  const text = normalizeName(filters.text);
+  return lines.filter(({ name, sample, entry }) => {
+    if (text && !name.includes(text) && !normalizeName(sample).includes(text)) {
+      return false;
+    }
+    if (filters.setBy && (filters.setBy === 'user') !== Boolean(entry?.byUser)) {
+      return false;
+    }
+    if (filters.rule === 'ask') {
+      return entry !== undefined && isAskEachTime(entry);
+    }
+    return !filters.rule || (entry !== undefined && !isAskEachTime(entry) && entry.category === filters.rule);
+  });
 }
 
 /** A line's dropdown: remove from the map, ask each time, a category, or '' (not in the map, unchanged). */

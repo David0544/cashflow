@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
-import { countWrites, describeEditRules, editsFrom, initialDraft, ruleChanged, ruleLines, type NameMap, type RuleDraft } from './rules-view.js';
+import {
+  countWrites,
+  describeEditRules,
+  describeRule,
+  EMPTY_RULE_FILTERS,
+  editsFrom,
+  filterRuleLines,
+  initialDraft,
+  mapLines,
+  ruleChanged,
+  ruleLines,
+  type NameMap,
+  type RuleDraft
+} from './rules-view.js';
 
 function tx(id: string, description: string, classification?: Classification): HomeTransaction {
   return { id, description, memo: '', accountId: 'cal_1', classification } as HomeTransaction;
@@ -72,3 +85,39 @@ describe('describeEditRules', () => {
     expect(describeEditRules({ names: 1, updated: 47 })).toBe('1 rule saved; 47 transactions updated.');
   });
 });
+
+describe('mapLines', () => {
+  it('lists every name in the map with the bank spelling and its counts; unseen names as stored', () => {
+    const lines = mapLines({ ...names, 'old shop': { category: 'shopping', subCategory: null } }, all);
+    expect(lines.map(({ name, sample, history, manualHistory }) => ({ name, sample, history, manualHistory }))).toEqual([
+      { name: 'wolt', sample: 'Wolt', history: 3, manualHistory: 1 },
+      { name: 'paypal', sample: 'PayPal', history: 1, manualHistory: 0 },
+      { name: 'old shop', sample: 'old shop', history: 0, manualHistory: 0 }
+    ]);
+  });
+});
+
+describe('describeRule', () => {
+  it('shows a category with its subcategory, ask each time, or not in map', () => {
+    expect(describeRule(names.wolt)).toBe('Restaurants · Delivery');
+    expect(describeRule({ category: 'groceries', subCategory: null })).toBe('Groceries');
+    expect(describeRule(names.paypal)).toBe('Ask each time');
+    expect(describeRule(undefined)).toBe('Not in map');
+  });
+});
+
+describe('filterRuleLines', () => {
+  const lines = mapLines(names, all);
+  const shown = (filters: Partial<typeof EMPTY_RULE_FILTERS>) => filterRuleLines(lines, { ...EMPTY_RULE_FILTERS, ...filters }).map((line) => line.name);
+
+  it('filters by text in the name or description, by who set it, and by rule', () => {
+    expect(shown({})).toEqual(['wolt', 'paypal']);
+    expect(shown({ text: 'WOL' })).toEqual(['wolt']);
+    expect(shown({ setBy: 'user' })).toEqual(['paypal']);
+    expect(shown({ setBy: 'ai' })).toEqual(['wolt']);
+    expect(shown({ rule: 'ask' })).toEqual(['paypal']);
+    expect(shown({ rule: 'restaurants' })).toEqual(['wolt']);
+    expect(shown({ rule: 'groceries' })).toEqual([]);
+  });
+});
+

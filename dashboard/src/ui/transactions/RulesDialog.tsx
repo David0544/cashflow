@@ -18,12 +18,14 @@ interface Props {
   /** Every transaction, to count what Apply would write. */
   all: readonly HomeTransaction[];
   selectedIds: ReadonlySet<string>;
+  /** Offer "+ selected": only when the lines come from selected transactions. */
+  allowSelected?: boolean;
   onApply: (edits: RuleEdit[]) => void;
   onCancel: () => void;
 }
 
 /** Who set a name's entry now: the AI, an admin, or nobody yet. */
-function sourceOf(line: RuleLine): string {
+export function sourceOf(line: RuleLine): string {
   return !line.entry ? 'Not in map' : line.entry.byUser ? 'You' : 'AI';
 }
 
@@ -33,7 +35,7 @@ function sourceOf(line: RuleLine): string {
  * optional subcategory); "Apply to" says which existing transactions follow; "Override
  * manual" lets them replace categories set by hand. Changed lines are highlighted.
  */
-export function RulesDialog({ lines, all, selectedIds, onApply, onCancel }: Props) {
+export function RulesDialog({ lines, all, selectedIds, allowSelected = true, onApply, onCancel }: Props) {
   const [drafts, setDrafts] = useState<Map<string, RuleDraft>>(() => new Map(lines.map((line) => [line.name, initialDraft(line.entry)])));
   // Lines can change while the dialog is open (the table is live): a new one starts as it is.
   const draftOf = (line: RuleLine, from: ReadonlyMap<string, RuleDraft> = drafts) => from.get(line.name) ?? initialDraft(line.entry);
@@ -65,9 +67,11 @@ export function RulesDialog({ lines, all, selectedIds, onApply, onCancel }: Prop
                 const changed = ruleChanged(line, draft) || draft.scope !== 'future';
                 return (
                   <tr key={line.name} className={changed ? 'changed' : undefined}>
-                    <td className="rule-name">
-                      <span dir="auto">{line.sample}</span>
-                      <span className="badge">{sourceOf(line)}</span>
+                    <td>
+                      <div className="rule-name">
+                        <span dir="auto">{line.sample}</span>
+                        <span className="badge">{sourceOf(line)}</span>
+                      </div>
                     </td>
                     <td>
                       <select value={draft.choice} onChange={(event) => update(line, { choice: event.target.value as RuleChoice })}>
@@ -99,7 +103,7 @@ export function RulesDialog({ lines, all, selectedIds, onApply, onCancel }: Prop
                         onChange={(event) => update(line, { scope: event.target.value as RuleScope })}
                       >
                         <option value="future">Future only</option>
-                        <option value="selected">+ selected ({line.selected})</option>
+                        {allowSelected && <option value="selected">+ selected ({line.selected})</option>}
                         <option value="history">+ all history ({line.history})</option>
                       </select>
                     </td>

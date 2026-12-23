@@ -1,6 +1,6 @@
 // The only module that calls the categorization functions and reads the name map
 // (ADR-013, ADR-015). Transactions and accounts come through home/home-service.ts.
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
   CATEGORIZATION_FUNCTIONS,
@@ -23,10 +23,17 @@ export async function setCategory(request: SetCategoryRequest): Promise<SetCateg
   return (await httpsCallable<SetCategoryRequest, SetCategoryResponse>(functions, CATEGORIZATION_FUNCTIONS.setCategory)(request)).data;
 }
 
+const nameMapDoc = () => doc(firestore, NAME_MAP_COLLECTION, NAME_MAP_DOC);
+const namesIn = (data: unknown): NameMap => (data as NameMapDoc | undefined)?.names ?? {};
+
 /** The name map as it is now, for "Edit rules" (admins may read it: firestore.rules). */
 export async function readNameMap(): Promise<NameMap> {
-  const snapshot = await getDoc(doc(firestore, NAME_MAP_COLLECTION, NAME_MAP_DOC));
-  return (snapshot.data() as NameMapDoc | undefined)?.names ?? {};
+  return namesIn((await getDoc(nameMapDoc())).data());
+}
+
+/** Calls `onChange` with the name map now and after every change, for the Rules tab. */
+export function watchNameMap(onChange: (names: NameMap) => void, onError: (error: Error) => void): Unsubscribe {
+  return onSnapshot(nameMapDoc(), (snapshot) => onChange(namesIn(snapshot.data())), onError);
 }
 
 /** Saves "Edit rules": the map's entries, and the transactions each edit reaches. */
