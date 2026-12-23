@@ -3,7 +3,7 @@
 
 # --- Build stage ---
 # Compiles on a current Node: TypeScript 7 ships an extensionless ESM `tsc`, which the
-# Node 20.9 bundled in the Puppeteer image cannot load.
+# Node 20.9 bundled in older Puppeteer images cannot load.
 FROM node:22-slim AS build
 WORKDIR /workspace
 
@@ -23,7 +23,7 @@ RUN npx tsc -p shared/tsconfig.json && npx tsc -p scraper-service/tsconfig.json
 # Official Puppeteer image includes Chromium and system shared libraries.
 # The tag must match the exact puppeteer version pinned by israeli-bank-scrapers
 # (`npm ls puppeteer`): each puppeteer release only drives its own Chrome build.
-FROM ghcr.io/puppeteer/puppeteer:22.12.1
+FROM ghcr.io/puppeteer/puppeteer:24.43.1
 
 USER root
 WORKDIR /workspace

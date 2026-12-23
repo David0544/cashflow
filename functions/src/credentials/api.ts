@@ -48,7 +48,6 @@ export const BANK_COMPANIES: readonly BankCompany[] = [
   },
   { id: 'max', name: 'Max', fields: [USERNAME, PASSWORD] },
   { id: 'visaCal', name: 'Visa Cal', fields: [USERNAME, PASSWORD] },
-  { id: 'leumiCard', name: 'Leumi Card', fields: [USERNAME, PASSWORD] },
   {
     id: 'isracard',
     name: 'Isracard',
