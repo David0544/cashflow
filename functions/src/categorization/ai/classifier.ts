@@ -10,6 +10,11 @@ import type { CategorizeNamesOutput, NameInput, NameOutput } from './schemas.js'
 // of names) well inside the function timeout without hitting Vertex quotas.
 const BATCH_SIZE = 25;
 const CONCURRENCY = 4;
+// A call that never answers fails its batch instead of holding the run until the function
+// is killed (which saves nothing). The functions run for at most 540s (JOB_OPTIONS in
+// handlers.ts): the last batch starts by 330s and ends by 420s, leaving time to read and write.
+const BATCH_TIMEOUT_MS = 90_000;
+const START_WITHIN_MS = 330_000;
 
 export function answerFrom(output: NameOutput): NameAnswer {
   if (output.askEachTime || output.category === null) {
@@ -20,13 +25,20 @@ export function answerFrom(output: NameOutput): NameAnswer {
 
 export function createAiClassifier(
   model: string,
-  categorizeBatch: (input: { names: NameInput[] }) => Promise<CategorizeNamesOutput>
+  categorizeBatch: (input: { names: NameInput[] }, signal: AbortSignal) => Promise<CategorizeNamesOutput>
 ): NameClassifier {
   return {
     model,
     async classify(samples: readonly NameSample[]): Promise<ClassifyResult> {
       const inputs = samples.map(({ name: _name, ...sample }, index) => ({ id: String(index + 1), ...sample }));
-      const outcome = await categorizeInBatches(inputs, (names) => categorizeBatch({ names }), { batchSize: BATCH_SIZE, concurrency: CONCURRENCY });
+      const outcome = await categorizeInBatches(inputs, (names, signal) => categorizeBatch({ names }, signal), {
+        batchSize: BATCH_SIZE,
+        concurrency: CONCURRENCY,
+        timeoutMs: BATCH_TIMEOUT_MS,
+        startWithinMs: START_WITHIN_MS,
+        onBatch: (report) =>
+          report.error ? logger.warn('Categorization batch failed', { model, ...report }) : logger.info('Categorization batch done', { model, ...report })
+      });
       if (outcome.errors.length > 0) {
         logger.warn('Some categorization batches failed', { errors: outcome.errors });
       }

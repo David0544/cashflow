@@ -13,4 +13,4 @@ const LOCATION = process.env.CATEGORIZER_LOCATION ?? 'global';
 
 export const ai = genkit({ plugins: [vertexAI({ location: LOCATION })] });
 export const categorizeFlow = defineCategorizeFlow(ai, vertexAI.model(MODEL_NAME));
-export const aiClassifier = createAiClassifier(MODEL_NAME, (input) => categorizeFlow(input));
+export const aiClassifier = createAiClassifier(MODEL_NAME, (input, signal) => categorizeFlow(input, { abortSignal: signal }));

@@ -11,9 +11,10 @@ export function defineCategorizeFlow(ai: Genkit, model: ModelArgument) {
       inputSchema: CategorizeNamesInputSchema,
       outputSchema: CategorizeNamesOutputSchema
     },
-    async ({ names }) => {
+    async ({ names }, { abortSignal }) => {
       const response = await ai.generate({
         model,
+        abortSignal,
         system: SYSTEM_PROMPT,
         prompt: buildUserPrompt(names),
         output: { schema: ModelOutputSchema }

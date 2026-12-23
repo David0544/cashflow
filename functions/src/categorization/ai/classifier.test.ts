@@ -3,7 +3,7 @@ import type { NameSample } from '../classifier.js';
 import { answerFrom, createAiClassifier } from './classifier.js';
 import type { NameInput } from './schemas.js';
 
-vi.mock('firebase-functions/logger', () => ({ warn: vi.fn() }));
+vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
 
 const sample = (name: string): NameSample => ({ name, description: name.toUpperCase(), memo: '', signedAmount: -10, currency: 'ILS' });
 
