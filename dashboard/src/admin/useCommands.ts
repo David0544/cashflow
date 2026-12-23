@@ -8,7 +8,7 @@ import { describeCallError, describeListenError } from './users-view.js';
 const CLOCK_TICK_MS = 30_000;
 
 /**
- * Live scrape commands for the Admin tab. `request` resolves to a message to show, or
+ * Live scrape commands for the Settings tab. `request` resolves to a message to show, or
  * undefined when the scrape was queued (its progress then shows from the live list).
  */
 export function useCommands() {

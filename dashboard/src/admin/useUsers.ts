@@ -4,7 +4,7 @@ import * as service from './users-service.js';
 import { describeCallError } from './users-view.js';
 
 /**
- * User list and actions for the Admin tab. Every action reloads the list afterwards, so
+ * User list and actions for the Settings tab. Every action reloads the list afterwards, so
  * the table always shows what Firebase Auth holds. Actions resolve to true on success.
  */
 export function useUsers() {
@@ -30,7 +30,7 @@ export function useUsers() {
     }
   }, []);
 
-  // Load the list once when the Admin tab opens.
+  // Load the list once when the Settings tab opens.
   useEffect(() => {
     void run();
   }, [run]);

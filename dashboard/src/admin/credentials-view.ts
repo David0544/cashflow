@@ -1,4 +1,4 @@
-// Pure display rules for the Admin tab's Account credentials section. No Firebase or React
+// Pure display rules for the Settings tab's Account credentials section. No Firebase or React
 // imports; tested in Node.
 import { BANK_COMPANIES, type BankCompany } from '../../../functions/src/credentials/api.js';
 import type { ScrapeConfigResult, SystemEvent } from '../../../functions/src/system/api.js';

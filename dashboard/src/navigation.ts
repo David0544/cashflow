@@ -1,26 +1,30 @@
-// Pure tab logic. The current tab lives in the URL hash (#/admin), so a refresh or a
+// Pure tab logic. The current tab lives in the URL hash (#/settings), so a refresh or a
 // shared link keeps it.
 import type { Role } from './auth/session.js';
 
 /** Every tab the app has; each one maps to a screen in ui/Shell.tsx. */
-export type Tab = 'home' | 'transactions' | 'admin' | 'system';
+export type Tab = 'home' | 'transactions' | 'settings' | 'system';
 
 /** Text shown on each tab button. */
 export const TAB_LABELS: Record<Tab, string> = {
   home: 'Home',
   transactions: 'Transactions',
-  admin: 'Admin',
+  settings: 'Settings',
   system: 'System'
 };
 
-/** Tabs a role may open, in display order. Only admins see Admin and System. */
+/** Tabs a role may open, in display order. Only admins see Settings and System. */
 export function tabsFor(role: Role): Tab[] {
-  return role === 'admin' ? ['home', 'transactions', 'admin', 'system'] : ['home', 'transactions'];
+  return role === 'admin' ? ['home', 'transactions', 'settings', 'system'] : ['home', 'transactions'];
 }
 
-/** Reads the tab from a hash like "#/admin"; anything unknown or not allowed falls back to Home. */
+// Earlier names of tabs, so old bookmarks still land on the right one.
+const RENAMED: Record<string, Tab> = { admin: 'settings' };
+
+/** Reads the tab from a hash like "#/settings"; anything unknown or not allowed falls back to Home. */
 export function tabFromHash(hash: string, role: Role): Tab {
-  const name = hash.replace(/^#\/?/, '');
+  const raw = hash.replace(/^#\/?/, '');
+  const name = RENAMED[raw] ?? raw;
   return tabsFor(role).find((tab) => tab === name) ?? 'home';
 }
 
@@ -34,7 +38,7 @@ export function openedTabs(previous: readonly Tab[], current: Tab, role: Role): 
   return allowed.filter((tab) => tab === current || previous.includes(tab));
 }
 
-/** The URL hash for a tab, e.g. "#/admin"; the inverse of tabFromHash. */
+/** The URL hash for a tab, e.g. "#/settings"; the inverse of tabFromHash. */
 export function hashFor(tab: Tab): string {
   return `#/${tab}`;
 }

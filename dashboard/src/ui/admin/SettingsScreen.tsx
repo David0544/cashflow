@@ -12,12 +12,12 @@ interface Props {
 }
 
 /**
- * Admin tab (admins only): account credentials, card names, then users. Scrape progress,
+ * Settings tab (admins only): account credentials, card names, then users. Scrape progress,
  * last scrapes (from the system history; the history itself has its own System tab) and
  * cards are live Firestore reads; users and credentials load on the first visit, stay
  * while other tabs show (see ui/Shell.tsx), and reload with Refresh or after an action.
  */
-export function AdminScreen({ currentUid }: Props) {
+export function SettingsScreen({ currentUid }: Props) {
   const system = useSystemEvents();
   const credentials = useCredentials();
   const commands = useCommands();
@@ -28,7 +28,7 @@ export function AdminScreen({ currentUid }: Props) {
   return (
     <main className="page">
       <div className="section-header">
-        <h1>Admin</h1>
+        <h1>Settings</h1>
         <button
           disabled={pending}
           onClick={() => {

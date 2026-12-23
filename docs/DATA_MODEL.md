@@ -18,7 +18,7 @@ Represents bank accounts and credit cards. Document ID: `{configId}_{accountNumb
 * `balance` (number | null): latest reported balance
 * `currency` (string): balance currency (currently always `ILS`)
 * `lastUpdatedIso` (string) / `lastUpdated` (timestamp): last successful sync
-* `displayName` (string, optional): name an admin gave it in the Admin tab (`renameAccount`); the scraper's merge writes never touch it. Absent: shown as `<configId> ··<last 4 digits>`
+* `displayName` (string, optional): name an admin gave it in the Settings tab (`renameAccount`); the scraper's merge writes never touch it. Absent: shown as `<configId> ··<last 4 digits>`
 
 ### `transactions`
 

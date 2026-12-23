@@ -14,8 +14,8 @@ interface Props {
 }
 
 /**
- * Admin tab's Users section: the user table and the add-user form. `currentUid` marks your
- * own row. Data and actions come from AdminScreen.
+ * Settings tab's Users section: the user table and the add-user form. `currentUid` marks your
+ * own row. Data and actions come from SettingsScreen.
  */
 export function UsersSection({ currentUid, users, error, pending, add, setRole, setDisabled, remove }: Props) {
 

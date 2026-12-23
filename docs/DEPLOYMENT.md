@@ -7,7 +7,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 | Resource | Name / value | Notes |
 |---|---|---|
 | Firestore | `(default)`, Standard edition, me-west1 | Firebase project on the same GCP project (Blaze plan). Rules in `firestore.rules` (deny all, except admins reading `commands` and `system_events`, and admins and viewers reading `transactions` and `accounts`); indexes in `firestore.indexes.json` |
-| Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`, edited from the Admin tab (each change: new version, older ones destroyed). Current account: `isracard_main` |
+| Secret | `BANK_CREDENTIALS` | JSON `{ "accounts": [ { id, companyId, invertSign?, credentials } ] }`, edited from the Settings tab (each change: new version, older ones destroyed). Current account: `isracard_main` |
 | Scraper service account | `cashflow-scraper-runtime@…` | `roles/datastore.user` (project); Secret Accessor on `BANK_CREDENTIALS`; Artifact Registry Reader on `cloud-run-source-deploy`. One JSON key, stored only on the NAS |
 | Credentials service account | `bank-accounts-fn@…` (name kept from before the rename) | Runs only the account credential functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
 | Default compute service account | `941519140362-compute@…` | Runs the other functions and Cloud Build. Editor, which cannot read secret values |
@@ -45,7 +45,7 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
 
 The second line (scrape every 3 days; QNAP counts `*/3` from day 0, so days 3, 6, …, 30) is replaced by `scheduledScrape`: delete it once a "scheduled" scrape shows in the System tab history. Until then both run; the container's lock keeps them from overlapping.
 
-Scrape by hand: Scrape now / Scrape all in the Admin tab, or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
+Scrape by hand: Scrape now / Scrape all in the Settings tab, or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
 
 ## Dashboard and Functions (Firebase)
 
@@ -57,7 +57,7 @@ A deploy from the dev PC still works (for example to retry without a push; the n
 firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   # quotes needed in PowerShell
 ```
 
-* Users and bank logins are managed in the Admin tab. Bootstrapping a first admin without the dashboard: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>`; Google sign-in attaches on first use.
+* Users and bank logins are managed in the Settings tab. Bootstrapping a first admin without the dashboard: a JSON file `{"users":[{"localId":"<random id>","email":"<email>","emailVerified":true,"customAttributes":"{\"role\":\"admin\"}"}]}` and `firebase auth:import <file>`; Google sign-in attaches on first use.
 * `dashboard/.env` holds the web app config (committed; it identifies the project and is not a secret).
 * Local dashboard: `npm run dev -w @finance-lab/dashboard` → http://localhost:5173 against the real project.
 * Removing or renaming a function makes the next deploy ask whether to delete the old one in the cloud; answer yes (`listSystemEvents` was removed on 2026-12-21 when the history went live; the five bank account functions were renamed to `*Credential*` the same day, and `saveDraftRules` never shipped).
@@ -65,7 +65,7 @@ firebase deploy --only "firestore:rules,firestore:indexes,functions,hosting"   #
 
 ## Status (as of 2026-12-21)
 
-**Deployed and verified (2026-12-21):** Home tab (totals, categories, income / outgoing, accounts with next charge and pending, card names from the Admin tab); Categories tab phases 1–3 (rule workbench, manual categories, Categorize by AI: 7 transactions categorized by `gemini-4-hydrogen` on Vertex AI, Adjust rules), since replaced by the name map (ADR-013, not deployed yet); the credentials rename (old `*BankAccount*` functions deleted at deploy); the scrape schedule `1-5,8-31/3`.
+**Deployed and verified (2026-12-21):** Home tab (totals, categories, income / outgoing, accounts with next charge and pending, card names from the Settings tab); Categories tab phases 1–3 (rule workbench, manual categories, Categorize by AI: 7 transactions categorized by `gemini-4-hydrogen` on Vertex AI, Adjust rules), since replaced by the name map (ADR-013, not deployed yet); the credentials rename (old `*BankAccount*` functions deleted at deploy); the scrape schedule `1-5,8-31/3`.
 
 **Done and verified earlier:** scraper on the NAS with daily auto-update and rollback; Cloud Build trigger with tests; dashboard sign-in with pre-created accounts and roles; Admin tab with users, live system history (builds, starts and scrapes appear without a refresh) and bank accounts (list, Show, add; an account added from the tab, `cal` (Visa Cal), scraped successfully).
 

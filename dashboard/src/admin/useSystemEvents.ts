@@ -5,7 +5,7 @@ import { describeListenError } from './users-view.js';
 
 /**
  * History and status line for the System tab, live: new builds, starts and scrapes appear
- * without a refresh. `loadMore` shows one more page of older events. The Admin tab reads
+ * without a refresh. `loadMore` shows one more page of older events. The Settings tab reads
  * the history too, for each account's last scrape.
  */
 export function useSystemEvents() {

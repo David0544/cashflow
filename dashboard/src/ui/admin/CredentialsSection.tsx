@@ -9,7 +9,7 @@ import { ScrapeButton } from './ScrapeButton.js';
 
 interface Props {
   accounts?: CredentialSummary[];
-  /** System history already loaded by AdminScreen; the source of each row's last scrape. */
+  /** System history already loaded by SettingsScreen; the source of each row's last scrape. */
   events?: SystemEvent[];
   error?: string;
   pending: boolean;
@@ -21,7 +21,7 @@ interface Props {
 }
 
 /**
- * Admin tab's Account credentials section: the bank and card logins the scraper uses, Scrape all and
+ * Settings tab's Account credentials section: the bank and card logins the scraper uses, Scrape all and
  * per-account Scrape now (followed live), and the add form.
  */
 export function CredentialsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal, commands }: Props) {

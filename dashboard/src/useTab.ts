@@ -10,7 +10,7 @@ import { hashFor, tabFromHash, type Tab } from './navigation.js';
  * switch tabs.
  */
 export function useTab(role: Role): [Tab, (tab: Tab) => void] {
-  // Start from the hash in the address bar, e.g. "#/admin" when the page is reloaded.
+  // Start from the hash in the address bar, e.g. "#/settings" when the page is reloaded.
   const [tab, setTab] = useState(() => tabFromHash(window.location.hash, role));
 
   useEffect(() => {

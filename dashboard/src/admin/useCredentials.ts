@@ -4,7 +4,7 @@ import * as service from './credentials-service.js';
 import { describeCallError } from './users-view.js';
 
 /**
- * Account credential list and actions for the Admin tab, built like useUsers: every action
+ * Account credential list and actions for the Settings tab, built like useUsers: every action
  * reloads the list afterwards, and actions resolve to true on success. `reveal` changes
  * nothing, so it skips the reload and resolves to the login, or undefined on failure.
  */

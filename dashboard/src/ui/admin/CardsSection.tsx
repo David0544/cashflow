@@ -4,7 +4,7 @@ import { CardNameRow } from './CardNameRow.js';
 type Props = ReturnType<typeof useAccountNames>;
 
 /**
- * Admin tab's Cards section: every account and card the scrapes found, each with a name
+ * Settings tab's Cards section: every account and card the scrapes found, each with a name
  * field. A name replaces "login ··digits" on the Home tab; clearing it brings that back.
  */
 export function CardsSection({ accounts, error, savingId, rename }: Props) {

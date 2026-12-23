@@ -2,38 +2,43 @@ import { describe, expect, it } from 'vitest';
 import { hashFor, openedTabs, tabFromHash, tabsFor } from './navigation.js';
 
 describe('tabsFor', () => {
-  it('shows Admin and System to admins only', () => {
-    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'admin', 'system']);
+  it('shows Settings and System to admins only', () => {
+    expect(tabsFor('admin')).toEqual(['home', 'transactions', 'settings', 'system']);
     expect(tabsFor('viewer')).toEqual(['home', 'transactions']);
   });
 });
 
 describe('tabFromHash', () => {
   it('reads an allowed tab', () => {
-    expect(tabFromHash('#/admin', 'admin')).toBe('admin');
-    expect(tabFromHash('#admin', 'admin')).toBe('admin');
+    expect(tabFromHash('#/settings', 'admin')).toBe('settings');
+    expect(tabFromHash('#settings', 'admin')).toBe('settings');
+  });
+
+  it('opens Settings from an old #/admin link', () => {
+    expect(tabFromHash('#/admin', 'admin')).toBe('settings');
   });
 
   it('falls back to Home for unknown or forbidden tabs', () => {
     expect(tabFromHash('', 'admin')).toBe('home');
     expect(tabFromHash('#/nope', 'admin')).toBe('home');
+    expect(tabFromHash('#/settings', 'viewer')).toBe('home');
     expect(tabFromHash('#/admin', 'viewer')).toBe('home');
     expect(tabFromHash('#/system', 'viewer')).toBe('home');
   });
 
   it('round-trips with hashFor', () => {
-    expect(tabFromHash(hashFor('admin'), 'admin')).toBe('admin');
+    expect(tabFromHash(hashFor('settings'), 'admin')).toBe('settings');
   });
 });
 
 describe('openedTabs', () => {
   it('adds the current tab and keeps earlier ones, in display order', () => {
     expect(openedTabs([], 'home', 'admin')).toEqual(['home']);
-    expect(openedTabs(['home'], 'admin', 'admin')).toEqual(['home', 'admin']);
-    expect(openedTabs(['admin', 'home'], 'home', 'admin')).toEqual(['home', 'admin']);
+    expect(openedTabs(['home'], 'settings', 'admin')).toEqual(['home', 'settings']);
+    expect(openedTabs(['settings', 'home'], 'home', 'admin')).toEqual(['home', 'settings']);
   });
 
   it('drops tabs the role may no longer open', () => {
-    expect(openedTabs(['home', 'transactions', 'admin', 'system'], 'home', 'viewer')).toEqual(['home', 'transactions']);
+    expect(openedTabs(['home', 'transactions', 'settings', 'system'], 'home', 'viewer')).toEqual(['home', 'transactions']);
   });
 });

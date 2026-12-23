@@ -5,7 +5,7 @@ import { renameAccount } from './account-names-service.js';
 import { describeCallError, describeListenError } from './users-view.js';
 
 /**
- * Scraped accounts and cards for the Admin tab's Cards section, live: a rename shows as
+ * Scraped accounts and cards for the Settings tab's Cards section, live: a rename shows as
  * soon as the function has written it, with no reload. `rename` resolves to true on success.
  */
 export function useAccountNames() {
