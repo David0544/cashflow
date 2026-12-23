@@ -3,7 +3,8 @@ import {
   countWrites,
   editsFrom,
   initialDraft,
-  ruleChanged,
+  lineEdited,
+  updateDraft,
   type RuleChoice,
   type RuleDraft,
   type RuleEdit,
@@ -43,7 +44,7 @@ export function RulesDialog({ lines, all, selectedIds, categories, allowSelected
   // Lines can change while the dialog is open (the table is live): a new one starts as it is.
   const draftOf = (line: RuleLine, from: ReadonlyMap<string, RuleDraft> = drafts) => from.get(line.name) ?? initialDraft(line.entry);
   const update = (line: RuleLine, change: Partial<RuleDraft>) =>
-    setDrafts((current) => new Map(current).set(line.name, { ...draftOf(line, current), ...change }));
+    setDrafts((current) => new Map(current).set(line.name, updateDraft(draftOf(line, current), change)));
   const edits = editsFrom(lines, drafts);
   const writes = countWrites(all, edits, selectedIds);
 
@@ -70,7 +71,7 @@ export function RulesDialog({ lines, all, selectedIds, categories, allowSelected
                 const subs = isCategory ? subCategoriesOf(categories, draft.choice) : [];
                 // A value the list lacks (set before it existed) stays choosable until changed.
                 const unlisted = isCategory && draft.subCategory !== '' && !subs.some((sub) => sub.id === draft.subCategory);
-                const changed = ruleChanged(line, draft) || draft.scope !== 'future';
+                const changed = lineEdited(line, draft);
                 return (
                   <tr key={line.name} className={changed ? 'changed' : undefined}>
                     <td>

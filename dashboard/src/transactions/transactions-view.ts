@@ -4,8 +4,9 @@ import { CATEGORIES, type Category } from '../../../functions/src/categorization
 import { isByUser } from '../../../functions/src/categorization/names.js';
 import { plural } from '../format.js';
 import type { HomeTransaction } from '../home/home-view.js';
+import { NO_SUB_CATEGORY } from './categories-view.js';
 
-export { CATEGORIES, isByUser };
+export { CATEGORIES, isByUser, NO_SUB_CATEGORY };
 export type { Category };
 
 
@@ -24,8 +25,6 @@ export interface TransactionFilters {
   subCategory: string;
 }
 
-/** The sub-category filter's "No sub-category"; no real sub-category is spelled like this. */
-export const NO_SUB_CATEGORY = '(none)';
 
 export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '' };
 

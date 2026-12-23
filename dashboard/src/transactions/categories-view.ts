@@ -107,3 +107,5 @@ export function describeEditCategories(request: EditCategoriesRequest, result: E
   }
 }
 
+/** The sub-category filters' "No sub-category"; no real sub-category is spelled like this. */
+export const NO_SUB_CATEGORY = '(none)';

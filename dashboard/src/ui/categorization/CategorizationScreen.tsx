@@ -6,6 +6,7 @@ import {
   mapLines,
   type RuleFilters
 } from '../../transactions/rules-view.js';
+import { NO_SUB_CATEGORY, subCategoriesOf } from '../../transactions/categories-view.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useRules } from '../../transactions/useRules.js';
 import { RulesDialog, sourceOf } from '../transactions/RulesDialog.js';
@@ -39,7 +40,7 @@ export function CategorizationScreen() {
         names={names}
         classifications={all?.map((tx) => tx.classification)}
         picked={filters.rule}
-        onPick={(rule) => setFilter({ rule: rule as RuleFilters['rule'] })}
+        onPick={(rule) => setFilter({ rule: rule as RuleFilters['rule'], subCategory: '' })}
       />
 
       <div className="section-header">
@@ -66,12 +67,29 @@ export function CategorizationScreen() {
         </label>
         <label className="field">
           Rule
-          <select value={filters.rule} onChange={(event) => setFilter({ rule: event.target.value as RuleFilters['rule'] })}>
+          <select value={filters.rule} onChange={(event) => setFilter({ rule: event.target.value as RuleFilters['rule'], subCategory: '' })}>
             <option value="">All</option>
             <option value="ask">Ask each time</option>
             {list.categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Sub-category
+          <select
+            value={filters.subCategory}
+            disabled={filters.rule === '' || filters.rule === 'ask'}
+            title="Pick a category first"
+            onChange={(event) => setFilter({ subCategory: event.target.value })}
+          >
+            <option value="">All</option>
+            <option value={NO_SUB_CATEGORY}>No sub-category</option>
+            {subCategoriesOf(list.categories, filters.rule).map((sub) => (
+              <option key={sub.id} value={sub.id}>
+                {sub.label}
               </option>
             ))}
           </select>

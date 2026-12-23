@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
+import { NO_SUB_CATEGORY } from './categories-view.js';
 import {
   countWrites,
   describeEditRules,
@@ -11,7 +12,9 @@ import {
   initialDraft,
   mapLines,
   ruleChanged,
+  lineEdited,
   ruleLines,
+  updateDraft,
   type NameMap,
   type RuleDraft
 } from './rules-view.js';
@@ -55,11 +58,15 @@ describe('editsFrom', () => {
   it('sends changed rules, and unchanged ones applied to existing transactions', () => {
     const edits = editsFrom(
       lines,
-      drafts({ wolt: { choice: 'groceries', subCategory: ' Super ', scope: 'history', overrideManual: true }, paypal: { scope: 'selected' }, 'new shop': { choice: 'remove' } })
+      drafts({
+        wolt: { choice: 'groceries', subCategory: ' Super ', overrideManual: true },
+        paypal: { scope: 'selected', scopeSet: true },
+        'new shop': { choice: 'remove' }
+      })
     );
     expect(edits).toEqual([
       { name: 'wolt', change: { category: 'groceries', subCategory: 'Super' }, scope: 'history', overrideManual: true },
-      { name: 'new shop', change: { remove: true }, scope: 'future', overrideManual: false },
+      { name: 'new shop', change: { remove: true }, scope: 'history', overrideManual: false },
       { name: 'paypal', change: { askEachTime: true }, scope: 'selected', overrideManual: false }
     ]);
   });
@@ -68,6 +75,23 @@ describe('editsFrom', () => {
     const wolt = lines[0];
     expect(ruleChanged(wolt, { ...initialDraft(wolt.entry), subCategory: 'Food' })).toBe(true);
     expect(ruleChanged(wolt, { ...initialDraft(wolt.entry), subCategory: ' Delivery ' })).toBe(false);
+  });
+});
+
+describe('updateDraft and lineEdited', () => {
+  const lines = ruleLines(all, all, names);
+  const wolt = lines.find((line) => line.name === 'wolt')!;
+  const start = initialDraft(wolt.entry);
+
+  it('opens on all history, but sends a line only once its rule changed', () => {
+    expect(start.scope).toBe('history');
+    expect(lineEdited(wolt, start)).toBe(false);
+    expect(lineEdited(wolt, updateDraft(start, { choice: 'groceries', subCategory: '' }))).toBe(true);
+  });
+
+  it("sends an unchanged rule when the admin picks where it applies, unless that is future only", () => {
+    expect(lineEdited(wolt, updateDraft(start, { scope: 'selected' }))).toBe(true);
+    expect(lineEdited(wolt, updateDraft(start, { scope: 'future' }))).toBe(false);
   });
 });
 
@@ -116,6 +140,15 @@ describe('describeRule', () => {
 describe('filterRuleLines', () => {
   const lines = mapLines(names, all);
   const shown = (filters: Partial<typeof EMPTY_RULE_FILTERS>) => filterRuleLines(lines, { ...EMPTY_RULE_FILTERS, ...filters }).map((line) => line.name);
+
+  it('filters a category by sub-category, or by having none', () => {
+    const subLines = mapLines({ ...names, aroma: { category: 'restaurants', subCategory: 'Cafe' }, burger: { category: 'restaurants', subCategory: null } }, all);
+    const pick = (subCategory: string) =>
+      filterRuleLines(subLines, { ...EMPTY_RULE_FILTERS, rule: 'restaurants', subCategory }).map((line) => line.name).sort();
+    expect(pick('Delivery')).toEqual(['wolt']);
+    expect(pick(NO_SUB_CATEGORY)).toEqual(['burger']);
+    expect(pick('')).toEqual(['aroma', 'burger', 'wolt']);
+  });
 
   it('filters by text in the name or description, by who set it, and by rule', () => {
     expect(shown({})).toEqual(['wolt', 'paypal']);

@@ -6,7 +6,7 @@ import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '
 import { plural } from '../format.js';
 import type { CategoryDef } from '../../../functions/src/categorization/api.js';
 import { categoryLabel, type HomeTransaction } from '../home/home-view.js';
-import { subCategoryLabel } from './categories-view.js';
+import { NO_SUB_CATEGORY, subCategoryLabel } from './categories-view.js';
 
 export type { NameMap, RuleEdit, RuleScope };
 
@@ -84,14 +84,18 @@ export function describeRule(entry: NameEntry | undefined, categories: readonly 
   return entry.subCategory ? `${label} · ${subCategoryLabel(categories, entry.category, entry.subCategory)}` : label;
 }
 
-/** The Rules tab's filters. `rule`: a category, 'ask' for ask-each-time, or '' for all. */
+/**
+ * The Rules tab's filters. `rule`: a category, 'ask' for ask-each-time, or '' for all.
+ * `subCategory`, with a category: a sub-category id, NO_SUB_CATEGORY, or '' for all of it.
+ */
 export interface RuleFilters {
   text: string;
   setBy: '' | 'ai' | 'user';
   rule: '' | 'ask' | Category;
+  subCategory: string;
 }
 
-export const EMPTY_RULE_FILTERS: RuleFilters = { text: '', setBy: '', rule: '' };
+export const EMPTY_RULE_FILTERS: RuleFilters = { text: '', setBy: '', rule: '', subCategory: '' };
 
 /** Lines matching every filter; the text matches the name or its description, case ignored. */
 export function filterRuleLines(lines: readonly RuleLine[], filters: RuleFilters): RuleLine[] {
@@ -106,7 +110,15 @@ export function filterRuleLines(lines: readonly RuleLine[], filters: RuleFilters
     if (filters.rule === 'ask') {
       return entry !== undefined && isAskEachTime(entry);
     }
-    return !filters.rule || (entry !== undefined && !isAskEachTime(entry) && entry.category === filters.rule);
+    if (!filters.rule) {
+      return true;
+    }
+    return (
+      entry !== undefined &&
+      !isAskEachTime(entry) &&
+      entry.category === filters.rule &&
+      (filters.subCategory === '' || (entry.subCategory ?? NO_SUB_CATEGORY) === filters.subCategory)
+    );
   });
 }
 
@@ -120,16 +132,22 @@ export interface RuleDraft {
   subCategory: string;
   scope: RuleScope;
   overrideManual: boolean;
+  /**
+   * True once the admin picked "Apply to". A line opens on all history, but is sent only
+   * when its rule changed or the admin picked Apply to: an unchanged line saved anyway
+   * would mark the AI's entry as set by the admin.
+   */
+  scopeSet?: true;
 }
 
-/** A line's draft before any change: the entry as it is, applied to future names only. */
+/** A line's draft before any change: the entry as it is; a change applies to all its history. */
 export function initialDraft(entry: NameEntry | undefined): RuleDraft {
   if (!entry) {
-    return { choice: '', subCategory: '', scope: 'future', overrideManual: false };
+    return { choice: '', subCategory: '', scope: 'history', overrideManual: false };
   }
   return isAskEachTime(entry)
-    ? { choice: 'ask', subCategory: '', scope: 'future', overrideManual: false }
-    : { choice: entry.category, subCategory: entry.subCategory ?? '', scope: 'future', overrideManual: false };
+    ? { choice: 'ask', subCategory: '', scope: 'history', overrideManual: false }
+    : { choice: entry.category, subCategory: entry.subCategory ?? '', scope: 'history', overrideManual: false };
 }
 
 function changeOf(draft: RuleDraft): RuleChange | undefined {
@@ -151,16 +169,26 @@ export function ruleChanged(line: RuleLine, draft: RuleDraft): boolean {
   return draft.choice !== before.choice || (draft.choice !== 'remove' && draft.choice !== 'ask' && draft.subCategory.trim() !== before.subCategory.trim());
 }
 
+/** A line's draft after a change in the dialog; picking "Apply to" marks it as the admin's choice. */
+export function updateDraft(draft: RuleDraft, change: Partial<RuleDraft>): RuleDraft {
+  return change.scope !== undefined ? { ...draft, ...change, scopeSet: true } : { ...draft, ...change };
+}
+
+/** Whether Apply sends the line: its rule changed, or the admin applied it as it is to existing transactions. */
+export function lineEdited(line: RuleLine, draft: RuleDraft): boolean {
+  return ruleChanged(line, draft) || (draft.scopeSet === true && draft.scope !== 'future');
+}
+
 /**
- * The edits Apply sends: lines whose rule changed, and lines kept as they are but applied
- * to existing transactions (to bring them in line with the rule). A name not in the map
- * that stays so is no edit.
+ * The edits Apply sends: lines whose rule changed, and lines kept as they are whose Apply
+ * to the admin picked (to bring existing transactions in line with the rule). A name not
+ * in the map that stays so is no edit.
  */
 export function editsFrom(lines: readonly RuleLine[], drafts: ReadonlyMap<string, RuleDraft>): RuleEdit[] {
   return lines.flatMap((line) => {
     const draft = drafts.get(line.name) ?? initialDraft(line.entry);
     const change = changeOf(draft);
-    if (!change || (!ruleChanged(line, draft) && draft.scope === 'future')) {
+    if (!change || !lineEdited(line, draft)) {
       return [];
     }
     return [{ name: line.name, change, scope: draft.scope, overrideManual: draft.overrideManual }];
