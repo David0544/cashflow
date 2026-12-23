@@ -23,7 +23,7 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
   const [target, setTarget] = useState(targets[0]?.id ?? NONE);
   const [label, setLabel] = useState(sub.label);
   const used = sub.rules > 0 || sub.transactions > 0;
-  const id = category.id as Category;
+  const id: Category = category.id;
   const act = (request: EditCategoriesRequest) => {
     onEdit(request);
     onClose();

@@ -2,6 +2,7 @@
 // imports; tested in Node.
 import {
   DEFAULT_CATEGORIES,
+  FALLBACK_CATEGORY,
   type CategoriesDoc,
   type CategoryDef,
   type Classification,
@@ -110,11 +111,29 @@ export function describeEditCategories(request: EditCategoriesRequest, result: E
       return `Renamed to "${request.label}".`;
     case 'updateCategory':
       return `${request.label} saved.`;
+    case 'addCategory':
+      return `${request.label} added.`;
+    case 'removeCategory':
+      return 'Category removed.';
     case 'moveSubCategory': {
       const to = request.to === null ? 'no sub-category' : `"${request.to}"`;
       return `${plural(result.rules, 'rule')} and ${plural(result.transactions, 'transaction')} moved from "${request.from}" to ${to}.`;
     }
   }
+}
+
+/**
+ * Why a category cannot be removed (ADR-019), or undefined when it can: the AI's fallback
+ * never, and any other only once no rule or transaction uses it. The server checks again.
+ */
+export function categoryRemovalBlocker(row: CategoryRow): string | undefined {
+  if (row.id === FALLBACK_CATEGORY) {
+    return 'The AI uses it when nothing else fits, so it stays.';
+  }
+  if (row.rules > 0 || row.transactions > 0) {
+    return `Used by ${plural(row.rules, 'rule')} and ${plural(row.transactions, 'transaction')}: move them to another category first.`;
+  }
+  return undefined;
 }
 
 /** The sub-category filters' "No sub-category"; no real sub-category is spelled like this. */

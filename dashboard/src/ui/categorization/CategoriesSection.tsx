@@ -4,6 +4,7 @@ import type { NameMap } from '../../../../functions/src/categorization/names.js'
 import { categoryRows } from '../../transactions/categories-view.js';
 import type { useCategories } from '../../transactions/useCategories.js';
 import { CategoryDialog } from './CategoryDialog.js';
+import { NewCategoryDialog } from './NewCategoryDialog.js';
 import { SubCategoryDialog } from './SubCategoryDialog.js';
 
 interface Props {
@@ -21,14 +22,15 @@ interface Props {
 /**
  * The Categorization tab's categories table (ADR-016): each category with its
  * sub-categories and how many rules and transactions use them. Edit opens the category's
- * dialog (name, description, add a sub-category); clicking a sub-category opens its own
- * (rename, move what uses it to another, remove it once unused). Collapsible, so the rules
- * below are in reach.
+ * dialog (name, description, add a sub-category, remove the category once unused, ADR-019);
+ * clicking a sub-category opens its own (rename, move what uses it to another, remove it
+ * once unused). "Add category" adds one. Collapsible, so the rules below are in reach.
  */
 export function CategoriesSection({ list, names, classifications, picked, onPick }: Props) {
   const [open, setOpen] = useState(true);
   const [chosen, setChosen] = useState<{ category: string; sub: string }>();
   const [editing, setEditing] = useState<string>();
+  const [adding, setAdding] = useState(false);
   const rows = names && classifications ? categoryRows(list.doc, names, classifications) : undefined;
   const chosenRow = rows?.find((row) => row.id === chosen?.category);
   const chosenSub = chosenRow?.subCategories.find((sub) => sub.id === chosen?.sub);
@@ -38,7 +40,10 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
     <section>
       <div className="section-header">
         <h2>Categories</h2>
-        <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>
+        <div className="actions">
+          <button onClick={() => setAdding(true)}>Add category</button>
+          <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>
+        </div>
       </div>
       {list.error && <p className="error">{list.error}</p>}
       {list.busy && <p className="muted">Saving…</p>}
@@ -71,7 +76,7 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                         <strong>{row.label}</strong>
                         <button
                           type="button"
-                          title={`Rename ${row.label}, change its description, or add a sub-category`}
+                          title={`Rename ${row.label}, change its description, add a sub-category, or remove it`}
                           onClick={(event) => {
                             event.stopPropagation();
                             setEditing(row.id);
@@ -113,6 +118,7 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
           </div>
         ))}
 
+      {adding && <NewCategoryDialog onEdit={(request) => void list.edit(request)} onClose={() => setAdding(false)} />}
       {editingRow && <CategoryDialog category={editingRow} onEdit={(request) => void list.edit(request)} onClose={() => setEditing(undefined)} />}
       {chosenRow && chosenSub && (
         <SubCategoryDialog category={chosenRow} sub={chosenSub} onEdit={(request) => void list.edit(request)} onClose={() => setChosen(undefined)} />

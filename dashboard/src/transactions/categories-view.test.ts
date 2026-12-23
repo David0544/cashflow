@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CategoriesDoc } from '../../../functions/src/categorization/api.js';
-import { categoryRows, describeEditCategories, subCategoriesOf, subCategoryLabel } from './categories-view.js';
+import { categoryRemovalBlocker, categoryRows, describeEditCategories, subCategoriesOf, subCategoryLabel, type CategoryRow } from './categories-view.js';
 
 const doc: CategoriesDoc = {
   categories: [
@@ -78,3 +78,22 @@ describe('describeEditCategories', () => {
   });
 });
 
+
+describe('categoryRemovalBlocker (ADR-019)', () => {
+  const row = (id: string, rules: number, transactions: number): CategoryRow => ({ id, label: id, description: 'd', subCategories: [], rules, transactions });
+
+  it('allows removing an unused category', () => {
+    expect(categoryRemovalBlocker(row('pets', 0, 0))).toBeUndefined();
+  });
+
+  it('refuses one in use, and the fallback', () => {
+    expect(categoryRemovalBlocker(row('pets', 1, 3))).toBe('Used by 1 rule and 3 transactions: move them to another category first.');
+    expect(categoryRemovalBlocker(row('other', 0, 0))).toContain('stays');
+  });
+
+  it('describes adding and removing', () => {
+    const result = { rules: 0, transactions: 0 };
+    expect(describeEditCategories({ action: 'addCategory', label: 'Pets', description: 'd' }, result)).toBe('Pets added.');
+    expect(describeEditCategories({ action: 'removeCategory', category: 'pets' }, result)).toBe('Category removed.');
+  });
+});

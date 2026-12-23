@@ -16,10 +16,12 @@ import {
 import {
   applyListEdit,
   categoriesOf,
+  categoryUsage,
   parseEditCategories,
   planSubCategoryMove,
   resolveSubCategory,
   subCategoryUsage,
+  withoutCategory,
   withoutSubCategory
 } from './categories.js';
 import { categoriesRef, readCategories } from './categories-store.js';
@@ -82,6 +84,31 @@ async function removeSubCategory(db: Firestore, request: Extract<EditCategoriesR
   return { rules: 0, transactions: 0 };
 }
 
+/**
+ * Removes a category from the list (ADR-019), refused while a rule, a memo condition or a
+ * transaction uses it, and for the AI's fallback. As with a sub-category, a run that picks
+ * it in the moment between the check and the write leaves an unlisted value.
+ */
+async function removeCategory(db: Firestore, request: Extract<EditCategoriesRequest, { action: 'removeCategory' }>): Promise<EditCategoriesResponse> {
+  const [names, transactions] = await Promise.all([nameMapRef(db).get(), readClassified(db)]);
+  const usage = categoryUsage(namesOf(names.data()), transactions, request.category);
+  if (usage.rules > 0 || usage.transactions > 0) {
+    throw new RequestError(
+      'failed-precondition',
+      `This category is still used by ${usage.rules} rules and ${usage.transactions} transactions. Move them to another category first.`
+    );
+  }
+  await db.runTransaction(async (transaction) => {
+    const stored = (await transaction.get(categoriesRef(db))).data() as CategoriesDoc | undefined;
+    const next = withoutCategory({ categories: [...categoriesOf(stored)] }, request.category);
+    if (!next) {
+      throw new RequestError('not-found', `"${request.category}" is not a category that can be removed.`);
+    }
+    transaction.set(categoriesRef(db), next);
+  });
+  return { rules: 0, transactions: 0 };
+}
+
 /** Adds, renames or updates in the list itself, in a transaction; no stored data changes. */
 async function editList(db: Firestore, request: Parameters<typeof applyListEdit>[1]): Promise<EditCategoriesResponse> {
   await db.runTransaction(async (transaction) => {
@@ -92,8 +119,9 @@ async function editList(db: Firestore, request: Parameters<typeof applyListEdit>
 }
 
 /**
- * Admin-only changes to the categories list (ADR-016): move a sub-category's data, remove
- * an unused one, add one, rename one, or update a category's label and description.
+ * Admin-only changes to the categories list (ADR-016, ADR-019): move a sub-category's data,
+ * remove an unused one, add one, rename one, update a category's label and description, or
+ * add a category or remove an unused one.
  */
 export const editCategories = adminCallable(
   async (data, callerUid): Promise<EditCategoriesResponse> => {
@@ -104,7 +132,9 @@ export const editCategories = adminCallable(
         ? await moveSubCategory(db, request)
         : request.action === 'removeSubCategory'
           ? await removeSubCategory(db, request)
-          : await editList(db, request);
+          : request.action === 'removeCategory'
+            ? await removeCategory(db, request)
+            : await editList(db, request);
     logger.info('Categories edited', { ...request, ...response, callerUid });
     return response;
   },

@@ -6,7 +6,7 @@ import {
   type Category,
   type EditCategoriesRequest
 } from '../../../../functions/src/categorization/api.js';
-import type { CategoryRow } from '../../transactions/categories-view.js';
+import { categoryRemovalBlocker, type CategoryRow } from '../../transactions/categories-view.js';
 
 interface Props {
   category: CategoryRow;
@@ -16,14 +16,15 @@ interface Props {
 
 /**
  * Edit a category (ADR-016): its name and description, saved together, and adding a
- * sub-category. The id never changes, so no rule or transaction does. A click outside
- * closes it.
+ * sub-category. The id never changes, so no rule or transaction does. Remove is offered
+ * once nothing uses it (ADR-019). A click outside closes it.
  */
 export function CategoryDialog({ category, onEdit, onClose }: Props) {
   const [label, setLabel] = useState(category.label);
   const [description, setDescription] = useState(category.description);
   const [newSub, setNewSub] = useState('');
-  const id = category.id as Category;
+  const id: Category = category.id;
+  const removalBlocker = categoryRemovalBlocker(category);
   const changed = label.trim() !== category.label || description.trim() !== category.description;
   const act = (request: EditCategoriesRequest) => {
     onEdit(request);
@@ -69,8 +70,16 @@ export function CategoryDialog({ category, onEdit, onClose }: Props) {
         </form>
 
         <div className="actions">
+          <button
+            disabled={removalBlocker !== undefined}
+            title={removalBlocker ?? `Remove ${category.label} from the list`}
+            onClick={() => window.confirm(`Remove ${category.label}?`) && act({ action: 'removeCategory', category: id })}
+          >
+            Remove category
+          </button>
           <button onClick={onClose}>Close</button>
         </div>
+        {removalBlocker && <p className="muted small">{removalBlocker}</p>}
       </div>
     </div>
   );

@@ -3,12 +3,16 @@ import { RequestError } from '../admin-access.js';
 import type { CategoriesDoc, Classification } from './api.js';
 import {
   applyListEdit,
+  categoryIdFor,
+  categoryUsage,
+  isCategoryId,
   listedSubCategory,
   parseEditCategories,
   planSubCategoryMove,
   resolveSubCategory,
   subCategoryUsage,
   withListedSubCategories,
+  withoutCategory,
   withoutSubCategory
 } from './categories.js';
 
@@ -103,7 +107,7 @@ describe('parseEditCategories', () => {
   });
 
   it('refuses unknown categories and actions, a missing sub-category, and a move to itself', () => {
-    expect(() => parseEditCategories({ action: 'removeSubCategory', category: 'food', subCategory: 'x' })).toThrow(RequestError);
+    expect(() => parseEditCategories({ action: 'removeSubCategory', category: 'food & drink', subCategory: 'x' })).toThrow(RequestError);
     expect(() => parseEditCategories({ action: 'rename', category: 'restaurants' })).toThrow('Unknown action');
     expect(() => parseEditCategories({ action: 'removeSubCategory', category: 'restaurants', subCategory: ' ' })).toThrow('missing');
     expect(() => parseEditCategories({ action: 'moveSubCategory', category: 'restaurants', from: 'A', to: 'A' })).toThrow('different');
@@ -115,6 +119,10 @@ describe('listedSubCategory', () => {
     expect(listedSubCategory(list.categories, 'restaurants', 'CAFE')).toBe('cafe_1');
     expect(listedSubCategory(list.categories, 'restaurants', null)).toBeNull();
     expect(() => listedSubCategory(list.categories, 'groceries', 'Cafe')).toThrow('not a sub-category');
+  });
+
+  it('refuses a category the list does not hold (ADR-019)', () => {
+    expect(() => listedSubCategory(list.categories, 'pets', null)).toThrow('not a category');
   });
 });
 
@@ -186,3 +194,64 @@ describe('applyListEdit', () => {
   });
 });
 
+
+describe('adding and removing a category (ADR-019)', () => {
+  it('makes an id from the name: lowercase, any script, unique', () => {
+    expect(categoryIdFor('Pets & Vet', [])).toBe('pets_vet');
+    expect(categoryIdFor('  חיות מחמד ', [])).toBe('חיות_מחמד');
+    expect(categoryIdFor('Pets', ['pets', 'pets_2'])).toBe('pets_3');
+    expect(categoryIdFor('!!!', [])).toBe('category');
+  });
+
+  it('checks only an id\'s shape', () => {
+    expect(isCategoryId('pets_vet')).toBe(true);
+    expect(isCategoryId('חיות_מחמד')).toBe(true);
+    expect(isCategoryId('a b')).toBe(false);
+    expect(isCategoryId('')).toBe(false);
+    expect(isCategoryId(5)).toBe(false);
+  });
+
+  it('parses add and remove, refusing to remove the fallback', () => {
+    expect(parseEditCategories({ action: 'addCategory', label: ' Pets ', description: ' vets ' })).toEqual({ action: 'addCategory', label: 'Pets', description: 'vets' });
+    expect(() => parseEditCategories({ action: 'addCategory', label: 'Pets', description: ' ' })).toThrow(RequestError);
+    expect(parseEditCategories({ action: 'removeCategory', category: 'pets' })).toEqual({ action: 'removeCategory', category: 'pets' });
+    expect(() => parseEditCategories({ action: 'removeCategory', category: 'other' })).toThrow('cannot be removed');
+  });
+
+  it('adds a category at the end with no sub-categories, refusing a name taken', () => {
+    const next = applyListEdit(list, { action: 'addCategory', label: 'Pets', description: 'vets' });
+    expect(next.categories.at(-1)).toEqual({ id: 'pets', label: 'Pets', description: 'vets', subCategories: [] });
+    expect(list.categories).toHaveLength(2);
+    expect(() => applyListEdit(list, { action: 'addCategory', label: ' groceries ', description: 'd' })).toThrow('already named');
+  });
+
+  it('refuses a category past the limit', () => {
+    const full: CategoriesDoc = {
+      categories: Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, label: `C${i}`, description: 'd', subCategories: [] }))
+    };
+    expect(() => applyListEdit(full, { action: 'addCategory', label: 'More', description: 'd' })).toThrow('at most 40');
+  });
+
+  it('counts the rules, memo conditions included, and the transactions that use a category', () => {
+    const names = {
+      vet: { category: 'pets', subCategory: null },
+      shop: { category: 'shopping', subCategory: null, memoRules: [{ contains: 'dog', category: 'pets', subCategory: null }] },
+      paypal: { askEachTime: true as const, memoRules: [{ contains: 'cat', category: 'pets', subCategory: null }] },
+      wolt: { category: 'restaurants', subCategory: null }
+    };
+    const transactions = [
+      { id: 't1', classification: ai('pets', null) },
+      { id: 't2', classification: ai('shopping', null) },
+      { id: 't3', classification: undefined }
+    ];
+    expect(categoryUsage(names, transactions, 'pets')).toEqual({ rules: 3, transactions: 1 });
+    expect(categoryUsage(names, transactions, 'travel')).toEqual({ rules: 0, transactions: 0 });
+  });
+
+  it('removes a listed category, never the fallback', () => {
+    expect(withoutCategory(list, 'groceries')?.categories.map((category) => category.id)).toEqual(['restaurants']);
+    expect(withoutCategory(list, 'pets')).toBeUndefined();
+    const withOther: CategoriesDoc = { categories: [...list.categories, { id: 'other', label: 'Other', description: 'd', subCategories: [] }] };
+    expect(withoutCategory(withOther, 'other')).toBeUndefined();
+  });
+});

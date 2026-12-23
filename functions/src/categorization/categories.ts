@@ -1,15 +1,17 @@
-// Pure rules for the categories list (ADR-016): matching a value to the list, and moving
-// or removing a sub-category. No Firebase imports; tested in categories.test.ts.
+// Pure rules for the categories list (ADR-016, ADR-019): matching a value to the list,
+// moving or removing a sub-category, and adding or removing a category. No Firebase
+// imports; tested in categories.test.ts.
 import { RequestError } from '../admin-access.js';
 import {
-  CATEGORIES,
   DEFAULT_CATEGORIES,
+  FALLBACK_CATEGORY,
   type CategoriesDoc,
   type Category,
   type CategoryDef,
   type Classification,
   type EditCategoriesRequest,
   type NameEntry,
+  MAX_CATEGORIES,
   MAX_CATEGORY_DESCRIPTION,
   MAX_CATEGORY_LABEL,
   MAX_SUB_CATEGORY_LABEL
@@ -17,7 +19,24 @@ import {
 import type { NameMap } from './names.js';
 import type { RuleEdit } from './rules.js';
 
-const isCategory = (value: unknown): value is Category => CATEGORIES.includes(value as Category);
+/**
+ * A category id's shape: letters (any script), digits and underscores. Whether the list
+ * holds it is checked against the list (ADR-019), not here.
+ */
+export const isCategoryId = (value: unknown): value is Category => typeof value === 'string' && /^[\p{L}\p{N}_]{1,60}$/u.test(value);
+
+/**
+ * The id for a new category: its label lowercased, with runs of anything but letters and
+ * digits as one underscore ("Pets & vet" → "pets_vet"), made unique against `taken`.
+ */
+export function categoryIdFor(label: string, taken: readonly string[]): Category {
+  const base = label.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 50) || 'category';
+  let id = base;
+  for (let n = 2; taken.includes(id); n += 1) {
+    id = `${base}_${n}`;
+  }
+  return id;
+}
 
 /** The list to work with: the stored one, or the built-in categories while there is none. */
 export function categoriesOf(doc: CategoriesDoc | undefined): readonly CategoryDef[] {
@@ -106,6 +125,23 @@ export function withoutSubCategory(doc: CategoriesDoc, category: Category, subCa
   };
 }
 
+/** How many rules (map entries, counting their memo conditions) and transactions use a category (ADR-019). */
+export function categoryUsage(names: NameMap, transactions: readonly Stored[], category: Category): { rules: number; transactions: number } {
+  const used = (value: { category: Category | null } | undefined) => value?.category === category;
+  return {
+    rules: Object.values(names).filter((entry) => ('category' in entry && used(entry)) || (entry.memoRules ?? []).some(used)).length,
+    transactions: transactions.filter((tx) => used(tx.classification)).length
+  };
+}
+
+/** The list without a category; undefined when it does not hold it. Never FALLBACK_CATEGORY. */
+export function withoutCategory(doc: CategoriesDoc, category: Category): CategoriesDoc | undefined {
+  if (category === FALLBACK_CATEGORY || !doc.categories.some((candidate) => candidate.id === category)) {
+    return undefined;
+  }
+  return { categories: doc.categories.filter((candidate) => candidate.id !== category) };
+}
+
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
 }
@@ -126,11 +162,24 @@ const labelText = (value: unknown, what: string, max: number): string => {
   return text;
 };
 
-/** Validates an editCategories request's shape; whether its sub-categories exist is checked against the list. */
+/** Validates an editCategories request's shape; whether its categories and sub-categories exist is checked against the list. */
 export function parseEditCategories(data: unknown): EditCategoriesRequest {
   const { action, category, from, to, subCategory, label, description } = (data ?? {}) as Record<string, unknown>;
-  if (!isCategory(category)) {
+  if (action === 'addCategory') {
+    return {
+      action,
+      label: labelText(label, 'A category name', MAX_CATEGORY_LABEL),
+      description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION)
+    };
+  }
+  if (!isCategoryId(category)) {
     invalid('Unknown category.');
+  }
+  if (action === 'removeCategory') {
+    if (category === FALLBACK_CATEGORY) {
+      invalid('Other cannot be removed: the AI uses it when nothing else fits.');
+    }
+    return { action, category };
   }
   if (action === 'moveSubCategory') {
     const source = subCategoryText(from, 'The sub-category to move');
@@ -189,8 +238,14 @@ export function withListedSubCategories(categories: readonly CategoryDef[], edit
   });
 }
 
-/** A value as the category's listed sub-category id (or none); refuses one the category does not list. */
+/**
+ * A value as the category's listed sub-category id (or none); refuses a category the list
+ * does not hold (ADR-019) and a sub-category the category does not list.
+ */
 export function listedSubCategory(categories: readonly CategoryDef[], category: Category, value: string | null): string | null {
+  if (!categories.some((candidate) => candidate.id === category)) {
+    invalid(`"${category}" is not a category. Pick one from the list.`);
+  }
   const subCategory = resolveSubCategory(categories, category, value);
   if (subCategory === undefined) {
     invalid(`"${value}" is not a sub-category of ${category}. Pick one from the list.`);
@@ -198,15 +253,29 @@ export function listedSubCategory(categories: readonly CategoryDef[], category: 
   return subCategory;
 }
 
-type ListEdit = Extract<EditCategoriesRequest, { action: 'addSubCategory' | 'renameSubCategory' | 'updateCategory' }>;
+type ListEdit = Extract<EditCategoriesRequest, { action: 'addSubCategory' | 'renameSubCategory' | 'updateCategory' | 'addCategory' }>;
 
 /**
- * The list after adding a sub-category, renaming one, or updating a category's label and
- * description. Labels stay unique (ignoring case and spacing) among a category's
- * sub-categories and among the categories. A new sub-category's id is its label, made
- * unique against the ids in use (a renamed one keeps its old text as id).
+ * The list after adding a category or a sub-category, renaming a sub-category, or updating
+ * a category's label and description. Labels stay unique (ignoring case and spacing) among
+ * a category's sub-categories and among the categories. A new sub-category's id is its
+ * label, a new category's is made from its label (categoryIdFor), each unique against the
+ * ids in use; a renamed one keeps its id.
  */
 export function applyListEdit(doc: CategoriesDoc, request: ListEdit): CategoriesDoc {
+  if (request.action === 'addCategory') {
+    if (doc.categories.some((other) => loose(other.label) === loose(request.label))) {
+      throw new RequestError('already-exists', `A category is already named "${request.label}".`);
+    }
+    if (doc.categories.length >= MAX_CATEGORIES) {
+      throw new RequestError('failed-precondition', `The list holds at most ${MAX_CATEGORIES} categories.`);
+    }
+    const id = categoryIdFor(
+      request.label,
+      doc.categories.map((category) => category.id)
+    );
+    return { categories: [...doc.categories, { id, label: request.label, description: request.description, subCategories: [] }] };
+  }
   const target = doc.categories.find((candidate) => candidate.id === request.category);
   if (!target) {
     throw new RequestError('not-found', `${request.category} is not in the list.`);

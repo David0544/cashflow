@@ -1,4 +1,3 @@
-import { CATEGORIES } from '../api.js';
 import { z } from 'genkit';
 
 // One name with a sample transaction. Only what the model needs: no account or card
@@ -15,7 +14,8 @@ export type NameInput = z.infer<typeof NameInputSchema>;
 export const NameOutputSchema = z.object({
   id: z.string().describe('The id of the input name, copied exactly'),
   askEachTime: z.boolean().describe('True when the name alone cannot tell the category (payment platforms, transfers, general stores)'),
-  category: z.enum(CATEGORIES).nullable().describe('Null when askEachTime'),
+  // A plain string: the list is the admin's (ADR-019); answerFrom drops an unlisted one.
+  category: z.string().nullable().describe('One of the listed category ids, copied exactly; null when askEachTime'),
   subCategory: z.string().nullable().describe("One of the chosen category's sub-categories, copied exactly; null when none fits or askEachTime")
 });
 export type NameOutput = z.infer<typeof NameOutputSchema>;

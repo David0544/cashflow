@@ -94,7 +94,7 @@ export function categoryLabel(key: CategoryKey, categories: readonly CategoryDef
   if (key === UNCATEGORIZED) {
     return 'Not categorized yet';
   }
-  return categories.find((category) => category.id === key)?.label ?? CATEGORY_INFO[key]?.label ?? key;
+  return categories.find((category) => category.id === key)?.label ?? (CATEGORY_INFO as Partial<Record<string, { label: string }>>)[key]?.label ?? key;
 }
 
 export interface CategoryRow {

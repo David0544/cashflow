@@ -1,5 +1,6 @@
-// Stable IDs stored in Firestore; display labels belong to the UI. Renaming one
-// orphans every transaction already stored with it, so add new IDs instead.
+// The built-in category ids, stable in Firestore: renaming one orphans every transaction
+// already stored with it. Admins add more to the list in settings/categories (ADR-019),
+// so a stored category is any id, not only these.
 export const TRANSACTION_CATEGORIES = [
   'groceries',
   'restaurants',
@@ -16,4 +17,4 @@ export const TRANSACTION_CATEGORIES = [
   'other'
 ] as const;
 
-export type TransactionCategory = (typeof TRANSACTION_CATEGORIES)[number];
+export type TransactionCategory = string;

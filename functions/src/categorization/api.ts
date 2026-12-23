@@ -3,9 +3,13 @@
 // shared package, so CATEGORIES mirrors shared/src/categories.ts; a test there fails when
 // the two drift apart.
 
-/** Stable category ids stored in Firestore. Add new ones; renaming orphans stored data. */
 import type { RuleEdit } from './rules.js';
 
+/**
+ * The built-in category ids, the list's start (DEFAULT_CATEGORIES). Admins add and remove
+ * categories in `settings/categories` (ADR-019), so a stored id is checked against that
+ * list, not this one. Ids are stable: renaming one would orphan stored data.
+ */
 export const CATEGORIES = [
   'groceries',
   'restaurants',
@@ -22,14 +26,23 @@ export const CATEGORIES = [
   'other'
 ] as const;
 
-export type Category = (typeof CATEGORIES)[number];
+export type BuiltInCategory = (typeof CATEGORIES)[number];
+
+/** A category id: a built-in one, or one an admin added (ADR-019). */
+export type Category = string;
+
+/** The AI's last resort (its prompt names it), so it can never be removed. */
+export const FALLBACK_CATEGORY: BuiltInCategory = 'other';
+
+/** Most categories the list holds; the AI reads them all on every run. */
+export const MAX_CATEGORIES = 40;
 
 /**
  * Each built-in category's display label and its description for the AI. Typed as a
  * Record so a category without them fails to compile. The categories document starts
  * from these (DEFAULT_CATEGORIES).
  */
-export const CATEGORY_INFO: Record<Category, { label: string; description: string }> = {
+export const CATEGORY_INFO: Record<BuiltInCategory, { label: string; description: string }> = {
   groceries: { label: 'Groceries', description: 'supermarkets, grocery and convenience stores, markets (e.g. Shufersal, Rami Levy, Victory, AM:PM)' },
   restaurants: { label: 'Restaurants', description: 'restaurants, cafes, bars, fast food, food delivery (e.g. Wolt, 10bis, Cibus)' },
   transport: { label: 'Transport', description: 'fuel, parking, tolls, public transport, taxis, car maintenance (e.g. Paz, Delek, Pango, Rav-Kav, Gett, Kvish 6)' },
@@ -206,7 +219,11 @@ export type EditCategoriesRequest =
   | { action: 'removeSubCategory'; category: Category; subCategory: string }
   | { action: 'addSubCategory'; category: Category; label: string }
   | { action: 'renameSubCategory'; category: Category; subCategory: string; label: string }
-  | { action: 'updateCategory'; category: Category; label: string; description: string };
+  | { action: 'updateCategory'; category: Category; label: string; description: string }
+  /** ADR-019: a new category at the end of the list; its id is made from the label. */
+  | { action: 'addCategory'; label: string; description: string }
+  /** ADR-019: only a category no rule or transaction uses, and never FALLBACK_CATEGORY. */
+  | { action: 'removeCategory'; category: Category };
 
 /** Longest category label, sub-category label and category description the list takes. */
 export const MAX_CATEGORY_LABEL = 40;

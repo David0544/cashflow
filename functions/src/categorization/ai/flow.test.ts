@@ -39,8 +39,8 @@ describe('categorizeNames flow', () => {
     expect(sentText).toContain('PAYPAL');
   });
 
-  it('rejects a category outside the fixed list', async () => {
+  it('passes any category id through: the list is the admin\'s, answerFrom checks it (ADR-019)', async () => {
     const { flow } = setup({ answers: [{ id: '1', askEachTime: false, category: 'pets', subCategory: 'Vet' }] });
-    await expect(flow({ names: [name('1', 'וטרינר')] })).rejects.toThrow();
+    await expect(flow({ names: [name('1', 'וטרינר')] })).resolves.toMatchObject({ answers: [{ category: 'pets' }] });
   });
 });

@@ -1,12 +1,12 @@
 // Pure rules for the Transactions tab (ADR-013): filters, each row's category state, and
 // what "Categorize selected" asks. No Firebase or React imports; tested in Node.
-import { CATEGORIES, type Category } from '../../../functions/src/categorization/api.js';
+import { type Category } from '../../../functions/src/categorization/api.js';
 import { isByUser } from '../../../functions/src/categorization/names.js';
 import { plural } from '../format.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import { NO_SUB_CATEGORY } from './categories-view.js';
 
-export { CATEGORIES, isByUser, NO_SUB_CATEGORY };
+export { isByUser, NO_SUB_CATEGORY };
 export type { Category };
 
 

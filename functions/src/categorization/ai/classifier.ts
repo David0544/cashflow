@@ -21,11 +21,16 @@ const START_WITHIN_MS = 330_000;
 
 /**
  * The answer to save. A sub-category the list lacks (the model invented one despite the
- * prompt) is dropped rather than saved, so the map only holds listed ones (ADR-016).
+ * prompt) is dropped rather than saved, so the map only holds listed ones (ADR-016). A
+ * category the list lacks gives no answer: the name counts as failed and is asked again
+ * on the next run (ADR-019).
  */
-export function answerFrom(output: NameOutput, categories: readonly CategoryDef[]): NameAnswer {
+export function answerFrom(output: NameOutput, categories: readonly CategoryDef[]): NameAnswer | undefined {
   if (output.askEachTime || output.category === null) {
     return { askEachTime: true };
+  }
+  if (!categories.some((category) => category.id === output.category)) {
+    return undefined;
   }
   return { category: output.category, subCategory: resolveSubCategory(categories, output.category, output.subCategory) ?? null };
 }
@@ -57,7 +62,12 @@ export function createAiClassifier(
       }
       const answers = new Map<string, NameAnswer>();
       for (const output of outcome.answers) {
-        answers.set(samples[Number(output.id) - 1].name, answerFrom(output, categories));
+        const answer = answerFrom(output, categories);
+        if (answer) {
+          answers.set(samples[Number(output.id) - 1].name, answer);
+        } else {
+          logger.warn('Categorization answer with an unlisted category', { model, category: output.category });
+        }
       }
       return { answers, failed: samples.filter(({ name }) => !answers.has(name)).map(({ name }) => name), errors: outcome.errors };
     }

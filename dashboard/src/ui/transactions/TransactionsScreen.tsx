@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { accountLabel, accountLabels, categoryLabel, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
-  CATEGORIES,
   EMPTY_FILTERS,
   filterTransactions,
   NEEDS_CATEGORY,
@@ -96,7 +95,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           Sub-category
           <select
             value={filters.subCategory}
-            disabled={!(CATEGORIES as readonly string[]).includes(filters.category)}
+            disabled={!categories.some((category) => category.id === filters.category)}
             title="Pick a category first"
             onChange={(event) => setFilter({ subCategory: event.target.value })}
           >

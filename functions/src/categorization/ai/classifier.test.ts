@@ -21,6 +21,10 @@ describe('answerFrom', () => {
     expect(answerFrom({ id: '1', askEachTime: false, category: 'health', subCategory: 'Dentist' }, categories)).toEqual({ category: 'health', subCategory: null });
     expect(answerFrom({ id: '1', askEachTime: false, category: 'health', subCategory: ' ' }, categories)).toEqual({ category: 'health', subCategory: null });
   });
+
+  it('gives no answer for a category the list lacks (ADR-019)', () => {
+    expect(answerFrom({ id: '1', askEachTime: false, category: 'pets', subCategory: null }, categories)).toBeUndefined();
+  });
 });
 
 describe('createAiClassifier', () => {
@@ -44,5 +48,16 @@ describe('createAiClassifier', () => {
     expect(result.errors).toEqual([]);
     expect(classifier.model).toBe('fake');
     expect(lists).toEqual([[{ id: 'health', description: 'd', subCategories: ['Pharmacy'] }]]);
+  });
+
+  it('counts a name answered with an unlisted category as failed, to ask again next run', async () => {
+    const classifier = createAiClassifier('fake', async () => ({
+      answers: [{ id: '1', askEachTime: false, category: 'pets', subCategory: null }],
+      missingIds: [],
+      unexpectedIds: []
+    }));
+    const result = await classifier.classify([sample('vet')], categories);
+    expect(result.answers.size).toBe(0);
+    expect(result.failed).toEqual(['vet']);
   });
 });

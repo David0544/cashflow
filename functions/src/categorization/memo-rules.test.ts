@@ -129,7 +129,7 @@ describe('parseEditRules with memo conditions', () => {
   it.each([
     ['not a list', 'spotify'],
     ['a condition without text', [{ contains: '  ', category: 'shopping', subCategory: null }]],
-    ['a condition with an unknown category', [{ contains: 'spotify', category: 'music', subCategory: null }]],
+    ['a condition with a category that is not an id', [{ contains: 'spotify', category: 'live music', subCategory: null }]],
     ['text too long', [{ contains: 'x'.repeat(101), category: 'shopping', subCategory: null }]],
     ['too many conditions', Array.from({ length: 21 }, (_, i) => ({ contains: `x${i}`, category: 'shopping', subCategory: null }))]
   ])('refuses %s', (_case, memoRules) => {

@@ -21,7 +21,7 @@ describe('parseSetCategory', () => {
     ['no data', undefined],
     ['no ids', { transactionIds: [], category: 'groceries' }],
     ['an id with a slash', { transactionIds: ['a/b'], category: 'groceries' }],
-    ['an unknown category', { transactionIds: ['a'], category: 'food' }],
+    ['a category that is not an id', { transactionIds: ['a'], category: 'food & drink' }],
     ['no category', { transactionIds: ['a'], category: null }],
     ['a sub-category that is not text', { transactionIds: ['a'], category: 'groceries', subCategory: 5 }]
   ])('rejects %s', (_, data) => {
@@ -48,7 +48,7 @@ describe('parseEditRules', () => {
     ['no edits', { edits: [] }],
     ['a name not normalized', { edits: [{ ...edit, name: 'Wolt' }] }],
     ['a name twice', { edits: [edit, edit] }],
-    ['an unknown category', { edits: [{ ...edit, change: { category: 'food' } }] }],
+    ['a category that is not an id', { edits: [{ ...edit, change: { category: 'food/drink' } }] }],
     ['an unknown scope', { edits: [{ ...edit, scope: 'all' }] }],
     ['a missing override choice', { edits: [{ ...edit, overrideManual: undefined }] }],
     ['a selected scope without ids', { edits: [{ ...edit, scope: 'selected' }] }],

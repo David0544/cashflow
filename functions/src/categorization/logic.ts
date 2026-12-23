@@ -2,17 +2,17 @@
 // imports; tested in logic.test.ts.
 import { RequestError } from '../admin-access.js';
 import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
+import { isCategoryId } from './categories.js';
 import { normalizeName } from './names.js';
 import type { RuleChange, RuleEdit, RuleScope } from './rules.js';
-import { CATEGORIES, MAX_MEMO_RULES, MAX_MEMO_TEXT, MAX_RULE_EDITS, MAX_SELECTED, type Category, type MemoRule, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
+import { MAX_MEMO_RULES, MAX_MEMO_TEXT, MAX_RULE_EDITS, MAX_SELECTED, type Category, type MemoRule, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
 
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
 }
 
-function isCategory(value: unknown): value is Category {
-  return typeof value === 'string' && (CATEGORIES as readonly string[]).includes(value);
-}
+// Only the shape: whether the list holds the category is checked against it (listedSubCategory, ADR-019).
+const isCategory = isCategoryId;
 
 function isTransactionId(value: unknown): value is string {
   return typeof value === 'string' && value !== '' && value.length <= 200 && !value.includes('/');
