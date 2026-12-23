@@ -40,6 +40,27 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
 }
 
 /**
+ * What a click on a row does to the selection: a plain click selects the row, or clears it
+ * when it was selected. A shift-click selects every shown row from the last row clicked
+ * (the anchor) through this one, in either direction; with no anchor among the shown rows
+ * it acts as a plain click.
+ */
+export function clickSelection(
+  rowIds: readonly string[],
+  selected: ReadonlySet<string>,
+  id: string,
+  anchor: string | undefined,
+  shift: boolean
+): { ids: string[]; on: boolean } {
+  const from = anchor === undefined ? -1 : rowIds.indexOf(anchor);
+  const to = rowIds.indexOf(id);
+  if (shift && from >= 0 && to >= 0) {
+    return { ids: rowIds.slice(Math.min(from, to), Math.max(from, to) + 1), on: true };
+  }
+  return { ids: [id], on: !selected.has(id) };
+}
+
+/**
  * What "Categorize selected" asks before running: nothing when no selected row was set
  * manually; otherwise whether to reset those too.
  */

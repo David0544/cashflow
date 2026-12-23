@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { accountLabel, accountLabels, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
+  clickSelection,
   EMPTY_FILTERS,
   filterTransactions,
   NEEDS_CATEGORY,
@@ -19,7 +20,8 @@ import { ResetManualDialog } from './ResetManualDialog.js';
 /**
  * Transactions tab (ADR-013): every transaction with its category, for admins and
  * viewers. Admins set a transaction's category manually with the dropdown, and
- * categorize selected rows from the name map.
+ * categorize selected rows from the name map. A click on a row selects it (shift-click
+ * selects a block); selected rows are highlighted.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions();
@@ -29,8 +31,27 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
-  const allChecked = rows.length > 0 && rowIds.every((id) => selected.has(id));
+  // The row last clicked, where a shift-click's block starts.
+  const [anchor, setAnchor] = useState<string>();
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
+
+  const toggleRow = (id: string, shift: boolean) => {
+    const { ids, on } = clickSelection(rowIds, selected, id, anchor, shift);
+    data.select(ids, on);
+    setAnchor(id);
+  };
+  const onRowClick = (id: string) => (event: MouseEvent<HTMLTableRowElement>) => {
+    // The category dropdown works on its own; it does not select the row.
+    if (!(event.target as HTMLElement).closest('select, button, a, input')) {
+      toggleRow(id, event.shiftKey);
+    }
+  };
+  const onRowKey = (id: string) => (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (event.target === event.currentTarget && (event.key === ' ' || event.key === 'Enter')) {
+      event.preventDefault();
+      toggleRow(id, event.shiftKey);
+    }
+  };
 
   const categorize = () => {
     const asked = resetManualQuestion((all ?? []).filter((tx) => selected.has(tx.id)));
@@ -81,10 +102,16 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           <div className="actions start">
             <button
               disabled={running || selected.size === 0}
-              title="Categorize the checked rows as if new, from the name map; names not in it go to the AI"
+              title="Categorize the selected rows as if new, from the name map; names not in it go to the AI"
               onClick={categorize}
             >
               {running ? 'Categorizing…' : `Categorize selected (${selected.size})`}
+            </button>
+            <button disabled={rows.length === 0} title="Select every row shown" onClick={() => data.select(rowIds, true)}>
+              Select all
+            </button>
+            <button disabled={selected.size === 0} title="Clear the selection, including rows not shown now" onClick={() => data.select([...selected], false)}>
+              Clear
             </button>
           </div>
         )}
@@ -98,11 +125,6 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         <table className="table tx-table">
           <thead>
             <tr>
-              {isAdmin && (
-                <th className="tx-select">
-                  <input type="checkbox" checked={allChecked} onChange={(event) => data.select(rowIds, event.target.checked)} />
-                </th>
-              )}
               <th>Date</th>
               <th>Description</th>
               <th className="amount">Amount</th>
@@ -115,12 +137,16 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
             {rows.map((tx) => {
               const shown = tx.classification;
               return (
-                <tr key={tx.id} className={needsCategory(tx) ? 'needs-category' : undefined}>
-                  {isAdmin && (
-                    <td className="tx-select">
-                      <input type="checkbox" checked={selected.has(tx.id)} onChange={(event) => data.select([tx.id], event.target.checked)} />
-                    </td>
-                  )}
+                <tr
+                  key={tx.id}
+                  className={[needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected'].filter(Boolean).join(' ') || undefined}
+                  aria-selected={isAdmin ? selected.has(tx.id) : undefined}
+                  tabIndex={isAdmin ? 0 : undefined}
+                  // Keeps a shift-click from selecting the page's text.
+                  onMouseDown={isAdmin ? (event) => event.shiftKey && event.preventDefault() : undefined}
+                  onClick={isAdmin ? onRowClick(tx.id) : undefined}
+                  onKeyDown={isAdmin ? onRowKey(tx.id) : undefined}
+                >
                   <td className="tx-date muted">{formatDay(tx.date)}</td>
                   <td className="tx-desc" dir="auto">
                     {tx.description}

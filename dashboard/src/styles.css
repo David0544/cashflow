@@ -328,6 +328,30 @@ tr.needs-category {
   background: #fff4d6;
 }
 
+/* Transactions tab, admins: a click on a row selects it. */
+tr.selectable {
+  cursor: pointer;
+}
+
+tr.selectable:hover {
+  background: #f1f5fb;
+}
+
+tr.selectable:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+/* Selected wins over needs-category; the blue edge keeps it clear on yellow rows too. */
+tr.selected,
+tr.selected:hover {
+  background: #dbeafe;
+}
+
+tr.selected > td:first-child {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
 .dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -447,26 +471,13 @@ tr.needs-category {
     display: none;
   }
 
-  .tx-table thead th.tx-select {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0 0 0.5rem;
-    border: none;
-  }
-
-  .tx-table thead th.tx-select::after {
-    content: 'Select all';
-    font-weight: normal;
-  }
-
   .tx-table tbody tr {
     display: grid;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: auto 1fr auto;
     grid-template-areas:
-      'select desc desc amount'
-      'select date account account'
-      'select category category by';
+      'desc desc amount'
+      'date account account'
+      'category category by';
     column-gap: 0.5rem;
     row-gap: 0.25rem;
     align-items: center;
@@ -481,14 +492,20 @@ tr.needs-category {
     background: #fff4d6;
   }
 
+  /* A card is not a table row: its own edge marks it, not its first cell's. */
+  .tx-table tbody tr.selected {
+    background: #dbeafe;
+    border-color: #2563eb;
+    box-shadow: inset 3px 0 0 #2563eb;
+  }
+
+  .tx-table tbody tr.selected > td:first-child {
+    box-shadow: none;
+  }
+
   .tx-table td {
     padding: 0;
     border: none;
-  }
-
-  .tx-table .tx-select {
-    grid-area: select;
-    align-self: start;
   }
 
   .tx-table .tx-desc {

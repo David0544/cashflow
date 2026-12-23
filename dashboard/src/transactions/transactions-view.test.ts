@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
-import { describeRun, EMPTY_FILTERS, filterTransactions, NEEDS_CATEGORY, NOT_CATEGORIZED, resetManualQuestion } from './transactions-view.js';
+import { clickSelection, describeRun, EMPTY_FILTERS, filterTransactions, NEEDS_CATEGORY, NOT_CATEGORIZED, resetManualQuestion } from './transactions-view.js';
 
 function tx(id: string, description: string, classification?: Classification): HomeTransaction {
   return { id, description, memo: '', accountId: 'cal_1', classification } as HomeTransaction;
@@ -47,5 +47,24 @@ describe('describeRun', () => {
     expect(describeRun({ model: null, categorized: 0, fromMap: 1, fromAi: 0, needCategory: 1, newNames: 0, failedNames: 0 })).toBe(
       '1 transaction categorized: 1 from the name map; 1 needs a category; 0 changed.'
     );
+  });
+});
+
+describe('clickSelection', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+
+  it('selects a row, or clears it when selected', () => {
+    expect(clickSelection(ids, new Set(), 'b', undefined, false)).toEqual({ ids: ['b'], on: true });
+    expect(clickSelection(ids, new Set(['b']), 'b', 'b', false)).toEqual({ ids: ['b'], on: false });
+  });
+
+  it('selects the block from the last row clicked, in either direction', () => {
+    expect(clickSelection(ids, new Set(['b']), 'd', 'b', true)).toEqual({ ids: ['b', 'c', 'd'], on: true });
+    expect(clickSelection(ids, new Set(), 'a', 'c', true)).toEqual({ ids: ['a', 'b', 'c'], on: true });
+  });
+
+  it('acts as a plain click when the last row clicked is not shown', () => {
+    expect(clickSelection(ids, new Set(), 'c', undefined, true)).toEqual({ ids: ['c'], on: true });
+    expect(clickSelection(ids, new Set(['c']), 'c', 'gone', true)).toEqual({ ids: ['c'], on: false });
   });
 });
