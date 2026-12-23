@@ -49,7 +49,7 @@ Scrape by hand: Scrape now / Scrape all in the Admin tab, or `curl -X POST http:
 
 ## Dashboard and Functions (Firebase)
 
-Deployed by the Cloud Build trigger on every push to `main` (ADR-014), after the tests pass: `firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes,functions,hosting --force`. Predeploy hooks build `functions/lib` and `dashboard/dist`. `--force` deletes functions removed from the code and indexes missing from `firestore.indexes.json`, so an index made only in the console is removed on the next push: add indexes to the file. Unchanged functions are skipped, and only changed dashboard files are uploaded. The dashboard shows its build under every page ("Version <commit> · built <time>"; `+local` marks a build from uncommitted changes), so a reload tells whether the browser runs the latest push.
+Deployed by the Cloud Build trigger on every push to `main` (ADR-014), after the tests pass: `firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes,functions,hosting --force`. Predeploy hooks build `functions/lib` and `dashboard/dist`. `--force` deletes functions removed from the code and indexes missing from `firestore.indexes.json`, so an index made only in the console is removed on the next push: add indexes to the file. Unchanged functions are skipped, and only changed dashboard files are uploaded. The dashboard shows its build under the app name in the top bar ("<commit> · <build time>"; `+local` marks a build from uncommitted changes), so a reload tells whether the browser runs the latest push.
 
 A deploy from the dev PC still works (for example to retry without a push; the next push deploys its own commit again):
 

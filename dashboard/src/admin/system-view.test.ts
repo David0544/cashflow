@@ -51,13 +51,42 @@ describe('shortVersion', () => {
 });
 
 describe('describeEvent', () => {
-  it('describes a passed build', () => {
+  it('describes a passed release recorded before steps were kept', () => {
     expect(describeEvent(build)).toBe('Tests passed, image pushed · 6m 30s');
   });
 
-  it('names the failed step of a build', () => {
+  it('names the failed step of a release recorded before steps were kept', () => {
     const failed: SystemEvent = { ...build, ok: false, details: { ...build.details, status: 'FAILURE', failedStep: 'build' } };
     expect(describeEvent(failed)).toBe('FAILURE at step "build"; no image pushed · 6m 30s');
+  });
+
+  const steps = (test: string, image: string, deploy: string) => [
+    { id: 'test', status: test },
+    { id: 'build', status: image },
+    { id: 'deploy', status: deploy }
+  ];
+
+  it('lists what each step of a release did', () => {
+    const passed: SystemEvent = { ...build, details: { ...build.details, steps: steps('SUCCESS', 'SUCCESS', 'SUCCESS'), error: null } };
+    expect(describeEvent(passed)).toBe('Tests passed · image built · deployed to Firebase · image pushed · 6m 30s');
+  });
+
+  it('shows where a release failed, and why', () => {
+    const failed: SystemEvent = {
+      ...build,
+      ok: false,
+      details: { ...build.details, status: 'FAILURE', failedStep: 'deploy', steps: steps('SUCCESS', 'SUCCESS', 'FAILURE'), error: 'step exited with status 1' }
+    };
+    expect(describeEvent(failed)).toBe('Tests passed · image built · Firebase deploy failed · image not pushed · step exited with status 1 · 6m 30s');
+  });
+
+  it('skips steps that never ran, and names a release stopped as a whole', () => {
+    const stopped: SystemEvent = {
+      ...build,
+      ok: false,
+      details: { ...build.details, status: 'CANCELLED', failedStep: null, steps: steps('SUCCESS', 'CANCELLED', 'QUEUED'), error: null }
+    };
+    expect(describeEvent(stopped)).toBe('Tests passed · cancelled · image not pushed · 6m 30s');
   });
 
   it('describes a container start', () => {

@@ -55,6 +55,10 @@ export interface BuildEventDetails {
   failedStep: string | null;
   durationMs: number | null;
   logUrl: string | null;
+  // Each step's id and final status, in order. Absent on events recorded before 2026-12-23.
+  steps?: { id: string; status: string }[];
+  // Cloud Build's reason for a failure (failureInfo.detail); null when it passed or gave none.
+  error?: string | null;
 }
 
 export type ScrapeConfigResult =

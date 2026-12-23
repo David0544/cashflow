@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * Admin tab's System section: a status line (what runs on the NAS, last successful scrape,
- * warning if scraping stopped) and the history of builds, container starts and scrapes.
+ * warning if scraping stopped) and the history of releases, container starts and scrapes.
  * Data comes from AdminScreen, which also owns the Refresh button.
  */
 export function SystemSection({ events, status, hasMore, error, pending, loadMore }: Props) {

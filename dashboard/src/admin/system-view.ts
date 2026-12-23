@@ -1,6 +1,6 @@
 // Pure display rules for the Admin tab's system history. No Firebase or React imports;
 // tested in Node.
-import type { ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
+import type { BuildEventDetails, ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
 import { formatDateTime, formatDuration } from '../format.js';
 
 /** Show a warning when the last successful scrape is older than this. The cron runs every 3 days (sometimes 4). */
@@ -13,14 +13,14 @@ export type EventFilter = 'all' | SystemEventKind;
 /** Filter buttons above the history, in display order, with their labels. */
 export const EVENT_FILTERS: { filter: EventFilter; label: string }[] = [
   { filter: 'all', label: 'All' },
-  { filter: 'build', label: 'Builds' },
+  { filter: 'build', label: 'Releases' },
   { filter: 'container_start', label: 'Starts' },
   { filter: 'scrape', label: 'Scrapes' }
 ];
 
-/** Name shown for each kind of event. */
+/** Name shown for each kind of event. A `build` is a release: tests, image and deploy (ADR-014). */
 export const KIND_LABELS: Record<SystemEventKind, string> = {
-  build: 'Build',
+  build: 'Release',
   container_start: 'Started',
   scrape: 'Scrape'
 };
@@ -37,18 +37,50 @@ export function shortVersion(version: string | null): string {
 /** One line describing what happened, for the history's Details column. */
 export function describeEvent(event: SystemEvent): string {
   switch (event.kind) {
-    case 'build': {
-      const { status, failedStep, durationMs } = event.details;
-      const outcome = event.ok
-        ? 'Tests passed, image pushed'
-        : `${status}${failedStep ? ` at step "${failedStep}"` : ''}; no image pushed`;
-      return `${outcome} · ${formatDuration(durationMs)}`;
-    }
+    case 'build':
+      return describeRelease(event.ok, event.details);
     case 'container_start':
       return 'Scraper container started on the NAS';
     case 'scrape':
       return describeScrape(event.details) + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
   }
+}
+
+// What each pipeline step did (scraper-service/cloudbuild.yaml): when it passed, and when it failed.
+const STEP_TEXT: Record<string, [passed: string, failed: string]> = {
+  test: ['tests passed', 'tests failed'],
+  build: ['image built', 'image build failed'],
+  deploy: ['deployed to Firebase', 'Firebase deploy failed']
+};
+
+// A step that never ran, because an earlier one failed or the build was stopped.
+const NOT_RUN = new Set(['QUEUED', 'CANCELLED', 'STATUS_UNKNOWN']);
+
+/** e.g. "Tests passed · image built · deployed to Firebase · image pushed · 9m 12s". */
+function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, error }: BuildEventDetails): string {
+  if (!steps) {
+    // Recorded before steps were kept (and before the pipeline deployed).
+    const outcome = ok ? 'Tests passed, image pushed' : `${status}${failedStep ? ` at step "${failedStep}"` : ''}; no image pushed`;
+    return `${outcome} · ${formatDuration(durationMs)}`;
+  }
+  const parts = steps.flatMap(({ id, status: stepStatus }) => {
+    const [passed, failed] = STEP_TEXT[id] ?? [`${id} passed`, `${id} failed`];
+    if (stepStatus === 'SUCCESS') {
+      return [passed];
+    }
+    return NOT_RUN.has(stepStatus) ? [] : [stepStatus === 'TIMEOUT' ? `${failed} (timed out)` : failed];
+  });
+  if (!ok && parts.length === steps.filter((step) => step.status === 'SUCCESS').length) {
+    // No step failed: the build as a whole was cancelled or timed out.
+    parts.push(status.toLowerCase().replace(/_/g, ' '));
+  }
+  parts.push(ok ? 'image pushed' : 'image not pushed');
+  if (error) {
+    parts.push(error);
+  }
+  parts.push(formatDuration(durationMs));
+  const text = parts.join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // Scrapes the NAS cron started (and older events, which have no trigger) get no suffix.

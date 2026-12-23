@@ -28,7 +28,12 @@ describe('buildEventFromMessage', () => {
         status: 'SUCCESS',
         failedStep: null,
         durationMs: 390000,
-        logUrl: 'https://console.cloud.google.com/cloud-build/builds/b1'
+        logUrl: 'https://console.cloud.google.com/cloud-build/builds/b1',
+        steps: [
+          { id: 'test', status: 'SUCCESS' },
+          { id: 'build', status: 'SUCCESS' }
+        ],
+        error: null
       }
     });
   });
@@ -40,9 +45,10 @@ describe('buildEventFromMessage', () => {
       steps: [
         { id: 'test', status: 'SUCCESS' },
         { id: 'build', status: 'FAILURE' }
-      ]
+      ],
+      failureInfo: { type: 'USER_BUILD_STEP', detail: 'Build step failure: build step 1 failed ' }
     });
-    expect(event).toMatchObject({ ok: false, details: { status: 'FAILURE', failedStep: 'build' } });
+    expect(event).toMatchObject({ ok: false, details: { status: 'FAILURE', failedStep: 'build', error: 'Build step failure: build step 1 failed' } });
   });
 
   it.each(['QUEUED', 'WORKING'])('ignores a build that is still %s', (status) => {
