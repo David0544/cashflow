@@ -31,6 +31,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 docker run -d --name cashflow-scraper --restart unless-stopped \
   -p 127.0.0.1:8090:8080 --memory 2g \
   -v /share/cashflow-secrets/gcp-key.json:/secrets/gcp-key.json:ro \
+  -v /share/cashflow-secrets/device-trust:/trust \
   -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/gcp-key.json \
   -e GOOGLE_CLOUD_PROJECT=cashflow-517913 \
   me-west1-docker.pkg.dev/cashflow-517913/cloud-run-source-deploy/cashflow:<commit-sha>
@@ -46,6 +47,12 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
 The second line (scrape every 3 days; QNAP counts `*/3` from day 0, so days 3, 6, …, 30) is replaced by `scheduledScrape`: delete it once a "scheduled" scrape shows in the System tab history. Until then both run; the container's lock keeps them from overlapping.
 
 Scrape by hand: Scrape now / Scrape all in the Settings tab, or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
+
+**Device trust for Bank Hapoalim (ADR-017).** Hapoalim sends an SMS code to an unknown device; scrapes restore a trust saved once by hand. Run this when adding a Hapoalim login, and again when its scrapes time out "waiting for redirect" at the login (reportedly about every 30 days):
+
+1. Once only: the folder, owned by the container's user (`docker exec cashflow-scraper id -u` prints its uid): `mkdir -p /share/cashflow-secrets/device-trust && chown <uid> /share/cashflow-secrets/device-trust && chmod 700 /share/cashflow-secrets/device-trust`. The container must mount it: `docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' cashflow-scraper` lists `/trust` (a container from before ADR-017 does not: `docker rm -f cashflow-scraper && sh nas-update.sh`).
+2. `docker exec -it cashflow-scraper node dist/hapoalim-trust.js` (add the account id if there are two Hapoalim logins). It logs in, the SMS arrives, type the code at `Enter the SMS code from Hapoalim:`. It ends with `Saved the device trust to /trust/hapoalim.json`.
+3. Scrape now in the Settings tab.
 
 ## Dashboard and Functions (Firebase)
 

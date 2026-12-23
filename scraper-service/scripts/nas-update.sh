@@ -22,6 +22,7 @@ IMAGE="$REGISTRY/cashflow-517913/cloud-run-source-deploy/cashflow:$TAG"
 NAME="cashflow-scraper"                    # container name used by every docker command
 KEY="/share/cashflow-secrets/gcp-key.json" # runtime service account key, used for the
                                            # registry login and mounted into the container
+TRUST_DIR="/share/cashflow-secrets/device-trust" # bank device trust files (ADR-017)
 
 # --- Helpers ----------------------------------------------------------------
 
@@ -34,11 +35,13 @@ start_container() {
   # -p 127.0.0.1:8090:8080  reachable only from the NAS itself, on port 8090
   # --memory 2g             cap for Chromium during scrapes
   # -v ...:ro               the key, read-only, at the path the app expects
+  # -v .../device-trust     device trust files (ADR-017), written by hapoalim-trust.js
   # -e ...                  tell the Google libraries where the key and project are
   docker run -d --name "$NAME" --restart unless-stopped \
     -p 127.0.0.1:8090:8080 \
     --memory 2g \
     -v "$KEY":/secrets/gcp-key.json:ro \
+    -v "$TRUST_DIR":/trust \
     -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/gcp-key.json \
     -e GOOGLE_CLOUD_PROJECT=cashflow-517913 \
     "$1" >/dev/null
