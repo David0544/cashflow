@@ -12,7 +12,7 @@ interface Props {
   onSignOut: () => void;
 }
 
-/** Frame for a signed-in user: top bar with tabs, name and sign-out, the current tab's screen, and the build's version. */
+/** Frame for a signed-in user: top bar with the app name and build version, tabs, name and sign-out, and the current tab's screen. */
 export function Shell({ user, onSignOut }: Props) {
   const [tab, setTab] = useTab(user.role);
   // Tabs opened so far stay mounted (hidden when not shown), so they keep their data.
@@ -22,7 +22,12 @@ export function Shell({ user, onSignOut }: Props) {
   return (
     <>
       <header className="topbar">
-        <strong>Cashflow</strong>
+        <div className="brand">
+          <strong>Cashflow</strong>
+          <span className="version" title="Dashboard version: commit · build time">
+            {appVersion()}
+          </span>
+        </div>
         <nav className="tabs">
           {tabsFor(user.role).map((name) => (
             <button key={name} className={name === tab ? 'tab active' : 'tab'} onClick={() => setTab(name)}>
@@ -51,7 +56,6 @@ export function Shell({ user, onSignOut }: Props) {
           <AdminScreen currentUid={user.uid} />
         </div>
       )}
-      <footer className="version">{appVersion()}</footer>
     </>
   );
 }
