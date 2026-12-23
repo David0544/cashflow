@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { parseCategorizeSelected, parseSetCategory, parseSetAskEachTime } from './logic.js';
+import { parseCategorizeSelected, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
   it('accepts a transaction id and a known category', () => {
@@ -17,33 +17,16 @@ describe('parseSetCategory', () => {
   });
 });
 
-describe('parseSetAskEachTime', () => {
-  it('accepts a transaction id, the flag and a history choice', () => {
-    expect(parseSetAskEachTime({ transactionId: 'a', askEachTime: true, history: 'fromNow' })).toEqual({
-      transactionId: 'a',
-      askEachTime: true,
-      history: 'fromNow'
-    });
-  });
-
-  it.each([
-    ['a missing flag', { transactionId: 'a', history: 'all' }],
-    ['an unknown history choice', { transactionId: 'a', askEachTime: false, history: 'past' }],
-    ['an empty id', { transactionId: '', askEachTime: true, history: 'all' }]
-  ])('rejects %s', (_, data) => {
-    expect(() => parseSetAskEachTime(data)).toThrow(RequestError);
-  });
-});
-
 describe('parseCategorizeSelected', () => {
-  it('accepts ids and drops repeats', () => {
-    expect(parseCategorizeSelected({ transactionIds: ['a', 'b', 'a'] })).toEqual({ transactionIds: ['a', 'b'] });
+  it('accepts ids and the reset choice, and drops repeats', () => {
+    expect(parseCategorizeSelected({ transactionIds: ['a', 'b', 'a'], resetManual: true })).toEqual({ transactionIds: ['a', 'b'], resetManual: true });
   });
 
   it.each([
-    ['no ids', { transactionIds: [] }],
-    ['not a list', { transactionIds: 'a' }],
-    ['an invalid id', { transactionIds: ['a/b'] }]
+    ['no ids', { transactionIds: [], resetManual: false }],
+    ['not a list', { transactionIds: 'a', resetManual: false }],
+    ['an invalid id', { transactionIds: ['a/b'], resetManual: false }],
+    ['a missing reset choice', { transactionIds: ['a'] }]
   ])('rejects %s', (_, data) => {
     expect(() => parseCategorizeSelected(data)).toThrow(RequestError);
   });

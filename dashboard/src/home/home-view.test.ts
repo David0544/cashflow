@@ -40,7 +40,7 @@ function tx(overrides: Partial<HomeTransaction>): HomeTransaction {
 }
 
 function classified(category: 'groceries' | 'restaurants') {
-  return { category, subCategory: null, source: 'ai' as const, byName: true };
+  return { category, subCategory: null, byUser: false };
 }
 
 const account: HomeAccount = {

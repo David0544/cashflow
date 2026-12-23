@@ -1,17 +1,15 @@
 // Pure rules for the Transactions tab (ADR-013): filters, each row's category state, and
-// what the "Ask each time" checkbox asks. No Firebase or React imports; tested in Node.
-import { CATEGORIES, type Category, type CategorySource, type NameEntry } from '../../../functions/src/categorization/api.js';
-import { isAskEachTime, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
+// what "Categorize selected" asks. No Firebase or React imports; tested in Node.
+import { CATEGORIES, type Category } from '../../../functions/src/categorization/api.js';
+import { isByUser } from '../../../functions/src/categorization/names.js';
 import { CATEGORY_LABELS, type HomeTransaction } from '../home/home-view.js';
 
-export { CATEGORIES, CATEGORY_LABELS };
-export type { Category, NameMap };
+export { CATEGORIES, CATEGORY_LABELS, isByUser };
+export type { Category };
 
 const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
-export const SOURCE_LABELS: Record<CategorySource, string> = { ai: 'AI', admin: 'Admin' };
-
-/** Rows of an ask-each-time name still waiting for an admin's category. */
+/** Rows of an ask-each-time name still waiting for a category set manually. */
 export const NEEDS_CATEGORY = 'needs';
 /** Rows not categorized yet: not run yet, or the model failed on the name. */
 export const NOT_CATEGORIZED = 'none';
@@ -41,71 +39,19 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
   });
 }
 
-/** The row's name entry in the map; undefined when the name is not in it yet. */
-export function entryOf(tx: HomeTransaction, names: NameMap): NameEntry | undefined {
-  return names[normalizeName(tx.description)];
-}
-
-export const isAskEachTimeRow = (tx: HomeTransaction, names: NameMap): boolean => isAskEachTime(entryOf(tx, names));
-
-/** A category an admin set on this transaction alone, which categorizing it as new replaces. */
-const isHandSet = (tx: HomeTransaction): boolean => tx.classification?.byName === false && tx.classification.category !== null;
-
-/** What "Categorize selected" confirms: how many rows, and how many hand-set categories it replaces. */
-export function categorizeQuestion(selected: readonly HomeTransaction[]): string {
-  const handSet = selected.filter(isHandSet).length;
-  const replaced = handSet > 0 ? ` ${plural(handSet, 'category', 'categories')} you set by hand will be replaced.` : '';
-  return `Categorize ${plural(selected.length, 'transaction')} as new, from the name map (new names go to the AI)?${replaced}`;
-}
-
-/** One way to answer the "Ask each time" question, as the dialog shows it. */
-export interface HistoryOption {
-  history: 'all' | 'fromNow';
-  label: string;
-  detail: string;
-}
-
-export interface AskEachTimeQuestion {
-  title: string;
-  options: [HistoryOption, HistoryOption];
-}
-
-
 /**
- * What the checkbox asks before changing a name (ADR-013), with the counts of past
- * transactions each choice touches. Turning "ask each time" off needs the row's own
- * category: it becomes the name's; null asks the admin to choose it first.
+ * What "Categorize selected" asks before running: nothing when no selected row was set
+ * manually; otherwise whether to reset those too.
  */
-export function askEachTimeQuestion(tx: HomeTransaction, all: readonly HomeTransaction[], askEachTime: boolean): AskEachTimeQuestion | { error: string } {
-  const name = normalizeName(tx.description);
-  const sameName = all.filter((candidate) => normalizeName(candidate.description) === name);
-  if (askEachTime) {
-    const categorized = sameName.filter((candidate) => candidate.classification?.category).length;
-    return {
-      title: `Ask for a category each time for "${tx.description}"? Each new transaction with this name will wait for your category.`,
-      options: [
-        { history: 'all', label: `Clear all ${plural(sameName.length, 'past transaction')}`, detail: `${plural(categorized, 'category', 'categories')} removed; set each one again.` },
-        { history: 'fromNow', label: 'Only from now on', detail: 'Past transactions keep their category.' }
-      ]
-    };
+export function resetManualQuestion(selected: readonly HomeTransaction[]): string | undefined {
+  const manual = selected.filter(isByUser).length;
+  if (manual === 0) {
+    return undefined;
   }
-  const category = tx.classification?.category;
-  if (!category) {
-    return { error: "Choose this row's category first: it becomes the category of every transaction with this name." };
-  }
-  const handSet = sameName.filter((candidate) => candidate.classification?.category && candidate.classification.byName === false).length;
-  const needing = sameName.filter((candidate) => !candidate.classification?.category).length;
-  return {
-    title: `Stop asking for "${tx.description}"? Its category becomes ${CATEGORY_LABELS[category]} for new transactions.`,
-    options: [
-      {
-        history: 'all',
-        label: `Apply to all ${plural(sameName.length, 'past transaction')}`,
-        detail: handSet > 0 ? `Replaces ${plural(handSet, 'category', 'categories')} set by hand.` : 'None was set by hand.'
-      },
-      { history: 'fromNow', label: 'Only from now on', detail: `Categories set by hand stay; ${needing} still needing one get it.` }
-    ]
-  };
+  const which =
+    manual < selected.length ? `${manual} of the ${plural(selected.length, 'selected transaction')}` : manual === 1 ? 'The selected transaction' : `All ${manual} selected transactions`;
+  const [have, them] = manual === 1 ? ['has', 'it'] : ['have', 'them'];
+  return `${which} ${have} a category set manually. Reset ${them} too?`;
 }
 
 /** The result line after "Categorize selected". */

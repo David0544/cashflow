@@ -22,18 +22,16 @@ export const CATEGORIES = [
 
 export type Category = (typeof CATEGORIES)[number];
 
-/** Who decided: the model, or an admin (never overwritten by the model). */
-export type CategorySource = 'ai' | 'admin';
+/**
+ * What the model said about a name. An ask-each-time name (PayPal, Bit, a general store)
+ * cannot tell the category by itself: each of its transactions is set manually.
+ */
+export type NameEntry = { category: Category; subCategory: string | null } | { askEachTime: true };
 
 /**
- * What a name means. An ask-each-time name (PayPal, Bit, a general store) cannot tell the
- * category by itself: each of its transactions is categorized by an admin.
+ * `settings/merchant_categories`: normalized description → entry. One document, written
+ * only by the categorization job; not edited from the dashboard (ADR-013).
  */
-export type NameEntry =
-  | { category: Category; subCategory: string | null; source: CategorySource }
-  | { askEachTime: true; source: CategorySource };
-
-/** `settings/merchant_categories`: normalized description → entry. One document (ADR-013). */
 export interface NameMapDoc {
   names: Record<string, NameEntry>;
 }
@@ -43,42 +41,28 @@ export const NAME_MAP_DOC = 'merchant_categories';
 
 /** A transaction's category, as the dashboard shows it. */
 export interface Classification {
-  /** Null: the name is set to ask each time and no admin has set this transaction yet. */
+  /** Null: an ask-each-time name, waiting for a category set manually. */
   category: Category | null;
   subCategory: string | null;
-  source: CategorySource;
-  /** True: follows the name's entry and changes with it. False: set on this transaction alone. */
-  byName: boolean;
+  /** True: set manually on this transaction; categorizing skips it unless asked to reset it. */
+  byUser: boolean;
 }
-
-/** What turning "ask each time" on or off does to past transactions of the name (ADR-013). */
-export type HistoryChoice = 'all' | 'fromNow';
 
 export interface SetCategoryRequest {
   transactionId: string;
   category: Category;
 }
 
-export interface SetAskEachTimeRequest {
-  transactionId: string;
-  askEachTime: boolean;
-  history: HistoryChoice;
-}
-
-export interface UpdateResponse {
-  /** Transactions whose category changed. */
-  updated: number;
-}
-
 /** Most transactions one categorizeSelected call takes (a whole history fits). */
 export const MAX_SELECTED = 10_000;
 
 /**
- * Selected transactions to categorize as if new: from the map as it is now (their
- * current category is replaced), unknown names through the classifier.
+ * Selected transactions to categorize as if new, from the name map (unknown names through
+ * the classifier). Those set manually are skipped unless `resetManual`.
  */
 export interface CategorizeSelectedRequest {
   transactionIds: string[];
+  resetManual: boolean;
 }
 
 export interface CategorizeResponse {
@@ -95,6 +79,5 @@ export interface CategorizeResponse {
 
 export const CATEGORIZATION_FUNCTIONS = {
   setCategory: 'setCategory',
-  setAskEachTime: 'setAskEachTime',
   categorizeSelected: 'categorizeSelected'
 } as const;

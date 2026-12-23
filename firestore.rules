@@ -40,10 +40,5 @@ service cloud.firestore {
     match /accounts/{accountId} {
       allow read: if hasRole();
     }
-
-    // The name map (ADR-013): the Transactions tab shows each name's "Ask each time" state.
-    match /settings/merchant_categories {
-      allow read: if isAdmin();
-    }
   }
 }

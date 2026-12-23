@@ -8,13 +8,12 @@ export interface FirestoreAccountDoc extends AccountBalanceSnapshot {
 }
 
 // A transaction's category (ADR-013), written only by functions/src/categorization, whose
-// api.ts holds the same shape. category null: an ask-each-time name not yet set by an admin.
-// byName: follows the name map's entry (true) or was set on this transaction alone (false).
+// api.ts holds the same shape. category null: an ask-each-time name not yet set manually.
+// byUser: set manually on this transaction (true) or from the name map (false).
 export interface TransactionClassification {
   category: TransactionCategory | null;
   subCategory: string | null;
-  source: 'ai' | 'admin';
-  byName: boolean;
+  byUser: boolean;
 }
 
 // Stored in `transactions/{txId}` using merge writes so the classification survives re-scrapes.

@@ -1,30 +1,25 @@
-// Categorization (ADR-013): the post-scrape job that categorizes new transactions from
-// the name map (asking the classifier only about unknown names), and the admin-only
-// dropdown and "Ask each time" checkbox. names.ts decides; this module reads and writes.
+// Categorization (ADR-013): the post-scrape job and "Categorize selected", which categorize
+// transactions from the name map (asking the classifier only about unknown names), and the
+// admin-only dropdown that sets one transaction's category manually. names.ts decides;
+// this module reads and writes.
 import '../setup.js';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { RequestError } from '../admin-access.js';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
-import {
-  NAME_MAP_COLLECTION,
-  NAME_MAP_DOC,
-  type CategorizeResponse,
-  type NameMapDoc,
-  type UpdateResponse
-} from './api.js';
-import { parseCategorizeSelected, parseSetCategory, parseSetAskEachTime } from './logic.js';
+import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc } from './api.js';
+import { parseCategorizeSelected, parseSetCategory } from './logic.js';
 import {
   currentClassification,
   isAskEachTime,
+  isByUser,
+  manualClassification,
   mergeAnswers,
   planAsNew,
-  planSetCategory,
-  planSetAskEachTime,
   type NameMap,
   type NamedTransaction,
-  type NamePlan,
   type TransactionUpdate
 } from './names.js';
 
@@ -71,8 +66,8 @@ async function writeUpdates(db: Firestore, updates: readonly TransactionUpdate[]
 
 /**
  * Categorizes the picked transactions as if new: known names from the map, the rest
- * through the classifier, whose answers are saved for names still missing (an admin's
- * entry always wins). Names it fails on keep what they had, for the next run.
+ * through the classifier, whose answers are saved for names still missing. Names it
+ * fails on keep what they had, for the next run.
  */
 async function categorizeAsNew(db: Firestore, pick: (all: StoredTransaction[]) => StoredTransaction[]): Promise<CategorizeResponse> {
   const pending = pick(await readTransactions(db));
@@ -110,53 +105,32 @@ async function categorizeAsNew(db: Firestore, pick: (all: StoredTransaction[]) =
   return response;
 }
 
-/**
- * Plans an admin's change against the current map inside a transaction (so two changes
- * to the map cannot overwrite each other), saves the name's entry, then the transactions.
- */
-async function applyNamePlan(db: Firestore, makePlan: (names: NameMap, transactions: NamedTransaction[]) => NamePlan): Promise<UpdateResponse> {
-  const transactions = await readTransactions(db);
-  const plan = await db.runTransaction(async (transaction) => {
-    const names = namesOf((await transaction.get(nameMapRef(db))).data());
-    const planned = makePlan(names, transactions);
-    if (planned.entry) {
-      transaction.set(nameMapRef(db), { names: { ...names, [planned.name]: planned.entry } } satisfies NameMapDoc);
-    }
-    return planned;
-  });
-  return { updated: await writeUpdates(db, plan.updates) };
-}
-
-/** Admin-only: the row's category dropdown. */
-export const setCategory = adminCallable(async (data, callerUid): Promise<UpdateResponse> => {
+/** Admin-only: the row's dropdown sets that transaction's category manually; nothing else changes. */
+export const setCategory = adminCallable(async (data, callerUid): Promise<void> => {
   const { transactionId, category } = parseSetCategory(data);
-  const response = await applyNamePlan(getFirestore(), (names, transactions) => planSetCategory(names, transactions, transactionId, category));
-  logger.info('Category set', { transactionId, category, ...response, callerUid });
-  return response;
-});
-
-/** Admin-only: the row's "Ask each time" checkbox, with the admin's choice for past transactions. */
-export const setAskEachTime = adminCallable(async (data, callerUid): Promise<UpdateResponse> => {
-  const { transactionId, askEachTime, history } = parseSetAskEachTime(data);
-  const response = await applyNamePlan(getFirestore(), (names, transactions) =>
-    planSetAskEachTime(names, transactions, transactionId, askEachTime, history)
-  );
-  logger.info('Ask each time set', { transactionId, askEachTime, history, ...response, callerUid });
-  return response;
+  try {
+    await getFirestore().collection(TRANSACTIONS).doc(transactionId).update({ classification: manualClassification(category) });
+  } catch (error) {
+    if ((error as { code?: number }).code === NOT_FOUND) {
+      throw new RequestError('not-found', 'The transaction no longer exists.');
+    }
+    throw error;
+  }
+  logger.info('Category set manually', { transactionId, category, callerUid });
 });
 
 // A first run asks about every name (hundreds): batches of 25, four at a time.
 const JOB_OPTIONS = { timeoutSeconds: 540, memory: '512MiB' } as const;
 
 /**
- * Admin-only: the selected transactions, categorized as if new. Realigns rows that no
- * longer match the map (e.g. after a "from now on" choice); replaces categories set by
- * hand on them, which the dashboard confirms first.
+ * Admin-only: the selected transactions, categorized as if new. Those set manually are
+ * skipped, or reset to the map's category when the admin chose to.
  */
 export const categorizeSelected = adminCallable(async (data, callerUid): Promise<CategorizeResponse> => {
-  const ids = new Set(parseCategorizeSelected(data).transactionIds);
-  const response = await categorizeAsNew(getFirestore(), (all) => all.filter((tx) => ids.has(tx.id)));
-  logger.info('Selected transactions categorized', { ...response, selected: ids.size, callerUid });
+  const { transactionIds, resetManual } = parseCategorizeSelected(data);
+  const ids = new Set(transactionIds);
+  const response = await categorizeAsNew(getFirestore(), (all) => all.filter((tx) => ids.has(tx.id) && (resetManual || !isByUser(tx))));
+  logger.info('Selected transactions categorized', { ...response, selected: ids.size, resetManual, callerUid });
   return response;
 }, JOB_OPTIONS);
 

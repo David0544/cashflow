@@ -290,7 +290,7 @@ td .badge {
   margin: 0.75rem 0;
 }
 
-/* Transactions tab: rows of an ask-each-time name still waiting for an admin's category. */
+/* Transactions tab: rows of an ask-each-time name still waiting for a category set manually. */
 tr.needs-category {
   background: #fff4d6;
 }
@@ -311,11 +311,4 @@ tr.needs-category {
   padding: 1.25rem 1.5rem;
   max-width: 34rem;
   box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
-}
-
-.dialog-option {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0.6rem 0;
 }

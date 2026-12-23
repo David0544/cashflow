@@ -1,53 +1,43 @@
 import { useState } from 'react';
-import { accountLabel, accountLabels, formatAmount, formatDay, sortAccounts, type HomeTransaction } from '../../home/home-view.js';
+import { accountLabel, accountLabels, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
   EMPTY_FILTERS,
   filterTransactions,
-  isAskEachTimeRow,
-  askEachTimeQuestion,
   NEEDS_CATEGORY,
   needsCategory,
   NOT_CATEGORIZED,
-  SOURCE_LABELS,
-  categorizeQuestion,
-  type AskEachTimeQuestion,
+  resetManualQuestion,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { CategorySelect } from './CategorySelect.js';
-import { AskEachTimeDialog } from './AskEachTimeDialog.js';
+import { ResetManualDialog } from './ResetManualDialog.js';
 
 /**
  * Transactions tab (ADR-013): every transaction with its category, for admins and
- * viewers. Admins change a name's category with the dropdown, and mark names whose
- * transactions each need their own category (ask each time).
+ * viewers. Admins set a transaction's category manually with the dropdown, and
+ * categorize selected rows from the name map.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
-  const data = useTransactions(isAdmin);
-  const { range, setRange, all, transactions, accounts, names, selected, saving, running, error, message } = data;
+  const data = useTransactions();
+  const { range, setRange, all, transactions, accounts, selected, saving, running, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
-  const [asking, setAsking] = useState<{ tx: HomeTransaction; askEachTime: boolean; question: AskEachTimeQuestion }>();
+  const [question, setQuestion] = useState<string>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
   const allChecked = rows.length > 0 && rowIds.every((id) => selected.has(id));
-  const categorize = () => {
-    const chosen = (all ?? []).filter((tx) => selected.has(tx.id));
-    if (window.confirm(categorizeQuestion(chosen))) {
-      void data.categorizeSelected();
-    }
-  };
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
 
-  const flip = (tx: HomeTransaction, askEachTime: boolean) => {
-    const question = askEachTimeQuestion(tx, all ?? [], askEachTime);
-    if ('error' in question) {
-      data.showError(question.error);
+  const categorize = () => {
+    const asked = resetManualQuestion((all ?? []).filter((tx) => selected.has(tx.id)));
+    if (asked) {
+      setQuestion(asked);
     } else {
-      setAsking({ tx, askEachTime, question });
+      void data.categorizeSelected(false);
     }
   };
 
@@ -91,7 +81,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           <div className="actions start">
             <button
               disabled={running || selected.size === 0}
-              title="Categorize the checked rows as if new: from the name map as it is now; names not in it go to the AI"
+              title="Categorize the checked rows as if new, from the name map; names not in it go to the AI"
               onClick={categorize}
             >
               {running ? 'Categorizing…' : `Categorize selected (${selected.size})`}
@@ -119,13 +109,11 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
               <th>Account</th>
               <th>Category</th>
               <th>By</th>
-              {isAdmin && <th title="Each transaction with this name needs its own category">Ask each time</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((tx) => {
               const shown = tx.classification;
-              const askEachTime = isAskEachTimeRow(tx, names);
               return (
                 <tr key={tx.id} className={needsCategory(tx) ? 'needs-category' : undefined}>
                   {isAdmin && (
@@ -146,12 +134,18 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                       <span className="muted">{shown ? 'Needs category' : '—'}</span>
                     )}
                   </td>
-                  <td>{shown && <span className="badge">{SOURCE_LABELS[shown.source]}</span>}</td>
-                  {isAdmin && (
-                    <td>
-                      <input type="checkbox" checked={askEachTime} disabled={saving.has(tx.id)} onChange={() => flip(tx, !askEachTime)} />
-                    </td>
-                  )}
+                  <td>
+                    {shown &&
+                      (shown.byUser ? (
+                        <span className="badge" title="Set manually">
+                          Manual
+                        </span>
+                      ) : (
+                        <span className="badge" title="From the name map, filled by the AI">
+                          AI
+                        </span>
+                      ))}
+                  </td>
                 </tr>
               );
             })}
@@ -162,13 +156,13 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
       </p>
 
-      {asking && (
-        <AskEachTimeDialog
-          question={asking.question}
-          onCancel={() => setAsking(undefined)}
-          onChoose={(history) => {
-            setAsking(undefined);
-            void data.setAskEachTime(asking.tx.id, asking.askEachTime, history);
+      {question && (
+        <ResetManualDialog
+          question={question}
+          onCancel={() => setQuestion(undefined)}
+          onChoose={(resetManual) => {
+            setQuestion(undefined);
+            void data.categorizeSelected(resetManual);
           }}
         />
       )}

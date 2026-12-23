@@ -1,25 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
-import {
-  categorizeQuestion,
-  describeRun,
-  EMPTY_FILTERS,
-  filterTransactions,
-  isAskEachTimeRow,
-  askEachTimeQuestion,
-  NEEDS_CATEGORY,
-  NOT_CATEGORIZED
-} from './transactions-view.js';
+import { describeRun, EMPTY_FILTERS, filterTransactions, NEEDS_CATEGORY, NOT_CATEGORIZED, resetManualQuestion } from './transactions-view.js';
 
 function tx(id: string, description: string, classification?: Classification): HomeTransaction {
   return { id, description, memo: '', accountId: 'cal_1', classification } as HomeTransaction;
 }
-const byName = (category: Classification['category']): Classification => ({ category, subCategory: null, source: 'ai', byName: true });
-const own = (category: Classification['category']): Classification => ({ category, subCategory: null, source: 'admin', byName: false });
+const fromMap = (category: Classification['category']): Classification => ({ category, subCategory: null, byUser: false });
+const manual = (category: Classification['category']): Classification => ({ category, subCategory: null, byUser: true });
 
 describe('filterTransactions', () => {
-  const rows = [tx('a', 'Wolt', byName('restaurants')), tx('b', 'PayPal', own(null)), tx('c', 'New shop')];
+  const rows = [tx('a', 'Wolt', fromMap('restaurants')), tx('b', 'PayPal', fromMap(null)), tx('c', 'New shop')];
 
   it('filters by category, needing a category, and not categorized', () => {
     expect(filterTransactions(rows, { ...EMPTY_FILTERS, category: 'restaurants' }).map((t) => t.id)).toEqual(['a']);
@@ -32,49 +23,19 @@ describe('filterTransactions', () => {
   });
 });
 
-describe('isAskEachTimeRow', () => {
-  it('reads the name entry by normalized description', () => {
-    expect(isAskEachTimeRow(tx('b', ' PayPal '), { paypal: { askEachTime: true, source: 'ai' } })).toBe(true);
-    expect(isAskEachTimeRow(tx('a', 'Wolt'), { wolt: { category: 'restaurants', subCategory: null, source: 'ai' } })).toBe(false);
-    expect(isAskEachTimeRow(tx('c', 'New'), {})).toBe(false);
+describe('resetManualQuestion', () => {
+  it('asks nothing when no selected row was set manually', () => {
+    expect(resetManualQuestion([tx('a', 'x', fromMap('other')), tx('b', 'y')])).toBeUndefined();
   });
-});
 
-describe('categorizeQuestion', () => {
-  it('counts the rows and the hand-set categories that would be replaced', () => {
-    expect(categorizeQuestion([tx('a', 'x', byName('other')), tx('b', 'y', own('travel')), tx('c', 'z', own(null)), tx('d', 'w')])).toBe(
-      'Categorize 4 transactions as new, from the name map (new names go to the AI)? 1 category you set by hand will be replaced.'
+  it('counts the rows set manually', () => {
+    expect(resetManualQuestion([tx('a', 'x', manual('travel')), tx('b', 'y', fromMap('other')), tx('c', 'z')])).toBe(
+      '1 of the 3 selected transactions has a category set manually. Reset it too?'
     );
-    expect(categorizeQuestion([tx('a', 'x')])).toBe('Categorize 1 transaction as new, from the name map (new names go to the AI)?');
-  });
-});
-
-describe('askEachTimeQuestion', () => {
-  it('turning on: counts the past transactions and the categories that would be cleared', () => {
-    const all = [tx('a', 'PayPal', byName('shopping')), tx('b', 'paypal', byName('shopping')), tx('c', 'Other', byName('other'))];
-    const question = askEachTimeQuestion(all[0], all, true);
-    expect(question).toMatchObject({
-      options: [
-        { history: 'all', label: 'Clear all 2 past transactions', detail: '2 categories removed; set each one again.' },
-        { history: 'fromNow', label: 'Only from now on' }
-      ]
-    });
-  });
-
-  it('turning off: counts hand-set categories and those still needing one', () => {
-    const all = [tx('a', 'PayPal', own('subscriptions')), tx('b', 'PayPal', own('travel')), tx('c', 'PayPal', own(null))];
-    const question = askEachTimeQuestion(all[0], all, false);
-    expect(question).toMatchObject({
-      title: expect.stringContaining('Subscriptions'),
-      options: [
-        { history: 'all', label: 'Apply to all 3 past transactions', detail: 'Replaces 2 categories set by hand.' },
-        { history: 'fromNow', detail: 'Categories set by hand stay; 1 still needing one get it.' }
-      ]
-    });
-  });
-
-  it('turning off needs the row category first', () => {
-    expect(askEachTimeQuestion(tx('c', 'PayPal', own(null)), [], false)).toHaveProperty('error');
+    expect(resetManualQuestion([tx('a', 'x', manual('travel')), tx('b', 'y', manual('other'))])).toBe(
+      'All 2 selected transactions have a category set manually. Reset them too?'
+    );
+    expect(resetManualQuestion([tx('a', 'x', manual('travel'))])).toBe('The selected transaction has a category set manually. Reset it too?');
   });
 });
 
