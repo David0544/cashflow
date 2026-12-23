@@ -10,7 +10,7 @@ import { RequestError } from '../admin-access.js';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type NameMapDoc } from './api.js';
-import { parseCategorizeSelected, parseSetCategory } from './logic.js';
+import { categorizeEvent, parseCategorizeSelected, parseSetCategory, type CategorizeRun } from './logic.js';
 import {
   currentClassification,
   isAskEachTime,
@@ -65,15 +65,15 @@ async function writeUpdates(db: Firestore, updates: readonly TransactionUpdate[]
 }
 
 /**
- * Categorizes the picked transactions as if new: known names from the map, the rest
+ * Categorizes the given transactions as if new: known names from the map, the rest
  * through the classifier, whose answers are saved for names still missing. Names it
- * fails on keep what they had, for the next run.
+ * fails on keep what they had, for the next run. Also returns the classifier's errors.
  */
-async function categorizeAsNew(db: Firestore, pick: (all: StoredTransaction[]) => StoredTransaction[]): Promise<CategorizeResponse> {
-  const pending = pick(await readTransactions(db));
+async function categorizeAsNew(db: Firestore, pending: readonly StoredTransaction[]): Promise<{ response: CategorizeResponse; errors: string[] }> {
   let names = namesOf((await nameMapRef(db).get()).data());
   let plan = planAsNew(pending, names);
   const response: CategorizeResponse = { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
+  let errors: string[] = [];
 
   if (plan.unknown.size > 0) {
     // Loaded here: Genkit and the Vertex client would slow every other function's cold start.
@@ -85,7 +85,9 @@ async function categorizeAsNew(db: Firestore, pick: (all: StoredTransaction[]) =
       signedAmount: tx.signedAmount,
       currency: tx.currency
     }));
-    const { answers, failed } = await aiClassifier.classify(samples);
+    const result = await aiClassifier.classify(samples);
+    const { answers, failed } = result;
+    errors = result.errors;
     const added = await db.runTransaction(async (transaction) => {
       const merged = mergeAnswers(namesOf((await transaction.get(nameMapRef(db))).data()), answers);
       if (merged.added.length > 0) {
@@ -102,7 +104,42 @@ async function categorizeAsNew(db: Firestore, pick: (all: StoredTransaction[]) =
   }
 
   response.categorized = await writeUpdates(db, plan.updates);
-  return response;
+  return { response, errors };
+}
+
+/**
+ * Runs categorizeAsNew on the picked transactions and records the run in `system_events`
+ * for the System tab, also when it fails (then rethrows). A run after a scrape that found
+ * nothing to categorize is not recorded: most scrapes bring only known rows. A failed
+ * record is logged, never allowed to fail the run.
+ */
+async function categorizeAndRecord(
+  db: Firestore,
+  trigger: CategorizeRun['trigger'],
+  pick: (all: StoredTransaction[]) => StoredTransaction[]
+): Promise<CategorizeResponse> {
+  const startedMs = Date.now();
+  let considered = 0;
+  const record = async (run: Omit<CategorizeRun, 'trigger' | 'startedMs' | 'finishedMs' | 'considered'>) => {
+    if (trigger === 'scrape' && considered === 0 && !run.failure) {
+      return;
+    }
+    try {
+      await db.collection(SYSTEM_EVENTS_COLLECTION).add(categorizeEvent({ trigger, startedMs, finishedMs: Date.now(), considered, ...run }));
+    } catch (error) {
+      logger.error('Could not record the categorization run', { error: String(error) });
+    }
+  };
+  try {
+    const pending = pick(await readTransactions(db));
+    considered = pending.length;
+    const { response, errors } = await categorizeAsNew(db, pending);
+    await record({ response, errors });
+    return response;
+  } catch (error) {
+    await record({ errors: [], failure: error instanceof Error ? error.message : String(error) });
+    throw error;
+  }
 }
 
 /** Admin-only: the row's dropdown sets that transaction's category manually; nothing else changes. */
@@ -129,16 +166,20 @@ const JOB_OPTIONS = { timeoutSeconds: 540, memory: '512MiB' } as const;
 export const categorizeSelected = adminCallable(async (data, callerUid): Promise<CategorizeResponse> => {
   const { transactionIds, resetManual } = parseCategorizeSelected(data);
   const ids = new Set(transactionIds);
-  const response = await categorizeAsNew(getFirestore(), (all) => all.filter((tx) => ids.has(tx.id) && (resetManual || !isByUser(tx))));
+  const response = await categorizeAndRecord(getFirestore(), 'manual', (all) => all.filter((tx) => ids.has(tx.id) && (resetManual || !isByUser(tx))));
   logger.info('Selected transactions categorized', { ...response, selected: ids.size, resetManual, callerUid });
   return response;
 }, JOB_OPTIONS);
 
-/** After each scrape (the scraper's event in system_events), categorizes what it brought. */
+/**
+ * After each scrape (the scraper's event in system_events), categorizes what it brought.
+ * It also fires for the other events in the collection, its own run records included, and
+ * ignores them.
+ */
 export const categorizeAfterScrape = onDocumentCreated({ document: `${SYSTEM_EVENTS_COLLECTION}/{eventId}`, ...JOB_OPTIONS }, async (event) => {
   if (event.data?.get('kind') !== 'scrape') {
     return;
   }
-  const response = await categorizeAsNew(getFirestore(), (all) => all.filter((tx) => !tx.classification));
+  const response = await categorizeAndRecord(getFirestore(), 'scrape', (all) => all.filter((tx) => !tx.classification));
   logger.info('New transactions categorized after a scrape', { ...response, eventId: event.params.eventId });
 });

@@ -46,7 +46,7 @@ export function createAiClassifier(
       for (const output of outcome.answers) {
         answers.set(samples[Number(output.id) - 1].name, answerFrom(output));
       }
-      return { answers, failed: samples.filter(({ name }) => !answers.has(name)).map(({ name }) => name) };
+      return { answers, failed: samples.filter(({ name }) => !answers.has(name)).map(({ name }) => name), errors: outcome.errors };
     }
   };
 }

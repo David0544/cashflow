@@ -3,7 +3,7 @@
 // FirestoreSystemEventDoc in shared/src/firestore-schema.ts, which the scraper writes;
 // functions cannot import the shared package, so keep both in step.
 
-export type SystemEventKind = 'build' | 'container_start' | 'scrape';
+export type SystemEventKind = 'build' | 'container_start' | 'scrape' | 'categorize';
 
 export interface BuildEventDetails {
   buildId: string;
@@ -46,6 +46,25 @@ export interface ScrapeEventDetails {
   trigger?: 'http' | 'schedule' | 'manual';
 }
 
+/** A categorization run (ADR-013), written by the categorization functions when it ends. */
+export interface CategorizeEventDetails {
+  /** `manual`: "Categorize selected"; `scrape`: the job after a scrape. */
+  trigger: 'manual' | 'scrape';
+  /** Transactions the run looked at: the selection (less rows set manually, unless reset) or the uncategorized ones. */
+  considered: number;
+  /** Transactions whose category it wrote. */
+  categorized: number;
+  /** The classifier used; null when every name was already in the map. */
+  model: string | null;
+  newNames: number;
+  askEachTimeNames: number;
+  /** Names the model failed on or skipped; their transactions wait for the next run. */
+  failedNames: number;
+  /** The first batch error, or why the whole run failed; null when none. */
+  error: string | null;
+  durationMs: number;
+}
+
 interface SystemEventBase {
   atIso: string;
   imageVersion: string | null;
@@ -56,7 +75,8 @@ interface SystemEventBase {
 export type SystemEventDoc =
   | (SystemEventBase & { kind: 'build'; details: BuildEventDetails })
   | (SystemEventBase & { kind: 'container_start'; details: Record<string, never> })
-  | (SystemEventBase & { kind: 'scrape'; details: ScrapeEventDetails });
+  | (SystemEventBase & { kind: 'scrape'; details: ScrapeEventDetails })
+  | (SystemEventBase & { kind: 'categorize'; details: CategorizeEventDetails });
 
 /** An event as the dashboard receives it: the stored fields plus the document id. */
 export type SystemEvent = SystemEventDoc & { id: string };

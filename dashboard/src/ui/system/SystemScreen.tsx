@@ -21,6 +21,7 @@ import { formatDateTime } from '../../format.js';
 export function SystemScreen() {
   const { events, status, hasMore, error, pending, loadMore } = useSystemEvents();
   const [filter, setFilter] = useState<EventFilter>('all');
+  const [errorsOnly, setErrorsOnly] = useState(false);
   // Read at each render: every snapshot re-renders, so a release that stops reporting
   // shows as unknown at the latest on the next change or reload.
   const now = new Date();
@@ -47,6 +48,10 @@ export function SystemScreen() {
             {label}
           </button>
         ))}
+        <label className="check">
+          <input type="checkbox" checked={errorsOnly} onChange={(event) => setErrorsOnly(event.target.checked)} />
+          Errors only
+        </label>
       </div>
 
       {events && (
@@ -61,7 +66,7 @@ export function SystemScreen() {
               </tr>
             </thead>
             <tbody>
-              {filterEvents(events, filter).map((event) => {
+              {filterEvents(events, filter, errorsOnly, now).map((event) => {
                 const state = eventState(event, now);
                 const badge = STATE_BADGES[state];
                 return (

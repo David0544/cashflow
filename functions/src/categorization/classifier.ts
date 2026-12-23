@@ -17,6 +17,8 @@ export interface ClassifyResult {
   answers: Map<string, NameAnswer>;
   /** Names with no answer (failed or skipped); retried on the next run. */
   failed: string[];
+  /** One message per failed call, for the run's record; empty when none failed. */
+  errors: string[];
 }
 
 export interface NameClassifier {

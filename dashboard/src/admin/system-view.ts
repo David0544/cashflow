@@ -1,7 +1,7 @@
 // Pure display rules for the System tab's history. No Firebase or React imports;
 // tested in Node.
-import type { BuildEventDetails, ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
-import { formatDateTime, formatDuration } from '../format.js';
+import type { BuildEventDetails, CategorizeEventDetails, ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
+import { formatDateTime, formatDuration, plural } from '../format.js';
 
 /** Show a warning when the last successful scrape is older than this. The cron runs every 3 days (sometimes 4). */
 export const SCRAPE_WARNING_DAYS = 5;
@@ -42,18 +42,26 @@ export const EVENT_FILTERS: { filter: EventFilter; label: string }[] = [
   { filter: 'all', label: 'All' },
   { filter: 'build', label: 'Releases' },
   { filter: 'container_start', label: 'Starts' },
-  { filter: 'scrape', label: 'Scrapes' }
+  { filter: 'scrape', label: 'Scrapes' },
+  { filter: 'categorize', label: 'Categorize' }
 ];
 
 /** Name shown for each kind of event. A `build` is a release: tests, image and deploy (ADR-014). */
 export const KIND_LABELS: Record<SystemEventKind, string> = {
   build: 'Release',
   container_start: 'Started',
-  scrape: 'Scrape'
+  scrape: 'Scrape',
+  categorize: 'Categorize'
 };
 
-export function filterEvents(events: readonly SystemEvent[], filter: EventFilter): SystemEvent[] {
-  return filter === 'all' ? [...events] : events.filter((event) => event.kind === filter);
+// States that count as errors: failed, and releases that never reported a result.
+const ERROR_STATES = new Set<EventState>(['failed', 'unknown']);
+
+/** Events of one kind (or all), and with `errorsOnly` only those that failed. */
+export function filterEvents(events: readonly SystemEvent[], filter: EventFilter, errorsOnly = false, now = new Date()): SystemEvent[] {
+  return events.filter(
+    (event) => (filter === 'all' || event.kind === filter) && (!errorsOnly || ERROR_STATES.has(eventState(event, now)))
+  );
 }
 
 /** The first 7 characters of a commit, as GitHub shows them; "—" when unknown. */
@@ -77,7 +85,27 @@ export function describeEvent(event: SystemEvent, now: Date): string {
       return 'Scraper container started on the NAS';
     case 'scrape':
       return describeScrape(event.details) + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
+    case 'categorize':
+      return `${describeCategorize(event.ok, event.details)} · ${event.details.trigger === 'manual' ? 'manual' : 'after scrape'}`;
   }
+}
+
+/** e.g. "40 checked, 38 categorized · 12 new names from gemini-… · 3 names failed: Timed out after 90s · 1m 52s". */
+function describeCategorize(ok: boolean, details: CategorizeEventDetails): string {
+  const { considered, categorized, model, newNames, askEachTimeNames, failedNames, error, durationMs } = details;
+  if (!ok && failedNames === 0) {
+    // No name failed, so the run itself did.
+    return `Failed: ${error ?? 'unknown error'} · ${formatDuration(durationMs)}`;
+  }
+  const parts = [`${considered} checked, ${categorized} categorized`];
+  if (model) {
+    parts.push(`${plural(newNames, 'new name')} from ${model}${askEachTimeNames > 0 ? ` (${askEachTimeNames} ask each time)` : ''}`);
+  }
+  if (failedNames > 0) {
+    parts.push(`${plural(failedNames, 'name')} failed${error ? `: ${error}` : ''}`);
+  }
+  parts.push(formatDuration(durationMs));
+  return parts.join(' · ');
 }
 
 // What each pipeline step did (cloudbuild.yaml): when it passed, and when it failed.

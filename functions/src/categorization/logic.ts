@@ -1,7 +1,8 @@
-// Pure request parsing for the categorization functions. No Firebase imports; tested in
-// logic.test.ts.
+// Pure request parsing and run records for the categorization functions. No Firebase
+// imports; tested in logic.test.ts.
 import { RequestError } from '../admin-access.js';
-import { CATEGORIES, MAX_SELECTED, type Category, type CategorizeSelectedRequest, type SetCategoryRequest } from './api.js';
+import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
+import { CATEGORIES, MAX_SELECTED, type Category, type CategorizeResponse, type CategorizeSelectedRequest, type SetCategoryRequest } from './api.js';
 
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
@@ -40,4 +41,39 @@ export function parseCategorizeSelected(data: unknown): CategorizeSelectedReques
     invalid('resetManual must be true or false.');
   }
   return { transactionIds: [...new Set(ids)], resetManual };
+}
+
+export interface CategorizeRun {
+  trigger: CategorizeEventDetails['trigger'];
+  startedMs: number;
+  finishedMs: number;
+  considered: number;
+  /** Absent when the run failed as a whole. */
+  response?: CategorizeResponse;
+  /** One message per failed classifier call. */
+  errors: readonly string[];
+  /** Why the run failed as a whole (it threw); absent when it finished. */
+  failure?: string;
+}
+
+/**
+ * The `system_events` record of a categorization run, for the System tab. It passed when
+ * it finished and every name got an answer; failed names wait for the next run.
+ */
+export function categorizeEvent(run: CategorizeRun): SystemEventDoc {
+  const response = run.response ?? { model: null, categorized: 0, newNames: 0, askEachTimeNames: 0, failedNames: 0 };
+  return {
+    kind: 'categorize',
+    atIso: new Date(run.finishedMs).toISOString(),
+    // The functions are not built from a known commit the way the scraper image is.
+    imageVersion: null,
+    ok: run.failure === undefined && response.failedNames === 0,
+    details: {
+      trigger: run.trigger,
+      considered: run.considered,
+      ...response,
+      error: run.failure ?? run.errors[0] ?? null,
+      durationMs: run.finishedMs - run.startedMs
+    }
+  };
 }

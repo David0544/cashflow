@@ -33,10 +33,10 @@ export interface FirestoreScrapeStateDoc {
   lastStartDateIso: string;
 }
 
-// Stored in `system_events/{autoId}`: one history of builds, scraper container starts and
-// scrape runs, shown in the dashboard's Admin tab. Kept forever (a few hundred a year).
+// Stored in `system_events/{autoId}`: one history of builds, scraper container starts,
+// scrape runs and categorization runs, shown in the dashboard's System tab. Kept forever (a few hundred a year).
 // The functions keep a copy of these shapes in functions/src/system/api.ts.
-export type SystemEventKind = 'build' | 'container_start' | 'scrape';
+export type SystemEventKind = 'build' | 'container_start' | 'scrape' | 'categorize';
 
 interface SystemEventBase {
   // When it happened: a build's or scrape's finish time (a running build's start time), a container's start time.
@@ -83,6 +83,25 @@ export interface ScrapeEventDetails {
   trigger?: ScrapeTrigger;
 }
 
+// A categorization run, written by the functions (functions/src/system/api.ts) when it ends.
+export interface CategorizeEventDetails {
+  // `manual`: "Categorize selected"; `scrape`: the job after a scrape.
+  trigger: 'manual' | 'scrape';
+  // Transactions the run looked at: the selection (less rows set manually, unless reset) or the uncategorized ones.
+  considered: number;
+  // Transactions whose category it wrote.
+  categorized: number;
+  // The classifier used; null when every name was already in the map.
+  model: string | null;
+  newNames: number;
+  askEachTimeNames: number;
+  // Names the model failed on or skipped; their transactions wait for the next run.
+  failedNames: number;
+  // The first batch error, or why the whole run failed; null when none.
+  error: string | null;
+  durationMs: number;
+}
+
 // `http`: the NAS cron calling POST /run-scrape. `schedule` and `manual`: a command.
 export type ScrapeTrigger = 'http' | 'schedule' | 'manual';
 
@@ -117,4 +136,5 @@ export interface FirestoreScrapeCommandDoc {
 export type FirestoreSystemEventDoc =
   | (SystemEventBase & { kind: 'build'; details: BuildEventDetails })
   | (SystemEventBase & { kind: 'container_start'; details: Record<string, never> })
-  | (SystemEventBase & { kind: 'scrape'; details: ScrapeEventDetails });
+  | (SystemEventBase & { kind: 'scrape'; details: ScrapeEventDetails })
+  | (SystemEventBase & { kind: 'categorize'; details: CategorizeEventDetails });

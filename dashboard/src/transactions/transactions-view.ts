@@ -2,12 +2,12 @@
 // what "Categorize selected" asks. No Firebase or React imports; tested in Node.
 import { CATEGORIES, type Category } from '../../../functions/src/categorization/api.js';
 import { isByUser } from '../../../functions/src/categorization/names.js';
+import { plural } from '../format.js';
 import { CATEGORY_LABELS, type HomeTransaction } from '../home/home-view.js';
 
 export { CATEGORIES, CATEGORY_LABELS, isByUser };
 export type { Category };
 
-const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
 /** Rows of an ask-each-time name still waiting for a category set manually. */
 export const NEEDS_CATEGORY = 'needs';

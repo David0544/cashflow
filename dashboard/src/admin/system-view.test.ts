@@ -62,10 +62,38 @@ describe('eventState', () => {
   });
 });
 
+const categorize: SystemEvent = {
+  id: 'c1',
+  kind: 'categorize',
+  atIso: '2026-12-21T04:04:00.000Z',
+  imageVersion: null,
+  ok: true,
+  details: {
+    trigger: 'scrape',
+    considered: 40,
+    categorized: 38,
+    model: 'gemini',
+    newNames: 12,
+    askEachTimeNames: 3,
+    failedNames: 0,
+    error: null,
+    durationMs: 112_000
+  }
+};
+
 describe('filterEvents', () => {
   it('keeps all, or one kind', () => {
     expect(filterEvents([build, start, scrape], 'all')).toHaveLength(3);
     expect(filterEvents([build, start, scrape], 'scrape')).toEqual([scrape]);
+    expect(filterEvents([build, categorize, scrape], 'categorize')).toEqual([categorize]);
+  });
+
+  it('keeps only failed events, and releases with no result, when asked', () => {
+    const failedScrape: SystemEvent = { ...scrape, id: 'r2', ok: false };
+    const stuck: SystemEvent = { ...running, id: 'build-b3', atIso: '2026-12-21T11:00:00.000Z' };
+    const events = [build, running, stuck, scrape, failedScrape];
+    expect(filterEvents(events, 'all', true, now)).toEqual([stuck, failedScrape]);
+    expect(filterEvents(events, 'scrape', true, now)).toEqual([failedScrape]);
   });
 });
 
@@ -124,6 +152,26 @@ describe('describeEvent', () => {
     expect(describeEvent({ ...running, atIso: '2026-12-21T11:00:00.000Z' }, now)).toBe(
       'Still working after 30 minutes; no result received, see the log'
     );
+  });
+
+  it('describes a categorization run', () => {
+    expect(describeEvent(categorize, now)).toBe('40 checked, 38 categorized · 12 new names from gemini (3 ask each time) · 1m 52s · after scrape');
+  });
+
+  it('shows the names a categorization run failed on, and why', () => {
+    const failed: SystemEvent = {
+      ...categorize,
+      ok: false,
+      details: { ...categorize.details, trigger: 'manual', failedNames: 1, askEachTimeNames: 0, error: 'Timed out after 90s' }
+    };
+    expect(describeEvent(failed, now)).toBe('40 checked, 38 categorized · 12 new names from gemini · 1 name failed: Timed out after 90s · 1m 52s · manual');
+  });
+
+  it('describes a categorization run with no AI call, or one that failed as a whole', () => {
+    const known: SystemEvent = { ...categorize, details: { ...categorize.details, model: null, newNames: 0, askEachTimeNames: 0 } };
+    expect(describeEvent(known, now)).toBe('40 checked, 38 categorized · 1m 52s · after scrape');
+    const broken: SystemEvent = { ...categorize, ok: false, details: { ...categorize.details, error: 'Firestore unavailable' } };
+    expect(describeEvent(broken, now)).toBe('Failed: Firestore unavailable · 1m 52s · after scrape');
   });
 
   it('describes a container start', () => {

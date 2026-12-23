@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { parseCategorizeSelected, parseSetCategory } from './logic.js';
+import { categorizeEvent, parseCategorizeSelected, parseSetCategory } from './logic.js';
 
 describe('parseSetCategory', () => {
   it('accepts a transaction id and a known category', () => {
@@ -29,5 +29,49 @@ describe('parseCategorizeSelected', () => {
     ['a missing reset choice', { transactionIds: ['a'] }]
   ])('rejects %s', (_, data) => {
     expect(() => parseCategorizeSelected(data)).toThrow(RequestError);
+  });
+});
+
+describe('categorizeEvent', () => {
+  const run = {
+    trigger: 'manual' as const,
+    startedMs: Date.parse('2026-12-23T10:00:00.000Z'),
+    finishedMs: Date.parse('2026-12-23T10:01:52.000Z'),
+    considered: 40,
+    response: { model: 'gemini', categorized: 38, newNames: 12, askEachTimeNames: 3, failedNames: 0 },
+    errors: []
+  };
+
+  it('records a run where every name got an answer', () => {
+    expect(categorizeEvent(run)).toEqual({
+      kind: 'categorize',
+      atIso: '2026-12-23T10:01:52.000Z',
+      imageVersion: null,
+      ok: true,
+      details: {
+        trigger: 'manual',
+        considered: 40,
+        model: 'gemini',
+        categorized: 38,
+        newNames: 12,
+        askEachTimeNames: 3,
+        failedNames: 0,
+        error: null,
+        durationMs: 112_000
+      }
+    });
+  });
+
+  it('fails a run with failed names, keeping the first error', () => {
+    const event = categorizeEvent({ ...run, response: { ...run.response, failedNames: 25 }, errors: ['Timed out after 90s', 'quota exceeded'] });
+    expect(event).toMatchObject({ ok: false, details: { failedNames: 25, error: 'Timed out after 90s' } });
+  });
+
+  it('records a run that failed as a whole', () => {
+    const event = categorizeEvent({ ...run, trigger: 'scrape', response: undefined, failure: 'Firestore unavailable' });
+    expect(event).toMatchObject({
+      ok: false,
+      details: { trigger: 'scrape', categorized: 0, model: null, failedNames: 0, error: 'Firestore unavailable' }
+    });
   });
 });

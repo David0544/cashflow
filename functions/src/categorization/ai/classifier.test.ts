@@ -32,6 +32,7 @@ describe('createAiClassifier', () => {
     ]);
     expect([...result.answers]).toEqual([['paypal', { askEachTime: true }]]);
     expect(result.failed).toEqual(['wolt']);
+    expect(result.errors).toEqual([]);
     expect(classifier.model).toBe('fake');
   });
 });

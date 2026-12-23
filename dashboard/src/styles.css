@@ -188,8 +188,18 @@ section {
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.25rem;
   margin-top: 0.75rem;
+}
+
+/* A checkbox among the filter buttons, set apart from them. */
+.filters .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.75rem;
 }
 
 .warning {
