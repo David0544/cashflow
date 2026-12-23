@@ -8,7 +8,10 @@ import {
   type Category,
   type CategoryDef,
   type Classification,
-  type EditCategoriesRequest
+  type EditCategoriesRequest,
+  MAX_CATEGORY_DESCRIPTION,
+  MAX_CATEGORY_LABEL,
+  MAX_SUB_CATEGORY_LABEL
 } from './api.js';
 import type { NameMap } from './names.js';
 import type { RuleEdit } from './rules.js';
@@ -105,9 +108,18 @@ const subCategoryText = (value: unknown, what: string): string => {
   return value;
 };
 
+/** Trimmed text of 1 to `max` characters, spacing collapsed. */
+const labelText = (value: unknown, what: string, max: number): string => {
+  const text = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (text === '' || text.length > max) {
+    invalid(`${what} is 1 to ${max} characters.`);
+  }
+  return text;
+};
+
 /** Validates an editCategories request's shape; whether its sub-categories exist is checked against the list. */
 export function parseEditCategories(data: unknown): EditCategoriesRequest {
-  const { action, category, from, to, subCategory } = (data ?? {}) as Record<string, unknown>;
+  const { action, category, from, to, subCategory, label, description } = (data ?? {}) as Record<string, unknown>;
   if (!isCategory(category)) {
     invalid('Unknown category.');
   }
@@ -122,6 +134,25 @@ export function parseEditCategories(data: unknown): EditCategoriesRequest {
   if (action === 'removeSubCategory') {
     return { action, category, subCategory: subCategoryText(subCategory, 'The sub-category to remove') };
   }
+  if (action === 'addSubCategory') {
+    return { action, category, label: labelText(label, 'A sub-category name', MAX_SUB_CATEGORY_LABEL) };
+  }
+  if (action === 'renameSubCategory') {
+    return {
+      action,
+      category,
+      subCategory: subCategoryText(subCategory, 'The sub-category to rename'),
+      label: labelText(label, 'A sub-category name', MAX_SUB_CATEGORY_LABEL)
+    };
+  }
+  if (action === 'updateCategory') {
+    return {
+      action,
+      category,
+      label: labelText(label, 'A category name', MAX_CATEGORY_LABEL),
+      description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION)
+    };
+  }
   invalid('Unknown action.');
 }
 
@@ -130,15 +161,67 @@ export function parseEditCategories(data: unknown): EditCategoriesRequest {
  * the list can change while the dialog is open). Refuses one the category does not list.
  */
 export function withListedSubCategories(categories: readonly CategoryDef[], edits: readonly RuleEdit[]): RuleEdit[] {
-  return edits.map((edit) => {
-    if (!('category' in edit.change)) {
-      return edit;
+  return edits.map((edit) =>
+    'category' in edit.change
+      ? { ...edit, change: { ...edit.change, subCategory: listedSubCategory(categories, edit.change.category, edit.change.subCategory) } }
+      : edit
+  );
+}
+
+/** A value as the category's listed sub-category id (or none); refuses one the category does not list. */
+export function listedSubCategory(categories: readonly CategoryDef[], category: Category, value: string | null): string | null {
+  const subCategory = resolveSubCategory(categories, category, value);
+  if (subCategory === undefined) {
+    invalid(`"${value}" is not a sub-category of ${category}. Pick one from the list.`);
+  }
+  return subCategory;
+}
+
+type ListEdit = Extract<EditCategoriesRequest, { action: 'addSubCategory' | 'renameSubCategory' | 'updateCategory' }>;
+
+/**
+ * The list after adding a sub-category, renaming one, or updating a category's label and
+ * description. Labels stay unique (ignoring case and spacing) among a category's
+ * sub-categories and among the categories. A new sub-category's id is its label, made
+ * unique against the ids in use (a renamed one keeps its old text as id).
+ */
+export function applyListEdit(doc: CategoriesDoc, request: ListEdit): CategoriesDoc {
+  const target = doc.categories.find((candidate) => candidate.id === request.category);
+  if (!target) {
+    throw new RequestError('not-found', `${request.category} is not in the list.`);
+  }
+  const replace = (next: CategoryDef): CategoriesDoc => ({
+    categories: doc.categories.map((candidate) => (candidate === target ? next : candidate))
+  });
+  const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
+  const subNamed = (label: string, except?: string) =>
+    target.subCategories.some((sub) => sub.id !== except && loose(sub.label) === loose(label));
+
+  if (request.action === 'updateCategory') {
+    if (doc.categories.some((other) => other !== target && loose(other.label) === loose(request.label))) {
+      throw new RequestError('already-exists', `A category is already named "${request.label}".`);
     }
-    const subCategory = resolveSubCategory(categories, edit.change.category, edit.change.subCategory);
-    if (subCategory === undefined) {
-      invalid(`"${edit.change.subCategory}" is not a sub-category of ${edit.change.category}. Pick one from the list.`);
+    return replace({ ...target, label: request.label, description: request.description });
+  }
+  if (request.action === 'addSubCategory') {
+    if (subNamed(request.label)) {
+      throw new RequestError('already-exists', `${target.label} already has "${request.label}".`);
     }
-    return { ...edit, change: { ...edit.change, subCategory } };
+    let id = request.label;
+    for (let n = 2; target.subCategories.some((sub) => sub.id === id); n += 1) {
+      id = `${request.label} (${n})`;
+    }
+    return replace({ ...target, subCategories: [...target.subCategories, { id, label: request.label }].sort(byLabel) });
+  }
+  if (!target.subCategories.some((sub) => sub.id === request.subCategory)) {
+    throw new RequestError('not-found', `"${request.subCategory}" is not in ${target.label}.`);
+  }
+  if (subNamed(request.label, request.subCategory)) {
+    throw new RequestError('already-exists', `${target.label} already has "${request.label}".`);
+  }
+  return replace({
+    ...target,
+    subCategories: target.subCategories.map((sub) => (sub.id === request.subCategory ? { ...sub, label: request.label } : sub)).sort(byLabel)
   });
 }
 

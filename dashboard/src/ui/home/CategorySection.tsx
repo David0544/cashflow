@@ -1,4 +1,5 @@
 import { categoryLabel, formatMoney, spendingByCategory, type HomeTransaction } from '../../home/home-view.js';
+import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 
 interface Props {
   transactions: HomeTransaction[];
@@ -7,6 +8,7 @@ interface Props {
 /** Money out per category with a bar for its share of ILS spending. */
 export function CategorySection({ transactions }: Props) {
   const rows = spendingByCategory(transactions);
+  const { categories } = useCategoryList();
 
   return (
     <section>
@@ -19,7 +21,7 @@ export function CategorySection({ transactions }: Props) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.category}>
-                  <td>{categoryLabel(row.category)}</td>
+                  <td>{categoryLabel(row.category, categories)}</td>
                   <td className="bar-cell">
                     <div className="bar" style={{ width: `${Math.round(row.share * 100)}%` }} />
                   </td>

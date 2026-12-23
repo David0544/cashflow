@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Category, EditCategoriesRequest } from '../../../../functions/src/categorization/api.js';
+import { MAX_SUB_CATEGORY_LABEL, type Category, type EditCategoriesRequest } from '../../../../functions/src/categorization/api.js';
 import { plural } from '../../format.js';
 import type { CategoryRow, SubCategoryRow } from '../../transactions/categories-view.js';
 
@@ -14,13 +14,14 @@ interface Props {
 const NONE = '';
 
 /**
- * A sub-category of the categories table (ADR-016): what uses it, "Move to" another of its
- * category (or none), which re-assigns its rules and transactions, and Remove, offered only
- * once nothing uses it. A click outside closes it.
+ * A sub-category of the categories table (ADR-016): rename it (its id stays, so nothing
+ * stored changes), "Move to" another of its category (or none), which re-assigns its rules
+ * and transactions, and Remove, offered only once nothing uses it. A click outside closes it.
  */
 export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
   const targets = category.subCategories.filter((other) => other.listed && other.id !== sub.id);
   const [target, setTarget] = useState(targets[0]?.id ?? NONE);
+  const [label, setLabel] = useState(sub.label);
   const used = sub.rules > 0 || sub.transactions > 0;
   const id = category.id as Category;
   const act = (request: EditCategoriesRequest) => {
@@ -38,6 +39,23 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
           Used by {plural(sub.rules, 'rule')} and {plural(sub.transactions, 'transaction')}.
           {!sub.listed && ' Not in the list: move its rules and transactions to a listed one.'}
         </p>
+        {sub.listed && (
+          <form
+            className="form-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              act({ action: 'renameSubCategory', category: id, subCategory: sub.id, label });
+            }}
+          >
+            <label className="field">
+              Name
+              <input value={label} maxLength={MAX_SUB_CATEGORY_LABEL} onChange={(event) => setLabel(event.target.value)} />
+            </label>
+            <button type="submit" disabled={!label.trim() || label.trim() === sub.label}>
+              Rename
+            </button>
+          </form>
+        )}
         {used && (
           <div className="form-row">
             <label className="field">

@@ -70,9 +70,11 @@ describe('describeEditCategories', () => {
     expect(describeEditCategories({ action: 'moveSubCategory', category: 'restaurants', from: 'Pizza', to: null }, counts)).toBe(
       '1 rule and 5 transactions moved from "Pizza" to no sub-category.'
     );
-    expect(describeEditCategories({ action: 'removeSubCategory', category: 'restaurants', subCategory: 'Pizza' }, { rules: 0, transactions: 0 })).toBe(
-      '"Pizza" removed.'
-    );
+    const none = { rules: 0, transactions: 0 };
+    expect(describeEditCategories({ action: 'removeSubCategory', category: 'restaurants', subCategory: 'Pizza' }, none)).toBe('"Pizza" removed.');
+    expect(describeEditCategories({ action: 'addSubCategory', category: 'restaurants', label: 'Bar' }, none)).toBe('"Bar" added.');
+    expect(describeEditCategories({ action: 'renameSubCategory', category: 'restaurants', subCategory: 'Cafe', label: 'Coffee' }, none)).toBe('Renamed to "Coffee".');
+    expect(describeEditCategories({ action: 'updateCategory', category: 'restaurants', label: 'Eating out', description: 'd' }, none)).toBe('Eating out saved.');
   });
 });
 

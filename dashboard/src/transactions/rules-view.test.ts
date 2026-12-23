@@ -98,11 +98,18 @@ describe('mapLines', () => {
 });
 
 describe('describeRule', () => {
-  it('shows a category with its subcategory, ask each time, or not in map', () => {
-    expect(describeRule(names.wolt)).toBe('Restaurants · Delivery');
-    expect(describeRule({ category: 'groceries', subCategory: null })).toBe('Groceries');
-    expect(describeRule(names.paypal)).toBe('Ask each time');
-    expect(describeRule(undefined)).toBe('Not in map');
+  const categories = [
+    { id: 'restaurants' as const, label: 'Eating out', description: 'd', subCategories: [{ id: 'Delivery', label: 'Food delivery' }] }
+  ];
+
+  it('shows a category with its sub-category, by their labels in the list', () => {
+    expect(describeRule(names.wolt, categories)).toBe('Eating out · Food delivery');
+  });
+
+  it('falls back to the built-in label, and shows ask each time or not in map', () => {
+    expect(describeRule({ category: 'groceries', subCategory: null }, categories)).toBe('Groceries');
+    expect(describeRule(names.paypal, categories)).toBe('Ask each time');
+    expect(describeRule(undefined, categories)).toBe('Not in map');
   });
 });
 

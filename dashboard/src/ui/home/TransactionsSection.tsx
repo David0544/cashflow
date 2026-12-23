@@ -1,4 +1,5 @@
 import { categoryLabel, formatAmount, formatDay, UNCATEGORIZED, type HomeTransaction } from '../../home/home-view.js';
+import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 
 interface Props {
   title: string;
@@ -8,6 +9,7 @@ interface Props {
 
 /** One direction's transactions (income or outgoing), newest first. */
 export function TransactionsSection({ title, transactions, labelOf }: Props) {
+  const { categories } = useCategoryList();
   return (
     <section>
       <h2>
@@ -36,7 +38,7 @@ export function TransactionsSection({ title, transactions, labelOf }: Props) {
                     {tx.status === 'pending' && <span className="badge invited">pending</span>}
                     {tx.memo && <div className="muted small">{tx.memo}</div>}
                   </td>
-                  <td>{categoryLabel(tx.classification?.category ?? UNCATEGORIZED)}</td>
+                  <td>{categoryLabel(tx.classification?.category ?? UNCATEGORIZED, categories)}</td>
                   <td className="muted">{labelOf(tx.accountId)}</td>
                   <td className="amount">{formatAmount(Math.abs(tx.signedAmount), tx.chargedCurrency)}</td>
                 </tr>

@@ -7,8 +7,14 @@ describe('parseSetCategory', () => {
   it('accepts selected ids and a known category, and drops repeats', () => {
     expect(parseSetCategory({ transactionIds: ['cal_1_abc', 'b', 'b'], category: 'groceries' })).toEqual({
       transactionIds: ['cal_1_abc', 'b'],
-      category: 'groceries'
+      category: 'groceries',
+      subCategory: null
     });
+  });
+
+  it('takes a sub-category, an empty one as none', () => {
+    expect(parseSetCategory({ transactionIds: ['a'], category: 'groceries', subCategory: 'Bakery' }).subCategory).toBe('Bakery');
+    expect(parseSetCategory({ transactionIds: ['a'], category: 'groceries', subCategory: ' ' }).subCategory).toBeNull();
   });
 
   it.each([
@@ -16,7 +22,8 @@ describe('parseSetCategory', () => {
     ['no ids', { transactionIds: [], category: 'groceries' }],
     ['an id with a slash', { transactionIds: ['a/b'], category: 'groceries' }],
     ['an unknown category', { transactionIds: ['a'], category: 'food' }],
-    ['no category', { transactionIds: ['a'], category: null }]
+    ['no category', { transactionIds: ['a'], category: null }],
+    ['a sub-category that is not text', { transactionIds: ['a'], category: 'groceries', subCategory: 5 }]
   ])('rejects %s', (_, data) => {
     expect(() => parseSetCategory(data)).toThrow(RequestError);
   });

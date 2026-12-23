@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { accountLabel, accountLabels, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
+import { accountLabel, accountLabels, categoryLabel, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
   CATEGORIES,
-  CATEGORY_LABELS,
   EMPTY_FILTERS,
   filterTransactions,
   NEEDS_CATEGORY,
@@ -15,7 +14,7 @@ import {
 } from '../../transactions/transactions-view.js';
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
 import { ruleLines } from '../../transactions/rules-view.js';
-import { useCategories } from '../../transactions/useCategories.js';
+import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { useRowSelection } from '../useRowSelection.js';
@@ -33,7 +32,7 @@ import { SelectionActions } from './SelectionActions.js';
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions();
-  const { categories } = useCategories();
+  const { categories } = useCategoryList();
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [question, setQuestion] = useState<string>();
@@ -86,9 +85,9 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
             <option value="">All</option>
             <option value={NEEDS_CATEGORY}>Needs category</option>
             <option value={NOT_CATEGORIZED}>Not categorized</option>
-            {CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {CATEGORY_LABELS[category]}
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label}
               </option>
             ))}
           </select>
@@ -116,7 +115,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           selectedCount={selected.size}
           shownCount={rows.length}
           busy={busy}
-          onSetCategory={(category) => void data.setCategory(category)}
+          onSetCategory={(category, subCategory) => void data.setCategory(category, subCategory)}
           onCategorize={categorize}
           onEditRules={() => void data.openRules()}
           onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
@@ -159,7 +158,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                   <td className="tx-category">
                     {shown?.category ? (
                       <>
-                        {CATEGORY_LABELS[shown.category]}
+                        {categoryLabel(shown.category, categories)}
                         {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
                       </>
                     ) : (

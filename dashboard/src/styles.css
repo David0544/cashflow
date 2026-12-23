@@ -62,7 +62,8 @@ button.danger {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
   padding: 0.45rem 0.6rem;
   border: 1px solid #c9ced6;
@@ -275,6 +276,16 @@ button.link {
   gap: 0.2rem;
   font-size: 0.85rem;
   color: #656d76;
+}
+
+/* A field on its own line in a dialog, e.g. a category's description. */
+.dialog > .field {
+  margin-bottom: 0.75rem;
+}
+
+textarea {
+  resize: vertical;
+  color: #1f2328;
 }
 
 .scrape {

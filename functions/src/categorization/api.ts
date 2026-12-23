@@ -109,6 +109,8 @@ export interface Classification {
 export interface SetCategoryRequest {
   transactionIds: string[];
   category: Category;
+  /** A listed sub-category of the category (ADR-016), or null for none. */
+  subCategory: string | null;
 }
 
 export interface SetCategoryResponse {
@@ -178,11 +180,20 @@ export const CATEGORIZATION_FUNCTIONS = {
 /**
  * A change to the categories list (ADR-016). Move: every rule and transaction of `from`
  * in the category goes to `to` (a listed sub-category, or null for none), so `from` can
- * then be removed. Remove: only a sub-category nothing uses.
+ * then be removed. Remove: only a sub-category nothing uses. Add, rename and update change
+ * the list only: ids never change, so no stored data does.
  */
 export type EditCategoriesRequest =
   | { action: 'moveSubCategory'; category: Category; from: string; to: string | null }
-  | { action: 'removeSubCategory'; category: Category; subCategory: string };
+  | { action: 'removeSubCategory'; category: Category; subCategory: string }
+  | { action: 'addSubCategory'; category: Category; label: string }
+  | { action: 'renameSubCategory'; category: Category; subCategory: string; label: string }
+  | { action: 'updateCategory'; category: Category; label: string; description: string };
+
+/** Longest category label, sub-category label and category description the list takes. */
+export const MAX_CATEGORY_LABEL = 40;
+export const MAX_SUB_CATEGORY_LABEL = 60;
+export const MAX_CATEGORY_DESCRIPTION = 300;
 
 export interface EditCategoriesResponse {
   /** Rules and transactions a move changed; zero for a remove. */

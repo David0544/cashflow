@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
 import type { CategoriesDoc, Classification } from './api.js';
 import {
+  applyListEdit,
+  listedSubCategory,
   parseEditCategories,
   planSubCategoryMove,
   resolveSubCategory,
@@ -108,6 +110,14 @@ describe('parseEditCategories', () => {
   });
 });
 
+describe('listedSubCategory', () => {
+  it('gives the listed id or none, and refuses one the category lacks', () => {
+    expect(listedSubCategory(list.categories, 'restaurants', 'CAFE')).toBe('cafe_1');
+    expect(listedSubCategory(list.categories, 'restaurants', null)).toBeNull();
+    expect(() => listedSubCategory(list.categories, 'groceries', 'Cafe')).toThrow('not a sub-category');
+  });
+});
+
 describe('withListedSubCategories', () => {
   const edit = (subCategory: string | null) => ({
     name: 'burger',
@@ -123,6 +133,56 @@ describe('withListedSubCategories', () => {
 
   it('refuses a sub-category the category does not list', () => {
     expect(() => withListedSubCategories(list.categories, [edit('Pizza')])).toThrow('not a sub-category');
+  });
+});
+
+describe('parseEditCategories for list edits', () => {
+  it('trims and collapses names, and checks their length', () => {
+    expect(parseEditCategories({ action: 'addSubCategory', category: 'restaurants', label: '  Fast   casual ' })).toEqual({
+      action: 'addSubCategory',
+      category: 'restaurants',
+      label: 'Fast casual'
+    });
+    expect(() => parseEditCategories({ action: 'addSubCategory', category: 'restaurants', label: ' ' })).toThrow('1 to 60');
+    expect(() => parseEditCategories({ action: 'updateCategory', category: 'restaurants', label: 'x'.repeat(41), description: 'd' })).toThrow('1 to 40');
+    expect(() => parseEditCategories({ action: 'updateCategory', category: 'restaurants', label: 'Food', description: '' })).toThrow('description');
+  });
+});
+
+describe('applyListEdit', () => {
+  const subs = (doc: CategoriesDoc) => doc.categories[0]!.subCategories;
+
+  it('adds a sub-category with its name as id, sorted, refusing a name taken', () => {
+    const next = applyListEdit(list, { action: 'addSubCategory', category: 'restaurants', label: 'Bar' });
+    expect(subs(next)[0]).toEqual({ id: 'Bar', label: 'Bar' });
+    expect(subs(list)).toHaveLength(3);
+    expect(() => applyListEdit(list, { action: 'addSubCategory', category: 'restaurants', label: 'cafe' })).toThrow('already has');
+  });
+
+  it("makes a new id unique when a renamed sub-category kept that text", () => {
+    const diner = applyListEdit(list, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'Fast food', label: 'Diner' });
+    const renamed = applyListEdit(diner, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'Fast Food', label: 'Burgers' });
+    const added = applyListEdit(renamed, { action: 'addSubCategory', category: 'restaurants', label: 'Fast Food' });
+    expect(subs(added).find((sub) => sub.label === 'Fast Food')).toEqual({ id: 'Fast Food (2)', label: 'Fast Food' });
+  });
+
+  it('renames a sub-category, keeping its id, refusing a name taken or one not listed', () => {
+    const next = applyListEdit(list, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'cafe_1', label: 'Coffee' });
+    expect(subs(next).find((sub) => sub.id === 'cafe_1')).toEqual({ id: 'cafe_1', label: 'Coffee' });
+    expect(() => applyListEdit(list, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'cafe_1', label: 'fast food' })).toThrow('already has');
+    expect(applyListEdit(list, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'cafe_1', label: 'CAFE' }).categories[0]!.subCategories.find((sub) => sub.id === 'cafe_1')?.label).toBe('CAFE');
+    expect(() => applyListEdit(list, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'Pizza', label: 'Pie' })).toThrow('not in');
+  });
+
+  it("updates a category's name and description, refusing another category's name", () => {
+    const next = applyListEdit(list, { action: 'updateCategory', category: 'groceries', label: 'Food shopping', description: 'Supermarkets' });
+    expect(next.categories[1]).toMatchObject({ id: 'groceries', label: 'Food shopping', description: 'Supermarkets' });
+    expect(() => applyListEdit(list, { action: 'updateCategory', category: 'groceries', label: 'restaurants', description: 'd' })).toThrow('already named');
+    expect(applyListEdit(list, { action: 'updateCategory', category: 'groceries', label: 'Groceries', description: 'New' }).categories[1]!.description).toBe('New');
+  });
+
+  it('refuses a category the list lacks', () => {
+    expect(() => applyListEdit(list, { action: 'addSubCategory', category: 'travel', label: 'Hotel' })).toThrow('not in the list');
   });
 });
 

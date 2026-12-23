@@ -1,6 +1,6 @@
 // Pure rules for the Home tab: the date range, totals, spending by category and account
 // labels. No Firebase or React imports; tested in Node.
-import { CATEGORY_INFO } from '../../../functions/src/categorization/api.js';
+import { CATEGORY_INFO, type CategoryDef } from '../../../functions/src/categorization/api.js';
 import type { TransactionCategory } from '../../../shared/src/categories.js';
 import type { FirestoreAccountDoc, FirestoreTransactionDoc } from '../../../shared/src/firestore-schema.js';
 
@@ -86,16 +86,15 @@ export function totals(transactions: readonly HomeTransaction[]): Totals {
   return result;
 }
 
-/** Each category's display label (functions/src/categorization/api.ts). */
-export const CATEGORY_LABELS: Record<TransactionCategory, string> = Object.fromEntries(
-  Object.entries(CATEGORY_INFO).map(([id, info]) => [id, info.label])
-) as Record<TransactionCategory, string>;
-
 export const UNCATEGORIZED = 'uncategorized';
 export type CategoryKey = TransactionCategory | typeof UNCATEGORIZED;
 
-export function categoryLabel(key: CategoryKey): string {
-  return key === UNCATEGORIZED ? 'Not categorized yet' : CATEGORY_LABELS[key];
+/** A category's label from the list (ADR-016); the built-in label, or the id, when the list lacks it. */
+export function categoryLabel(key: CategoryKey, categories: readonly CategoryDef[]): string {
+  if (key === UNCATEGORIZED) {
+    return 'Not categorized yet';
+  }
+  return categories.find((category) => category.id === key)?.label ?? CATEGORY_INFO[key]?.label ?? key;
 }
 
 export interface CategoryRow {

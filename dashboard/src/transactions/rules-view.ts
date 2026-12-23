@@ -4,7 +4,9 @@ import type { Category, NameEntry } from '../../../functions/src/categorization/
 import { isAskEachTime, isByUser, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
 import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '../../../functions/src/categorization/rules.js';
 import { plural } from '../format.js';
-import { CATEGORY_LABELS, type HomeTransaction } from '../home/home-view.js';
+import type { CategoryDef } from '../../../functions/src/categorization/api.js';
+import { categoryLabel, type HomeTransaction } from '../home/home-view.js';
+import { subCategoryLabel } from './categories-view.js';
 
 export type { NameMap, RuleEdit, RuleScope };
 
@@ -71,14 +73,15 @@ export function mapLines(names: NameMap, all: readonly HomeTransaction[]): RuleL
 }
 
 /** A rule as text, e.g. "Groceries · Supermarket", "Ask each time", or "Not in map". */
-export function describeRule(entry: NameEntry | undefined): string {
+export function describeRule(entry: NameEntry | undefined, categories: readonly CategoryDef[]): string {
   if (!entry) {
     return 'Not in map';
   }
   if (isAskEachTime(entry)) {
     return 'Ask each time';
   }
-  return entry.subCategory ? `${CATEGORY_LABELS[entry.category]} · ${entry.subCategory}` : CATEGORY_LABELS[entry.category];
+  const label = categoryLabel(entry.category, categories);
+  return entry.subCategory ? `${label} · ${subCategoryLabel(categories, entry.category, entry.subCategory)}` : label;
 }
 
 /** The Rules tab's filters. `rule`: a category, 'ask' for ask-each-time, or '' for all. */

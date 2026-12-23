@@ -48,7 +48,7 @@ export function classificationFor(entry: NameEntry): Classification {
 }
 
 /** A category set manually on one transaction. The subcategory described the old category. */
-export const manualClassification = (category: Category): Classification => ({ category, subCategory: null, byUser: true });
+export const manualClassification = (category: Category, subCategory: string | null = null): Classification => ({ category, subCategory, byUser: true });
 
 export function same(a: Classification | undefined, b: Classification): boolean {
   return a?.category === b.category && a.subCategory === b.subCategory && a.byUser === b.byUser && !!a.byRule === !!b.byRule;

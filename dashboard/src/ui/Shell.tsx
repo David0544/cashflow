@@ -5,6 +5,7 @@ import { useTab } from '../useTab.js';
 import { appVersion } from '../version.js';
 import { SettingsScreen } from './admin/SettingsScreen.js';
 import { HomeScreen } from './home/HomeScreen.js';
+import { CategoriesProvider } from '../transactions/CategoriesProvider.js';
 import { CategorizationScreen } from './categorization/CategorizationScreen.js';
 import { SystemScreen } from './system/SystemScreen.js';
 import { TransactionsScreen } from './transactions/TransactionsScreen.js';
@@ -22,7 +23,8 @@ export function Shell({ user, onSignOut }: Props) {
   useEffect(() => setOpened((previous) => openedTabs(previous, tab, user.role)), [tab, user.role]);
 
   return (
-    <>
+    // One categories list for every tab (ADR-016).
+    <CategoriesProvider>
       <header className="topbar">
         <div className="brand">
           <strong>Cashflow</strong>
@@ -68,6 +70,6 @@ export function Shell({ user, onSignOut }: Props) {
           <SystemScreen />
         </div>
       )}
-    </>
+    </CategoriesProvider>
   );
 }

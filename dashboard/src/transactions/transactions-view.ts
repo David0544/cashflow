@@ -3,9 +3,9 @@
 import { CATEGORIES, type Category } from '../../../functions/src/categorization/api.js';
 import { isByUser } from '../../../functions/src/categorization/names.js';
 import { plural } from '../format.js';
-import { CATEGORY_LABELS, type HomeTransaction } from '../home/home-view.js';
+import type { HomeTransaction } from '../home/home-view.js';
 
-export { CATEGORIES, CATEGORY_LABELS, isByUser };
+export { CATEGORIES, isByUser };
 export type { Category };
 
 
@@ -126,8 +126,8 @@ export function describeReset(updated: number): string {
 }
 
 /** The result line after "Set category". */
-export function describeSetCategory(updated: number, category: Category): string {
-  return `${plural(updated, 'transaction')} set to ${CATEGORY_LABELS[category]}.`;
+export function describeSetCategory(updated: number, label: string): string {
+  return `${plural(updated, 'transaction')} set to ${label}.`;
 }
 
 /** The result line after "Categorize selected". */

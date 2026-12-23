@@ -3,7 +3,9 @@ import type { Category } from '../../../functions/src/categorization/api.js';
 import { currentClassification } from '../../../functions/src/categorization/names.js';
 import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
-import { isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
+import { categoryLabel, isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
+import { subCategoryLabel } from './categories-view.js';
+import { useCategoryList } from './CategoriesProvider.js';
 import * as service from './transactions-service.js';
 import { describeEditRules, type NameMap, type RuleEdit } from './rules-view.js';
 import { describeReset, describeRun, describeSetCategory } from './transactions-view.js';
@@ -17,6 +19,7 @@ export type SelectionAction = 'setCategory' | 'editRules' | 'reset' | 'categoriz
  * through the listeners.
  */
 export function useTransactions() {
+  const { categories } = useCategoryList();
   const [range, setRange] = useState<DateRange>(() => monthRange(new Date()));
   const [all, setAll] = useState<HomeTransaction[]>();
   const [accounts, setAccounts] = useState<HomeAccount[]>([]);
@@ -53,8 +56,12 @@ export function useTransactions() {
     }
   };
 
-  const setCategory = (category: Category) =>
-    runAction('setCategory', async (transactionIds) => describeSetCategory((await service.setCategory({ transactionIds, category })).updated, category));
+  const setCategory = (category: Category, subCategory: string | null) =>
+    runAction('setCategory', async (transactionIds) => {
+      const { updated } = await service.setCategory({ transactionIds, category, subCategory });
+      const label = categoryLabel(category, categories);
+      return describeSetCategory(updated, subCategory ? `${label} · ${subCategoryLabel(categories, category, subCategory)}` : label);
+    });
 
   // "Edit rules": the name map, read fresh each time the dialog opens; undefined while closed.
   const [nameMap, setNameMap] = useState<NameMap>();

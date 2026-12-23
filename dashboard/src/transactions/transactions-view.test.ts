@@ -95,8 +95,8 @@ describe('clickSelection', () => {
 
 describe('describeSetCategory', () => {
   it('names how many were set, and to what', () => {
-    expect(describeSetCategory(12, 'groceries')).toBe('12 transactions set to Groceries.');
-    expect(describeSetCategory(1, 'restaurants')).toBe('1 transaction set to Restaurants.');
+    expect(describeSetCategory(12, 'Groceries')).toBe('12 transactions set to Groceries.');
+    expect(describeSetCategory(1, 'Restaurants')).toBe('1 transaction set to Restaurants.');
   });
 });
 

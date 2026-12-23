@@ -12,7 +12,6 @@ import {
 } from '../../transactions/rules-view.js';
 import type { CategoryDef } from '../../../../functions/src/categorization/api.js';
 import { subCategoriesOf } from '../../transactions/categories-view.js';
-import { CATEGORIES, CATEGORY_LABELS } from '../../transactions/transactions-view.js';
 import type { HomeTransaction } from '../../home/home-view.js';
 
 interface Props {
@@ -86,9 +85,9 @@ export function RulesDialog({ lines, all, selectedIds, categories, allowSelected
                         <option value="remove">Remove from map (ask the AI again)</option>
                         <option value="ask">Ask each time</option>
                         <option disabled>──────────</option>
-                        {CATEGORIES.map((category) => (
-                          <option key={category} value={category}>
-                            {CATEGORY_LABELS[category]}
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.label}
                           </option>
                         ))}
                       </select>

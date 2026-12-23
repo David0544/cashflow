@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountLabel,
   accountLabels,
+  categoryLabel,
   chargesByAccount,
   formatMoney,
   isStale,
@@ -197,3 +198,14 @@ describe('formatMoney', () => {
     expect(formatMoney({})).toBe('—');
   });
 });
+
+describe('categoryLabel', () => {
+  const categories = [{ id: 'restaurants' as const, label: 'Eating out', description: 'd', subCategories: [] }];
+
+  it("uses the list's label, else the built-in one", () => {
+    expect(categoryLabel('restaurants', categories)).toBe('Eating out');
+    expect(categoryLabel('groceries', categories)).toBe('Groceries');
+    expect(categoryLabel(UNCATEGORIZED, categories)).toBe('Not categorized yet');
+  });
+});
+

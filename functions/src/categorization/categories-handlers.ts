@@ -14,6 +14,8 @@ import {
   type NameMapDoc
 } from './api.js';
 import {
+  applyListEdit,
+  categoriesOf,
   parseEditCategories,
   planSubCategoryMove,
   resolveSubCategory,
@@ -80,12 +82,29 @@ async function removeSubCategory(db: Firestore, request: Extract<EditCategoriesR
   return { rules: 0, transactions: 0 };
 }
 
-/** Admin-only changes to the categories list (ADR-016): move a sub-category's data, or remove an unused one. */
+/** Adds, renames or updates in the list itself, in a transaction; no stored data changes. */
+async function editList(db: Firestore, request: Parameters<typeof applyListEdit>[1]): Promise<EditCategoriesResponse> {
+  await db.runTransaction(async (transaction) => {
+    const stored = (await transaction.get(categoriesRef(db))).data() as CategoriesDoc | undefined;
+    transaction.set(categoriesRef(db), applyListEdit({ categories: [...categoriesOf(stored)] }, request));
+  });
+  return { rules: 0, transactions: 0 };
+}
+
+/**
+ * Admin-only changes to the categories list (ADR-016): move a sub-category's data, remove
+ * an unused one, add one, rename one, or update a category's label and description.
+ */
 export const editCategories = adminCallable(
   async (data, callerUid): Promise<EditCategoriesResponse> => {
     const request = parseEditCategories(data);
     const db = getFirestore();
-    const response = request.action === 'moveSubCategory' ? await moveSubCategory(db, request) : await removeSubCategory(db, request);
+    const response =
+      request.action === 'moveSubCategory'
+        ? await moveSubCategory(db, request)
+        : request.action === 'removeSubCategory'
+          ? await removeSubCategory(db, request)
+          : await editList(db, request);
     logger.info('Categories edited', { ...request, ...response, callerUid });
     return response;
   },

@@ -88,12 +88,22 @@ export function subCategoriesOf(categories: readonly CategoryDef[], category: st
   return categories.find((candidate) => candidate.id === category)?.subCategories ?? [];
 }
 
-/** The result line after moving or removing a sub-category. */
+/** The result line after a change to the categories list. */
 export function describeEditCategories(request: EditCategoriesRequest, result: EditCategoriesResponse): string {
-  if (request.action === 'removeSubCategory') {
-    return `"${request.subCategory}" removed.`;
+  switch (request.action) {
+    case 'removeSubCategory':
+      return `"${request.subCategory}" removed.`;
+    case 'addSubCategory':
+      return `"${request.label}" added.`;
+    case 'renameSubCategory':
+      // The id may be an earlier name, so only the new one shows.
+      return `Renamed to "${request.label}".`;
+    case 'updateCategory':
+      return `${request.label} saved.`;
+    case 'moveSubCategory': {
+      const to = request.to === null ? 'no sub-category' : `"${request.to}"`;
+      return `${plural(result.rules, 'rule')} and ${plural(result.transactions, 'transaction')} moved from "${request.from}" to ${to}.`;
+    }
   }
-  const to = request.to === null ? 'no sub-category' : `"${request.to}"`;
-  return `${plural(result.rules, 'rule')} and ${plural(result.transactions, 'transaction')} moved from "${request.from}" to ${to}.`;
 }
 

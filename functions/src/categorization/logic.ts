@@ -86,14 +86,18 @@ export function parseResetCategory(data: unknown): ResetCategoryRequest {
   return { transactionIds: parseIds(((data ?? {}) as Record<string, unknown>).transactionIds) };
 }
 
-/** Validates a setCategory request: the selected ids and a known category. */
+/** Validates a setCategory request: the selected ids, a known category, and a sub-category or none. */
 export function parseSetCategory(data: unknown): SetCategoryRequest {
-  const { transactionIds, category } = (data ?? {}) as Record<string, unknown>;
+  const { transactionIds, category, subCategory } = (data ?? {}) as Record<string, unknown>;
   const ids = parseIds(transactionIds);
   if (!isCategory(category)) {
     invalid('Unknown category.');
   }
-  return { transactionIds: ids, category };
+  if (subCategory !== undefined && subCategory !== null && (typeof subCategory !== 'string' || subCategory.length > 100)) {
+    invalid('A sub-category is text of at most 100 characters.');
+  }
+  // Whether the category lists it is checked against the list (categories.ts).
+  return { transactionIds: ids, category, subCategory: typeof subCategory === 'string' && subCategory.trim() !== '' ? subCategory : null };
 }
 
 /** Validates a categorizeSelected request: 1 to MAX_SELECTED ids, repeats dropped. */

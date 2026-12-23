@@ -9,7 +9,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { adminCallable } from '../admin-callable.js';
 import { SYSTEM_EVENTS_COLLECTION, type SystemEventDoc } from '../system/api.js';
 import { NAME_MAP_COLLECTION, NAME_MAP_DOC, type CategorizeResponse, type EditRulesResponse, type NameMapDoc, type SetCategoryResponse } from './api.js';
-import { withListedSubCategories } from './categories.js';
+import { listedSubCategory, withListedSubCategories } from './categories.js';
 import { readCategories } from './categories-store.js';
 import { applyRuleEdits, planRuleWrites } from './rules.js';
 import { writeUpdates } from './write-updates.js';
@@ -150,14 +150,16 @@ async function categorizeAndRecord(
 }
 
 /**
- * Admin-only: sets the selected transactions to one category manually; nothing else
- * changes. Categorizing skips them afterwards unless asked to reset them.
+ * Admin-only: sets the selected transactions to one category, with a listed sub-category
+ * or none, manually; nothing else changes. Categorizing skips them afterwards unless
+ * asked to reset them.
  */
 export const setCategory = adminCallable(async (data, callerUid): Promise<SetCategoryResponse> => {
-  const { transactionIds, category } = parseSetCategory(data);
-  const classification = manualClassification(category);
-  const updated = await writeUpdates(getFirestore(), transactionIds.map((id) => ({ id, classification })));
-  logger.info('Category set manually', { selected: transactionIds.length, updated, category, callerUid });
+  const { transactionIds, category, subCategory } = parseSetCategory(data);
+  const db = getFirestore();
+  const classification = manualClassification(category, listedSubCategory(await readCategories(db), category, subCategory));
+  const updated = await writeUpdates(db, transactionIds.map((id) => ({ id, classification })));
+  logger.info('Category set manually', { selected: transactionIds.length, updated, category, subCategory: classification.subCategory, callerUid });
   return { updated };
 });
 

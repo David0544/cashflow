@@ -6,8 +6,7 @@ import {
   mapLines,
   type RuleFilters
 } from '../../transactions/rules-view.js';
-import { CATEGORIES, CATEGORY_LABELS } from '../../transactions/transactions-view.js';
-import { useCategories } from '../../transactions/useCategories.js';
+import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useRules } from '../../transactions/useRules.js';
 import { RulesDialog, sourceOf } from '../transactions/RulesDialog.js';
 import { useRowSelection } from '../useRowSelection.js';
@@ -21,7 +20,7 @@ import { CategoriesSection } from './CategoriesSection.js';
  */
 export function CategorizationScreen() {
   const data = useRules();
-  const list = useCategories();
+  const list = useCategoryList();
   const { names, all, selected, saving, error, message } = data;
   const [filters, setFilters] = useState<RuleFilters>(EMPTY_RULE_FILTERS);
   const [editing, setEditing] = useState(false);
@@ -70,9 +69,9 @@ export function CategorizationScreen() {
           <select value={filters.rule} onChange={(event) => setFilter({ rule: event.target.value as RuleFilters['rule'] })}>
             <option value="">All</option>
             <option value="ask">Ask each time</option>
-            {CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {CATEGORY_LABELS[category]}
+            {list.categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label}
               </option>
             ))}
           </select>
@@ -114,7 +113,7 @@ export function CategorizationScreen() {
               {rows.map((line) => (
                 <tr key={line.name} className={selected.has(line.name) ? 'selectable selected' : 'selectable'} {...rowProps(line.name)}>
                   <td dir="auto">{line.sample}</td>
-                  <td>{describeRule(line.entry)}</td>
+                  <td>{describeRule(line.entry, list.categories)}</td>
                   <td>
                     <span className="badge">{sourceOf(line)}</span>
                   </td>

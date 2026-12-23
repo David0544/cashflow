@@ -1,0 +1,77 @@
+import { useState } from 'react';
+import {
+  MAX_CATEGORY_DESCRIPTION,
+  MAX_CATEGORY_LABEL,
+  MAX_SUB_CATEGORY_LABEL,
+  type Category,
+  type EditCategoriesRequest
+} from '../../../../functions/src/categorization/api.js';
+import type { CategoryRow } from '../../transactions/categories-view.js';
+
+interface Props {
+  category: CategoryRow;
+  onEdit: (request: EditCategoriesRequest) => void;
+  onClose: () => void;
+}
+
+/**
+ * Edit a category (ADR-016): its name and description, saved together, and adding a
+ * sub-category. The id never changes, so no rule or transaction does. A click outside
+ * closes it.
+ */
+export function CategoryDialog({ category, onEdit, onClose }: Props) {
+  const [label, setLabel] = useState(category.label);
+  const [description, setDescription] = useState(category.description);
+  const [newSub, setNewSub] = useState('');
+  const id = category.id as Category;
+  const changed = label.trim() !== category.label || description.trim() !== category.description;
+  const act = (request: EditCategoriesRequest) => {
+    onEdit(request);
+    onClose();
+  };
+
+  return (
+    <div className="dialog-backdrop" onClick={onClose}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-label={`Edit ${category.label}`} onClick={(event) => event.stopPropagation()}>
+        <h2>Edit {category.label}</h2>
+        <label className="field">
+          Name
+          <input value={label} maxLength={MAX_CATEGORY_LABEL} onChange={(event) => setLabel(event.target.value)} />
+        </label>
+        <label className="field">
+          Description <span className="muted">(the AI reads it to decide what belongs here)</span>
+          <textarea rows={3} value={description} maxLength={MAX_CATEGORY_DESCRIPTION} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+        <div className="actions">
+          <button
+            disabled={!changed || !label.trim() || !description.trim()}
+            onClick={() => act({ action: 'updateCategory', category: id, label, description })}
+          >
+            Save
+          </button>
+        </div>
+
+        <h3>Add a sub-category</h3>
+        <form
+          className="form-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            act({ action: 'addSubCategory', category: id, label: newSub });
+          }}
+        >
+          <label className="field">
+            Name
+            <input value={newSub} maxLength={MAX_SUB_CATEGORY_LABEL} placeholder="e.g. Fast food" onChange={(event) => setNewSub(event.target.value)} />
+          </label>
+          <button type="submit" disabled={!newSub.trim()}>
+            Add
+          </button>
+        </form>
+
+        <div className="actions">
+          <button onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
