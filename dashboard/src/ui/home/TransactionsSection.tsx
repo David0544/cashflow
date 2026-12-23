@@ -16,32 +16,34 @@ export function TransactionsSection({ title, transactions, labelOf }: Props) {
       {transactions.length === 0 ? (
         <p className="muted">None in this range.</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Description</th>
-              <th>Category</th>
-              <th>Account</th>
-              <th className="amount">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {transactions.map((tx) => (
-              <tr key={tx.id}>
-                <td>{formatDay(tx.date)}</td>
-                <td>
-                  {tx.description}
-                  {tx.status === 'pending' && <span className="badge invited">pending</span>}
-                  {tx.memo && <div className="muted small">{tx.memo}</div>}
-                </td>
-                <td>{categoryLabel(tx.classification?.category ?? UNCATEGORIZED)}</td>
-                <td className="muted">{labelOf(tx.accountId)}</td>
-                <td className="amount">{formatAmount(Math.abs(tx.signedAmount), tx.chargedCurrency)}</td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Account</th>
+                <th className="amount">Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {transactions.map((tx) => (
+                <tr key={tx.id}>
+                  <td>{formatDay(tx.date)}</td>
+                  <td>
+                    {tx.description}
+                    {tx.status === 'pending' && <span className="badge invited">pending</span>}
+                    {tx.memo && <div className="muted small">{tx.memo}</div>}
+                  </td>
+                  <td>{categoryLabel(tx.classification?.category ?? UNCATEGORIZED)}</td>
+                  <td className="muted">{labelOf(tx.accountId)}</td>
+                  <td className="amount">{formatAmount(Math.abs(tx.signedAmount), tx.chargedCurrency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

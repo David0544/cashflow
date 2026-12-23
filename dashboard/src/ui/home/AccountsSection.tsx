@@ -28,45 +28,47 @@ export function AccountsSection({ accounts, charges }: Props) {
       {accounts.length === 0 ? (
         <p className="muted">No accounts scraped yet.</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Account</th>
-              <th className="amount">Next charge</th>
-              <th className="amount">Pending</th>
-              {showBalance && <th className="amount">Balance</th>}
-              <th>Last updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((account) => {
-              const { next, pending } = charges.get(account.id) ?? { next: null, pending: {} };
-              return (
-                <tr key={account.id}>
-                  <td>{accountLabel(account)}</td>
-                  <td className="amount">
-                    {next ? (
-                      <>
-                        {formatMoney(next.amount)}
-                        <div className="muted small">on {formatDay(next.dateIso)}</div>
-                      </>
-                    ) : (
-                      '—'
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th className="amount">Next charge</th>
+                <th className="amount">Pending</th>
+                {showBalance && <th className="amount">Balance</th>}
+                <th>Last updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => {
+                const { next, pending } = charges.get(account.id) ?? { next: null, pending: {} };
+                return (
+                  <tr key={account.id}>
+                    <td>{accountLabel(account)}</td>
+                    <td className="amount">
+                      {next ? (
+                        <>
+                          {formatMoney(next.amount)}
+                          <div className="muted small">on {formatDay(next.dateIso)}</div>
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="amount">{formatMoney(pending)}</td>
+                    {showBalance && (
+                      <td className="amount">{account.balance === null ? '—' : formatAmount(account.balance, account.currency)}</td>
                     )}
-                  </td>
-                  <td className="amount">{formatMoney(pending)}</td>
-                  {showBalance && (
-                    <td className="amount">{account.balance === null ? '—' : formatAmount(account.balance, account.currency)}</td>
-                  )}
-                  <td>
-                    {formatDateTime(account.lastUpdatedIso)}
-                    {isStale(account.lastUpdatedIso, now) && <span className="badge invited">stale</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td>
+                      {formatDateTime(account.lastUpdatedIso)}
+                      {isStale(account.lastUpdatedIso, now) && <span className="badge invited">stale</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

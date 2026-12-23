@@ -95,11 +95,11 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
       {transactions === undefined ? (
         <p className="muted">Loading…</p>
       ) : (
-        <table className="table">
+        <table className="table tx-table">
           <thead>
             <tr>
               {isAdmin && (
-                <th>
+                <th className="tx-select">
                   <input type="checkbox" checked={allChecked} onChange={(event) => data.select(rowIds, event.target.checked)} />
                 </th>
               )}
@@ -117,15 +117,17 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
               return (
                 <tr key={tx.id} className={needsCategory(tx) ? 'needs-category' : undefined}>
                   {isAdmin && (
-                    <td>
+                    <td className="tx-select">
                       <input type="checkbox" checked={selected.has(tx.id)} onChange={(event) => data.select([tx.id], event.target.checked)} />
                     </td>
                   )}
-                  <td>{formatDay(tx.date)}</td>
-                  <td dir="auto">{tx.description}</td>
-                  <td className="amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
-                  <td className="muted">{labelOf(tx.accountId)}</td>
-                  <td>
+                  <td className="tx-date muted">{formatDay(tx.date)}</td>
+                  <td className="tx-desc" dir="auto">
+                    {tx.description}
+                  </td>
+                  <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
+                  <td className="tx-account muted">{labelOf(tx.accountId)}</td>
+                  <td className="tx-category">
                     {isAdmin ? (
                       <CategorySelect value={shown?.category} disabled={saving.has(tx.id)} onChange={(category) => void data.setCategory(tx.id, category)} />
                     ) : shown?.category ? (
@@ -134,7 +136,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                       <span className="muted">{shown ? 'Needs category' : '—'}</span>
                     )}
                   </td>
-                  <td>
+                  <td className="tx-by">
                     {shown &&
                       (shown.byUser ? (
                         <span className="badge" title="Set manually">

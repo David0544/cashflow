@@ -101,6 +101,11 @@ select {
   margin: 1rem 0;
 }
 
+/* A table too wide for a phone scrolls inside its box instead of widening the page. */
+.table-wrap {
+  overflow-x: auto;
+}
+
 .table th,
 .table td {
   padding: 0.6rem 0.75rem;
@@ -280,7 +285,7 @@ td .badge {
   margin-left: 0.4rem;
 }
 
-/* Categories tab: a wider page for the transaction table, and the hand-changed AI cell. */
+/* Transactions tab: a wider page for the transaction table. */
 .page.wide {
   max-width: 1280px;
 }
@@ -311,4 +316,170 @@ tr.needs-category {
   padding: 1.25rem 1.5rem;
   max-width: 34rem;
   box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+/* The build's commit and time, under every page. */
+.version {
+  padding: 0 1rem 1.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #656d76;
+}
+
+/* Phones: the top bar wraps, with the tabs on a row of their own, and fields share rows. */
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .topbar .muted {
+    font-size: 0.85rem;
+  }
+
+  .tabs {
+    order: 1;
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .page {
+    padding: 1rem 0.75rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    margin: 0.25rem 0 0.5rem;
+  }
+
+  .section-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .form-row {
+    gap: 0.5rem;
+  }
+
+  .form-row .field {
+    flex: 1 1 9rem;
+  }
+
+  .form-row .field input,
+  .form-row .field select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .table th,
+  .table td {
+    padding: 0.5rem;
+  }
+
+  .dialog {
+    margin: 0 1rem;
+    padding: 1rem;
+  }
+
+  .dialog .actions {
+    flex-wrap: wrap;
+  }
+
+  /* Transactions tab: each row is a card (description and amount, date and account, category). */
+  .tx-table,
+  .tx-table tbody {
+    display: block;
+    background: none;
+    border: none;
+  }
+
+  .tx-table thead tr {
+    display: flex;
+  }
+
+  .tx-table thead th {
+    display: none;
+  }
+
+  .tx-table thead th.tx-select {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0 0.5rem;
+    border: none;
+  }
+
+  .tx-table thead th.tx-select::after {
+    content: 'Select all';
+    font-weight: normal;
+  }
+
+  .tx-table tbody tr {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-areas:
+      'select desc desc amount'
+      'select date account account'
+      'select category category by';
+    column-gap: 0.5rem;
+    row-gap: 0.25rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    background: #fff;
+    border: 1px solid #e3e6ea;
+    border-radius: 8px;
+  }
+
+  .tx-table tbody tr.needs-category {
+    background: #fff4d6;
+  }
+
+  .tx-table td {
+    padding: 0;
+    border: none;
+  }
+
+  .tx-table .tx-select {
+    grid-area: select;
+    align-self: start;
+  }
+
+  .tx-table .tx-desc {
+    grid-area: desc;
+    font-weight: 600;
+  }
+
+  .tx-table .tx-amount {
+    grid-area: amount;
+  }
+
+  .tx-table .tx-date {
+    grid-area: date;
+    font-size: 0.85rem;
+  }
+
+  .tx-table .tx-account {
+    grid-area: account;
+    font-size: 0.85rem;
+  }
+
+  .tx-table .tx-category {
+    grid-area: category;
+  }
+
+  .tx-table .tx-category select {
+    width: 100%;
+  }
+
+  .tx-table .tx-by {
+    grid-area: by;
+    justify-self: end;
+  }
+
+  .tx-table td .badge {
+    margin-left: 0;
+  }
 }

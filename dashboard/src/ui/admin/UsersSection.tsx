@@ -29,30 +29,32 @@ export function UsersSection({ currentUid, users, error, pending, add, setRole, 
       {users === undefined ? (
         <p className="muted">{pending ? 'Loading…' : ''}</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Last sign-in</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => (
-              <UserRow
-                key={user.uid}
-                user={user}
-                currentUid={currentUid}
-                pending={pending}
-                onRoleChange={(role) => setRole(user.uid, role)}
-                onDisabledChange={(disabled) => setDisabled(user.uid, disabled)}
-                onDelete={() => remove(user.uid)}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Last sign-in</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <UserRow
+                  key={user.uid}
+                  user={user}
+                  currentUid={currentUid}
+                  pending={pending}
+                  onRoleChange={(role) => setRole(user.uid, role)}
+                  onDisabledChange={(disabled) => setDisabled(user.uid, disabled)}
+                  onDelete={() => remove(user.uid)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <AddUserForm pending={pending} onAdd={add} />
     </section>

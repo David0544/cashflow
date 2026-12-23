@@ -18,25 +18,27 @@ export function CardsSection({ accounts, error, savingId, rename }: Props) {
       ) : accounts.length === 0 ? (
         <p className="muted">No accounts scraped yet.</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Login</th>
-              <th>Number</th>
-              <th>Name</th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((account) => (
-              <CardNameRow
-                key={account.id}
-                account={account}
-                saving={savingId === account.id}
-                onSave={(name) => rename(account.id, name)}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Login</th>
+                <th>Number</th>
+                <th>Name</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => (
+                <CardNameRow
+                  key={account.id}
+                  account={account}
+                  saving={savingId === account.id}
+                  onSave={(name) => rename(account.id, name)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

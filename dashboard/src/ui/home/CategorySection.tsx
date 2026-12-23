@@ -14,20 +14,22 @@ export function CategorySection({ transactions }: Props) {
       {rows.length === 0 ? (
         <p className="muted">No money out in this range.</p>
       ) : (
-        <table className="table">
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.category}>
-                <td>{categoryLabel(row.category)}</td>
-                <td className="bar-cell">
-                  <div className="bar" style={{ width: `${Math.round(row.share * 100)}%` }} />
-                </td>
-                <td className="amount">{formatMoney(row.amount)}</td>
-                <td className="muted">{row.count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.category}>
+                  <td>{categoryLabel(row.category)}</td>
+                  <td className="bar-cell">
+                    <div className="bar" style={{ width: `${Math.round(row.share * 100)}%` }} />
+                  </td>
+                  <td className="amount">{formatMoney(row.amount)}</td>
+                  <td className="muted">{row.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

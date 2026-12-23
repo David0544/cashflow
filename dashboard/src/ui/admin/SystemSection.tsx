@@ -53,40 +53,42 @@ export function SystemSection({ events, status, hasMore, error, pending, loadMor
       </div>
 
       {events && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>When</th>
-              <th>Event</th>
-              <th>Version</th>
-              <th>Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filterEvents(events, filter).map((event) => (
-              <tr key={event.id}>
-                <td>{formatDateTime(event.atIso)}</td>
-                <td>
-                  <span className={`badge ${event.ok ? 'active' : 'disabled'}`}>
-                    {KIND_LABELS[event.kind]} {event.ok ? '✓' : '✗'}
-                  </span>
-                </td>
-                <td>{shortVersion(event.imageVersion)}</td>
-                <td>
-                  {describeEvent(event)}
-                  {event.kind === 'build' && event.details.logUrl && (
-                    <>
-                      {' · '}
-                      <a href={event.details.logUrl} target="_blank" rel="noreferrer">
-                        log
-                      </a>
-                    </>
-                  )}
-                </td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Event</th>
+                <th>Version</th>
+                <th>Details</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filterEvents(events, filter).map((event) => (
+                <tr key={event.id}>
+                  <td>{formatDateTime(event.atIso)}</td>
+                  <td>
+                    <span className={`badge ${event.ok ? 'active' : 'disabled'}`}>
+                      {KIND_LABELS[event.kind]} {event.ok ? '✓' : '✗'}
+                    </span>
+                  </td>
+                  <td>{shortVersion(event.imageVersion)}</td>
+                  <td>
+                    {describeEvent(event)}
+                    {event.kind === 'build' && event.details.logUrl && (
+                      <>
+                        {' · '}
+                        <a href={event.details.logUrl} target="_blank" rel="noreferrer">
+                          log
+                        </a>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {hasMore && (
         <button disabled={pending} onClick={loadMore}>

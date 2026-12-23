@@ -47,33 +47,35 @@ export function CredentialsSection({ accounts, events, error, pending, add, upda
       {accounts === undefined ? (
         <p className="muted">{pending ? 'Loading…' : ''}</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Bank</th>
-              <th>Login</th>
-              <th>Last scrape</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((account) => (
-              <CredentialRow
-                key={account.id}
-                account={account}
-                lastScrape={lastScrapeOf(events, account.id)}
-                pending={pending}
-                onUpdateLogin={(credentials) => updateLogin(account.id, credentials)}
-                onRemove={() => remove(account.id)}
-                onReveal={() => reveal(account.id)}
-                activeCommand={activeCommandFor(commands.commands, account.id)}
-                now={commands.now}
-                onScrape={() => commands.request(account.id)}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Bank</th>
+                <th>Login</th>
+                <th>Last scrape</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => (
+                <CredentialRow
+                  key={account.id}
+                  account={account}
+                  lastScrape={lastScrapeOf(events, account.id)}
+                  pending={pending}
+                  onUpdateLogin={(credentials) => updateLogin(account.id, credentials)}
+                  onRemove={() => remove(account.id)}
+                  onReveal={() => reveal(account.id)}
+                  activeCommand={activeCommandFor(commands.commands, account.id)}
+                  now={commands.now}
+                  onScrape={() => commands.request(account.id)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <AddCredentialForm existingIds={accounts?.map((account) => account.id) ?? []} pending={pending} onAdd={add} />
     </section>
