@@ -38,6 +38,28 @@ export function monthRange(now: Date, offset = 0): DateRange {
   return { from: toDayString(first), to: toDayString(last) };
 }
 
+/** Choices offered for "Last … days"; any other count can be typed. */
+export const DAY_PRESETS = [30, 60, 90] as const;
+
+/** Most days "Last … days" takes: ten years. */
+export const MAX_DAYS_BACK = 3650;
+
+/** A typed day count: a whole number from 1 to MAX_DAYS_BACK, else undefined. */
+export function parseDaysBack(value: string): number | undefined {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return undefined;
+  }
+  const days = Number(trimmed);
+  return days >= 1 && days <= MAX_DAYS_BACK ? days : undefined;
+}
+
+/** From `days` calendar days before `now` through the day of `now`, both included. */
+export function lastDaysRange(now: Date, days: number): DateRange {
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+  return { from: toDayString(from), to: toDayString(now) };
+}
+
 /**
  * Query bounds for a range: from local midnight of `from` up to (excluding) local midnight
  * after `to`. Sources store a purchase's local midnight as UTC (Israel: 22:00 or 21:00 the

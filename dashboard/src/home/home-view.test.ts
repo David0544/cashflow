@@ -8,7 +8,9 @@ import {
   formatMoney,
   isStale,
   isValidRange,
+  lastDaysRange,
   monthRange,
+  parseDaysBack,
   rangeBounds,
   spendingByCategory,
   startOfDayIso,
@@ -63,6 +65,23 @@ describe('monthRange', () => {
   it('moves across years', () => {
     expect(monthRange(new Date(2026, 0, 15), -1)).toEqual({ from: '2025-12-01', to: '2025-12-31' });
     expect(monthRange(new Date(2028, 1, 10))).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+  });
+});
+
+describe('lastDaysRange', () => {
+  it('runs from that many days before today through today, across months and years', () => {
+    expect(lastDaysRange(new Date(2026, 11, 24, 15, 30), 30)).toEqual({ from: '2026-11-24', to: '2026-12-24' });
+    expect(lastDaysRange(new Date(2026, 0, 10), 90)).toEqual({ from: '2025-10-12', to: '2026-01-10' });
+  });
+});
+
+describe('parseDaysBack', () => {
+  it('takes whole numbers from 1 to 3650 only', () => {
+    expect(parseDaysBack(' 45 ')).toBe(45);
+    expect(parseDaysBack('0')).toBeUndefined();
+    expect(parseDaysBack('3651')).toBeUndefined();
+    expect(parseDaysBack('1.5')).toBeUndefined();
+    expect(parseDaysBack('')).toBeUndefined();
   });
 });
 
