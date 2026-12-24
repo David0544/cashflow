@@ -109,6 +109,14 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           </select>
         </label>
         <label className="field">
+          Direction
+          <select value={filters.direction} onChange={(event) => setFilter({ direction: event.target.value as TransactionFilters['direction'] })}>
+            <option value="">All</option>
+            <option value="credit">Money in</option>
+            <option value="debit">Money out</option>
+          </select>
+        </label>
+        <label className="field">
           Amount from
           <input
             className="amount-input"

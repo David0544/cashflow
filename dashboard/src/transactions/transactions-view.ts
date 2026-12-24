@@ -31,10 +31,12 @@ export interface TransactionFilters {
    */
   minAmount: string;
   maxAmount: string;
+  /** Money in (credit), money out (debit), or '' for both; neutral (zero) rows show only under both. */
+  direction: 'credit' | 'debit' | '';
 }
 
 
-export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '', minAmount: '', maxAmount: '' };
+export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '', minAmount: '', maxAmount: '', direction: '' };
 
 /** A typed bound as a number; undefined for none. Accepts "1,200", spaces and a Unicode minus. */
 export function parseAmountBound(value: string): number | undefined {
@@ -57,6 +59,7 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
     const category = tx.classification?.category;
     const amount = signed ? tx.signedAmount : Math.abs(tx.signedAmount);
     return (
+      (filters.direction === '' || tx.direction === filters.direction) &&
       (min === undefined || amount >= min) &&
       (max === undefined || amount <= max) &&
       (text === '' || tx.description.toLowerCase().includes(text) || tx.memo.toLowerCase().includes(text)) &&

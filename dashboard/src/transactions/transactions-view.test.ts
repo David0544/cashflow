@@ -60,6 +60,20 @@ describe('filterTransactions', () => {
     expect(ids('abc', '')).toEqual(['a', 'b', 'c']);
   });
 
+  it('filters by direction, alone or with an amount', () => {
+    const flows = [
+      { ...tx('a', 'Shop'), signedAmount: -50, direction: 'debit' as const },
+      { ...tx('b', 'Salary'), signedAmount: 9000, direction: 'credit' as const },
+      { ...tx('c', 'Zero'), signedAmount: 0, direction: 'neutral' as const },
+      { ...tx('d', 'Client'), signedAmount: 300, direction: 'credit' as const }
+    ];
+    const ids = (direction: 'credit' | 'debit' | '', minAmount = '') => filterTransactions(flows, { ...EMPTY_FILTERS, direction, minAmount }).map((t) => t.id);
+    expect(ids('credit')).toEqual(['b', 'd']);
+    expect(ids('debit')).toEqual(['a']);
+    expect(ids('')).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids('credit', '1000')).toEqual(['b']);
+  });
+
   it('compares signed amounts once a bound is negative', () => {
     const priced = [
       { ...tx('a', 'Shop'), signedAmount: -50 },
