@@ -11,25 +11,24 @@ import { NO_SUB_CATEGORY, subCategoriesOf } from '../../transactions/categories-
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useRules } from '../../transactions/useRules.js';
 import { RulesDialog, sourceOf } from '../transactions/RulesDialog.js';
-import { useRowSelection } from '../useRowSelection.js';
 import { CategoriesSection } from './CategoriesSection.js';
 
 /**
  * Categorization tab (admins only): the categories (ADR-016), then the rules (ADR-015):
  * every name in the name map with its rule, who set it, and how many transactions it has,
- * all live. Admins select names (a click, shift-click a block) and change them in the same
- * dialog as the Transactions tab's "Edit rules". Clicking a category filters the rules.
+ * all live. Each name's Edit opens the same one-rule dialog as a transaction's rule
+ * button. Clicking a category filters the rules.
  */
 export function CategorizationScreen() {
   const data = useRules();
   const list = useCategoryList();
-  const { names, all, selected, saving, error, message } = data;
+  const { names, all, saving, error, message } = data;
   const [filters, setFilters] = useState<RuleFilters>(EMPTY_RULE_FILTERS);
-  const [editing, setEditing] = useState(false);
+  // The name whose rule is being edited.
+  const [editing, setEditing] = useState<string>();
   const lines = names && all ? mapLines(names, all) : undefined;
   const rows = filterRuleLines(lines ?? [], filters);
-  const rowIds = rows.map((line) => line.name);
-  const rowProps = useRowSelection(rowIds, selected, data.select);
+  const editingLine = lines?.find((line) => line.name === editing);
   const setFilter = (change: Partial<RuleFilters>) => setFilters((current) => ({ ...current, ...change }));
   const byYou = lines?.filter((line) => line.entry?.byUser).length ?? 0;
 
@@ -97,20 +96,7 @@ export function CategorizationScreen() {
         </label>
       </div>
 
-      <div className="selection-actions">
-        <strong>{selected.size} selected</strong>
-        <button disabled={selected.size === 0 || saving} title="Edit the selected names' rules" onClick={() => setEditing(true)}>
-          {saving ? 'Saving rules…' : 'Edit rules'}
-        </button>
-        <span className="action-group">
-          <button disabled={rows.length === 0} title="Select every name shown" onClick={() => data.select(rowIds, true)}>
-            Select all
-          </button>
-          <button disabled={selected.size === 0} title="Clear the selection, including names not shown now" onClick={() => data.select([...selected], false)}>
-            Clear
-          </button>
-        </span>
-      </div>
+      {saving && <p className="muted">Saving the rule…</p>}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
 
@@ -126,11 +112,12 @@ export function CategorizationScreen() {
                 <th>Set by</th>
                 <th className="amount">Transactions</th>
                 <th className="amount">Manual</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {rows.map((line) => (
-                <tr key={line.name} className={selected.has(line.name) ? 'selectable selected' : 'selectable'} {...rowProps(line.name)}>
+                <tr key={line.name}>
                   <td dir="auto">{line.sample}</td>
                   <td>
                     {describeRule(line.entry, list.categories)}
@@ -145,6 +132,11 @@ export function CategorizationScreen() {
                   </td>
                   <td className="amount">{line.history}</td>
                   <td className="amount muted">{line.manualHistory || '—'}</td>
+                  <td>
+                    <button className="link small" disabled={saving} title="Edit this name's rule" onClick={() => setEditing(line.name)}>
+                      Edit
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -152,19 +144,20 @@ export function CategorizationScreen() {
         </div>
       )}
       <p className="muted">
-        {rows.length} of {lines?.length ?? 0} names shown · {selected.size} selected
+        {rows.length} of {lines?.length ?? 0} names shown
       </p>
 
-      {editing && lines && all && (
+      {editingLine && all && (
         <RulesDialog
-          lines={lines.filter((line) => selected.has(line.name))}
+          key={editingLine.name}
+          line={editingLine}
           all={all}
           selectedIds={new Set()}
           categories={list.categories}
           allowSelected={false}
-          onCancel={() => setEditing(false)}
+          onCancel={() => setEditing(undefined)}
           onApply={(edits) => {
-            setEditing(false);
+            setEditing(undefined);
             void data.editRules(edits);
           }}
         />

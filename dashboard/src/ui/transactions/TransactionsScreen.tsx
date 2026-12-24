@@ -13,7 +13,7 @@ import {
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
-import { ruleLines } from '../../transactions/rules-view.js';
+import { ruleActionLabel, ruleLines } from '../../transactions/rules-view.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
@@ -29,11 +29,12 @@ import { SelectionActions } from './SelectionActions.js';
  * Transactions tab (ADR-013): every transaction with its category (read-only), for
  * admins and viewers. Admins select rows (a click selects one, shift-click a block;
  * selected rows are highlighted) and act on them in SelectionActions: set one category
- * manually, edit their names' rules (RulesDialog), categorize them from the name map,
- * reset them, or write a note on them (NoteDialog), shown under the memo.
+ * manually, categorize them from the name map, reset them, or write a note on them
+ * (NoteDialog), shown under the memo. Each row's own button creates or edits its name's
+ * rule (RulesDialog), one rule at a time.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
-  const data = useTransactions();
+  const data = useTransactions(isAdmin);
   const { categories } = useCategoryList();
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
@@ -151,7 +152,6 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           busy={busy}
           onSetCategory={(category, subCategory) => void data.setCategory(category, subCategory)}
           onCategorize={categorize}
-          onEditRules={() => void data.openRules()}
           onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
           onNote={() => setNoteStart(sharedNote((all ?? []).filter((tx) => selected.has(tx.id))))}
           onSelectAll={() => data.select(rowIds, true)}
@@ -173,6 +173,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
               <th>Account</th>
               <th>Category</th>
               <th>By</th>
+              {isAdmin && <th>Rule</th>}
             </tr>
           </thead>
           <tbody>
@@ -218,6 +219,22 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                         </span>
                       ))}
                   </td>
+                  {isAdmin && (
+                    <td className="tx-rule">
+                      <button
+                        className="link small"
+                        disabled={!data.nameMap || tx.description.trim() === '' || data.busy !== undefined}
+                        title="Create or edit the rule for this transaction's name"
+                        // A click on the row toggles its selection; this button only opens the dialog.
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          data.openRule(tx.id);
+                        }}
+                      >
+                        {data.nameMap ? ruleActionLabel(tx, data.nameMap) : 'Rule'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -228,20 +245,17 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
       </p>
 
-      {data.nameMap && (
+      {data.ruleTx && data.nameMap && ruleLines([data.ruleTx], all ?? [], data.nameMap).map((line) => (
         <RulesDialog
-          lines={ruleLines(
-            (all ?? []).filter((tx) => selected.has(tx.id)),
-            all ?? [],
-            data.nameMap
-          )}
+          key={line.name}
+          line={line}
           all={all ?? []}
-          selectedIds={selected}
+          selectedIds={new Set([data.ruleTx!.id])}
           categories={categories}
-          onCancel={data.closeRules}
-          onApply={(edits) => void data.editRules(edits)}
+          onCancel={data.closeRule}
+          onApply={(edits) => void data.editRule(edits)}
         />
-      )}
+      ))}
       {resetAsk && (
         <ConfirmDialog
           question={resetAsk}

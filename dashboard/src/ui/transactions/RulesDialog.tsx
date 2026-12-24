@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import {
   countWrites,
   draftProblem,
@@ -19,13 +19,14 @@ import { subCategoriesOf } from '../../transactions/categories-view.js';
 import type { HomeTransaction } from '../../home/home-view.js';
 
 interface Props {
-  lines: RuleLine[];
+  line: RuleLine;
   /** Every transaction, to count what Apply would write. */
   all: readonly HomeTransaction[];
+  /** The transaction the dialog was opened from; empty when opened from the rules list. */
   selectedIds: ReadonlySet<string>;
   /** The categories list (ADR-016): each category's sub-categories to pick from. */
   categories: readonly CategoryDef[];
-  /** Offer "+ selected": only when the lines come from selected transactions. */
+  /** Offer "+ this transaction": only when opened from a transaction. */
   allowSelected?: boolean;
   onApply: (edits: RuleEdit[]) => void;
   onCancel: () => void;
@@ -37,139 +38,107 @@ export function sourceOf(line: RuleLine): string {
 }
 
 /**
- * "Edit rules" (ADR-015): one line per name among the selected rows. Each line's dropdown
- * removes the name from the map, makes it ask each time, or sets its category (with an
- * optional sub-category from the category's list); "Apply to" says which existing transactions follow; "Override
- * manual" lets them replace categories set by hand. "+ memo condition" adds a category for
- * the name's transactions whose memo contains some text (ADR-018). Changed lines are highlighted.
+ * Edit or create one name's rule (ADR-015), opened from a transaction or from the rules
+ * list. The dropdown removes the name from the map, makes it ask each time, or sets its
+ * category (with an optional sub-category from the category's list); "Apply to" says which
+ * existing transactions follow; "Override manual" lets them replace categories set by hand.
+ * "+ memo condition" adds a category for the name's transactions whose memo contains some
+ * text (ADR-018).
  */
-export function RulesDialog({ lines, all, selectedIds, categories, allowSelected = true, onApply, onCancel }: Props) {
-  const [drafts, setDrafts] = useState<Map<string, RuleDraft>>(() => new Map(lines.map((line) => [line.name, initialDraft(line.entry)])));
-  // Lines can change while the dialog is open (the table is live): a new one starts as it is.
-  const draftOf = (line: RuleLine, from: ReadonlyMap<string, RuleDraft> = drafts) => from.get(line.name) ?? initialDraft(line.entry);
-  const update = (line: RuleLine, change: Partial<RuleDraft>) =>
-    setDrafts((current) => new Map(current).set(line.name, updateDraft(draftOf(line, current), change)));
-  const edits = editsFrom(lines, drafts);
+export function RulesDialog({ line, all, selectedIds, categories, allowSelected = true, onApply, onCancel }: Props) {
+  const [draft, setDraft] = useState<RuleDraft>(() => initialDraft(line.entry));
+  const update = (change: Partial<RuleDraft>) => setDraft((current) => updateDraft(current, change));
+  const edits = editsFrom([line], new Map([[line.name, draft]]));
   const writes = countWrites(all, edits, selectedIds);
-  const blocked = lines.some((line) => lineEdited(line, draftOf(line)) && draftProblem(draftOf(line)) !== undefined);
-  const setMemoRules = (line: RuleLine, memoRules: MemoRuleDraft[]) => update(line, { memoRules });
+  const changed = lineEdited(line, draft);
+  const problem = changed ? draftProblem(draft) : undefined;
+  const isCategory = draft.choice !== '' && draft.choice !== 'remove' && draft.choice !== 'ask';
+  const subs = isCategory ? subCategoriesOf(categories, draft.choice) : [];
+  // A value the list lacks (set before it existed) stays choosable until changed.
+  const unlisted = isCategory && draft.subCategory !== '' && !subs.some((sub) => sub.id === draft.subCategory);
+  const memoRules = draft.memoRules ?? [];
+  const setMemoRules = (next: MemoRuleDraft[]) => update({ memoRules: next });
+  const title = line.entry ? 'Edit rule' : 'Create rule';
 
   return (
     <div className="dialog-backdrop" onClick={onCancel}>
-      <div className="dialog wide" role="dialog" aria-modal="true" aria-label="Edit rules" onClick={(event) => event.stopPropagation()}>
-        <h2>Edit rules</h2>
-        <p className="muted">Each name's rule decides the category of its transactions. Changes apply to new transactions; "Apply to" also updates existing ones.</p>
-        <div className="table-wrap">
-          <table className="table rules-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Rule</th>
-                <th>Sub-category</th>
-                <th>Apply to</th>
-                <th>Manual</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line) => {
-                const draft = draftOf(line);
-                const isCategory = draft.choice !== '' && draft.choice !== 'remove' && draft.choice !== 'ask';
-                const subs = isCategory ? subCategoriesOf(categories, draft.choice) : [];
-                // A value the list lacks (set before it existed) stays choosable until changed.
-                const unlisted = isCategory && draft.subCategory !== '' && !subs.some((sub) => sub.id === draft.subCategory);
-                const changed = lineEdited(line, draft);
-                const memoRules = draft.memoRules ?? [];
-                const problem = changed ? draftProblem(draft) : undefined;
-                return (
-                  <Fragment key={line.name}>
-                    <tr className={changed ? 'changed' : undefined}>
-                      <td>
-                        <div className="rule-name">
-                          <span dir="auto">{line.sample}</span>
-                          <span className="badge">{sourceOf(line)}</span>
-                        </div>
-                        {draft.choice !== 'remove' && (
-                          <button className="link small" onClick={() => setMemoRules(line, [...memoRules, EMPTY_MEMO_RULE])}>
-                            + memo condition
-                          </button>
-                        )}
-                      </td>
-                      <td>
-                        <select value={draft.choice} onChange={(event) => update(line, { choice: event.target.value as RuleChoice, subCategory: '' })}>
-                          {!line.entry && <option value="">— not in map —</option>}
-                          <option value="remove">Remove from map (ask the AI again)</option>
-                          <option value="ask">Ask each time</option>
-                          <option disabled>──────────</option>
-                          {categories.map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <select value={isCategory ? draft.subCategory : ''} disabled={!isCategory} onChange={(event) => update(line, { subCategory: event.target.value })}>
-                          <option value="">{isCategory ? 'None' : ''}</option>
-                          {subs.map((sub) => (
-                            <option key={sub.id} value={sub.id}>
-                              {sub.label}
-                            </option>
-                          ))}
-                          {unlisted && <option value={draft.subCategory}>{draft.subCategory} (not in list)</option>}
-                        </select>
-                      </td>
-                      <td>
-                        <select
-                          value={draft.scope}
-                          disabled={draft.choice === ''}
-                          onChange={(event) => update(line, { scope: event.target.value as RuleScope })}
-                        >
-                          <option value="future">Future only</option>
-                          {allowSelected && <option value="selected">+ selected ({line.selected})</option>}
-                          <option value="history">+ all history ({line.history})</option>
-                        </select>
-                      </td>
-                      <td>
-                        {line.manualHistory > 0 ? (
-                          <label className="check" title="Also replace categories set by hand on this name's transactions">
-                            <input
-                              type="checkbox"
-                              checked={draft.overrideManual}
-                              disabled={draft.scope === 'future'}
-                              onChange={(event) => update(line, { overrideManual: event.target.checked })}
-                            />
-                            Override {draft.scope === 'selected' ? line.manualSelected : line.manualHistory}
-                          </label>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                    {draft.choice !== 'remove' && (memoRules.length > 0 || problem) && (
-                      <tr className={changed ? 'changed memo-rules' : 'memo-rules'}>
-                        <td colSpan={5}>
-                          {memoRules.map((rule, index) => (
-                            <MemoRuleRow
-                              key={index}
-                              rule={rule}
-                              categories={categories}
-                              onChange={(next) => setMemoRules(line, memoRules.map((old, at) => (at === index ? next : old)))}
-                              onRemove={() => setMemoRules(line, memoRules.filter((_, at) => at !== index))}
-                            />
-                          ))}
-                          {problem && <p className="error small">{problem}</p>}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+      <div className="dialog wide" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+        <h2>{title}</h2>
+        <div className="rule-name">
+          <strong dir="auto">{line.sample}</strong>
+          <span className="badge">{sourceOf(line)}</span>
         </div>
+        <p className="muted">The name's rule decides the category of its transactions. Changes apply to new transactions; "Apply to" also updates existing ones.</p>
+
+        <div className="form-row">
+          <label className="field">
+            Rule
+            <select value={draft.choice} onChange={(event) => update({ choice: event.target.value as RuleChoice, subCategory: '' })}>
+              {!line.entry && <option value="">— not in map —</option>}
+              <option value="remove">Remove from map (ask the AI again)</option>
+              <option value="ask">Ask each time</option>
+              <option disabled>──────────</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Sub-category
+            <select value={isCategory ? draft.subCategory : ''} disabled={!isCategory} onChange={(event) => update({ subCategory: event.target.value })}>
+              <option value="">{isCategory ? 'None' : ''}</option>
+              {subs.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.label}
+                </option>
+              ))}
+              {unlisted && <option value={draft.subCategory}>{draft.subCategory} (not in list)</option>}
+            </select>
+          </label>
+          <label className="field">
+            Apply to
+            <select value={draft.scope} disabled={draft.choice === ''} onChange={(event) => update({ scope: event.target.value as RuleScope })}>
+              <option value="future">Future only</option>
+              {allowSelected && <option value="selected">+ this transaction</option>}
+              <option value="history">+ all history ({line.history})</option>
+            </select>
+          </label>
+          {line.manualHistory > 0 && (
+            <label className="check" title="Also replace categories set by hand on this name's transactions">
+              <input
+                type="checkbox"
+                checked={draft.overrideManual}
+                disabled={draft.scope === 'future'}
+                onChange={(event) => update({ overrideManual: event.target.checked })}
+              />
+              Override manual ({draft.scope === 'selected' ? line.manualSelected : line.manualHistory})
+            </label>
+          )}
+        </div>
+
+        {draft.choice !== 'remove' && (
+          <div className="memo-rules">
+            {memoRules.map((rule, index) => (
+              <MemoRuleRow
+                key={index}
+                rule={rule}
+                categories={categories}
+                onChange={(next) => setMemoRules(memoRules.map((old, at) => (at === index ? next : old)))}
+                onRemove={() => setMemoRules(memoRules.filter((_, at) => at !== index))}
+              />
+            ))}
+            <button className="link small" onClick={() => setMemoRules([...memoRules, EMPTY_MEMO_RULE])}>
+              + memo condition
+            </button>
+          </div>
+        )}
+        {problem && <p className="error small">{problem}</p>}
+
         <div className="actions">
-          <button disabled={edits.length === 0 || blocked} onClick={() => onApply(edits)}>
-            Apply ({edits.length} {edits.length === 1 ? 'rule' : 'rules'}, {writes} {writes === 1 ? 'transaction' : 'transactions'})
+          <button disabled={edits.length === 0 || problem !== undefined} onClick={() => onApply(edits)}>
+            Apply ({writes} {writes === 1 ? 'transaction' : 'transactions'})
           </button>
           <button onClick={onCancel}>Cancel</button>
         </div>

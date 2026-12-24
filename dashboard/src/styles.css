@@ -443,29 +443,20 @@ tr.selected > td:first-child {
   overflow: auto;
 }
 
-.rules-table td {
-  vertical-align: middle;
-}
-
-.rules-table .rule-name {
+/* The rule dialog (ADR-015): the name it edits, then its fields. */
+.rule-name {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.rules-table input:not([type='checkbox']) {
-  width: 9rem;
+.form-row > .check {
+  align-self: center;
 }
 
-/* A line whose rule, or reach, the admin changed. */
-.rules-table tr.changed {
-  background: #dbeafe;
-}
-
-/* A name's memo conditions, in the row under it (ADR-018). */
-.rules-table tr.memo-rules td {
-  border-top: none;
-  padding-top: 0;
+/* A name's memo conditions, under its rule (ADR-018). */
+.memo-rules {
+  margin: 0.75rem 0;
 }
 
 .memo-rule {
@@ -473,7 +464,11 @@ tr.selected > td:first-child {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 0.25rem 0 0.25rem 1.5rem;
+  margin: 0.25rem 0;
+}
+
+.memo-rule input {
+  width: 12rem;
 }
 
 /* The app name with the build's commit and time under it. */

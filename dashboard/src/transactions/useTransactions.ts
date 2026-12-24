@@ -15,10 +15,10 @@ export type SelectionAction = 'setCategory' | 'editRules' | 'reset' | 'categoriz
 
 /**
  * The Transactions tab's state: every transaction (a selection can span date ranges),
- * those in the date range, accounts, and the admin's actions. All live: a change arrives
- * through the listeners.
+ * those in the date range, accounts, the name map (admins only: viewers cannot read it),
+ * and the admin's actions. All live: a change arrives through the listeners.
  */
-export function useTransactions() {
+export function useTransactions(isAdmin: boolean) {
   const { categories } = useCategoryList();
   const [range, setRange] = useState<DateRange>(() => monthRange(new Date()));
   const [all, setAll] = useState<HomeTransaction[]>();
@@ -28,6 +28,9 @@ export function useTransactions() {
   const [busy, setBusy] = useState<SelectionAction>();
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [nameMap, setNameMap] = useState<NameMap>();
+  // The transaction whose name's rule is being edited; undefined while the dialog is closed.
+  const [ruleTxId, setRuleTxId] = useState<string>();
 
   useEffect(() => {
     const failed = (what: string) => (failure: Error) => {
@@ -37,18 +40,21 @@ export function useTransactions() {
     // Categories from earlier designs read as none, so they count as not categorized (ADR-013).
     const onTransactions = (rows: HomeTransaction[]) => setAll(rows.map((tx) => ({ ...tx, classification: currentClassification(tx.classification) })));
     const stops = [watchAllTransactions(onTransactions, failed('the transactions')), watchAccounts(setAccounts, failed('the accounts'))];
+    if (isAdmin) {
+      stops.push(service.watchNameMap(setNameMap, failed('the name map')));
+    }
     return () => stops.forEach((stop) => stop());
-  }, []);
+  }, [isAdmin]);
 
   const { startIso, endIso } = rangeBounds(isValidRange(range) ? range : monthRange(new Date()));
 
-  // Runs an action on the selected rows; it returns the result line to show.
-  const runAction = async (action: SelectionAction, run: (ids: string[]) => Promise<string>) => {
+  // Runs an action on the selected rows (or on `ids`); it returns the result line to show.
+  const runAction = async (action: SelectionAction, run: (ids: string[]) => Promise<string>, ids: string[] = [...selected]) => {
     setBusy(action);
     setError(undefined);
     setMessage(undefined);
     try {
-      setMessage(await run([...selected]));
+      setMessage(await run(ids));
     } catch (caught) {
       setError(describeCallError(caught));
     } finally {
@@ -63,21 +69,14 @@ export function useTransactions() {
       return describeSetCategory(updated, subCategory ? `${label} · ${subCategoryLabel(categories, category, subCategory)}` : label);
     });
 
-  // "Edit rules": the name map, read fresh each time the dialog opens; undefined while closed.
-  const [nameMap, setNameMap] = useState<NameMap>();
-  const openRules = async () => {
-    setError(undefined);
-    setMessage(undefined);
-    try {
-      setNameMap(await service.readNameMap());
-    } catch (caught) {
-      console.error('Reading the name map failed:', caught);
-      setError('Could not read the name map. Try again.');
+  // One row's rule: "+ this transaction" in the dialog reaches that row only.
+  const editRule = (edits: RuleEdit[]) => {
+    const txId = ruleTxId;
+    setRuleTxId(undefined);
+    if (txId === undefined) {
+      return Promise.resolve();
     }
-  };
-  const editRules = (edits: RuleEdit[]) => {
-    setNameMap(undefined);
-    return runAction('editRules', async (transactionIds) => describeEditRules(await service.editRules({ edits, transactionIds })));
+    return runAction('editRules', async (transactionIds) => describeEditRules(await service.editRules({ edits, transactionIds })), [txId]);
   };
 
   const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated));
@@ -109,9 +108,14 @@ export function useTransactions() {
       }),
     setCategory,
     nameMap,
-    openRules,
-    closeRules: () => setNameMap(undefined),
-    editRules,
+    ruleTx: all?.find((tx) => tx.id === ruleTxId),
+    openRule: (txId: string) => {
+      setError(undefined);
+      setMessage(undefined);
+      setRuleTxId(txId);
+    },
+    closeRule: () => setRuleTxId(undefined),
+    editRule,
     resetCategory,
     setNote,
     categorizeSelected

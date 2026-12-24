@@ -8,12 +8,11 @@ import * as service from './transactions-service.js';
 
 /**
  * The Rules tab's state (admins only, ADR-015): the name map and every transaction (for
- * each name's counts), both live, the selected names, and saving edits.
+ * each name's counts), both live, and saving one name's edit.
  */
 export function useRules() {
   const [names, setNames] = useState<NameMap>();
   const [all, setAll] = useState<HomeTransaction[]>();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
@@ -36,8 +35,6 @@ export function useRules() {
     try {
       // No transaction selection here: edits reach future names or all history only.
       setMessage(describeEditRules(await service.editRules({ edits, transactionIds: [] })));
-      // A removed name leaves the list, so its selection would linger unseen.
-      setSelected(new Set());
     } catch (caught) {
       setError(describeCallError(caught));
     } finally {
@@ -48,16 +45,9 @@ export function useRules() {
   return {
     names,
     all,
-    selected,
     saving,
     error,
     message,
-    select: (ids: readonly string[], on: boolean) =>
-      setSelected((current) => {
-        const next = new Set(current);
-        ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
-        return next;
-      }),
     editRules
   };
 }

@@ -1,6 +1,6 @@
 // The only module that calls the categorization and note functions and reads the name map
 // and the categories list (ADR-013, ADR-015, ADR-016). Transactions and accounts come through home/home-service.ts.
-import { doc, getDoc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
+import { doc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
   CATEGORIES_DOC,
@@ -31,12 +31,7 @@ export async function setCategory(request: SetCategoryRequest): Promise<SetCateg
 const nameMapDoc = () => doc(firestore, NAME_MAP_COLLECTION, NAME_MAP_DOC);
 const namesIn = (data: unknown): NameMap => (data as NameMapDoc | undefined)?.names ?? {};
 
-/** The name map as it is now, for "Edit rules" (admins may read it: firestore.rules). */
-export async function readNameMap(): Promise<NameMap> {
-  return namesIn((await getDoc(nameMapDoc())).data());
-}
-
-/** Calls `onChange` with the name map now and after every change, for the Rules tab. */
+/** Calls `onChange` with the name map now and after every change (admins may read it: firestore.rules). */
 export function watchNameMap(onChange: (names: NameMap) => void, onError: (error: Error) => void): Unsubscribe {
   return onSnapshot(nameMapDoc(), (snapshot) => onChange(namesIn(snapshot.data())), onError);
 }
