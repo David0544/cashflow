@@ -9,6 +9,7 @@ import {
 } from '../../../../functions/src/categorization/api.js';
 import { categoryRemovalBlocker, descriptionHint, type CategoryRow } from '../../transactions/categories-view.js';
 import { ExcludeFromTotalsField } from './ExcludeFromTotalsField.js';
+import { HebrewNameField } from './HebrewNameField.js';
 
 interface Props {
   category: CategoryRow;
@@ -24,12 +25,15 @@ interface Props {
  */
 export function CategoryDialog({ category, onEdit, onClose }: Props) {
   const [label, setLabel] = useState(category.label);
+  const [labelHe, setLabelHe] = useState(category.labelHe);
   const [description, setDescription] = useState(category.description);
   const [excludeFromTotals, setExcludeFromTotals] = useState(category.excludeFromTotals);
   const [newSub, setNewSub] = useState('');
+  const [newSubHe, setNewSubHe] = useState('');
   const id: Category = category.id;
   const removalBlocker = categoryRemovalBlocker(category);
-  const changed = label.trim() !== category.label || description.trim() !== category.description || excludeFromTotals !== category.excludeFromTotals;
+  const changed =
+    label.trim() !== category.label || labelHe.trim() !== category.labelHe || description.trim() !== category.description || excludeFromTotals !== category.excludeFromTotals;
   const act = (request: EditCategoriesRequest) => {
     onEdit(request);
     onClose();
@@ -43,6 +47,7 @@ export function CategoryDialog({ category, onEdit, onClose }: Props) {
           Name
           <input value={label} maxLength={MAX_CATEGORY_LABEL} onChange={(event) => setLabel(event.target.value)} />
         </label>
+        <HebrewNameField value={labelHe} maxLength={MAX_CATEGORY_LABEL} onChange={setLabelHe} />
         <label className="field">
           Description <span className="muted">{descriptionHint(excludeFromTotals)}</span>
           <textarea rows={3} value={description} maxLength={MAX_CATEGORY_DESCRIPTION} onChange={(event) => setDescription(event.target.value)} />
@@ -51,7 +56,7 @@ export function CategoryDialog({ category, onEdit, onClose }: Props) {
         <div className="actions">
           <button
             disabled={!changed || !label.trim() || !description.trim()}
-            onClick={() => act({ action: 'updateCategory', category: id, label, description, excludeFromTotals })}
+            onClick={() => act({ action: 'updateCategory', category: id, label, labelHe, description, excludeFromTotals })}
           >
             Save
           </button>
@@ -62,13 +67,14 @@ export function CategoryDialog({ category, onEdit, onClose }: Props) {
           className="form-row"
           onSubmit={(event) => {
             event.preventDefault();
-            act({ action: 'addSubCategory', category: id, label: newSub });
+            act({ action: 'addSubCategory', category: id, label: newSub, labelHe: newSubHe });
           }}
         >
           <label className="field">
             Name
             <input value={newSub} maxLength={MAX_SUB_CATEGORY_LABEL} placeholder="e.g. Fast food" onChange={(event) => setNewSub(event.target.value)} />
           </label>
+          <HebrewNameField value={newSubHe} maxLength={MAX_SUB_CATEGORY_LABEL} onChange={setNewSubHe} />
           <button type="submit" disabled={!newSub.trim()}>
             Add
           </button>

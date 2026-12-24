@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Classification } from '../../../../functions/src/categorization/api.js';
 import type { NameMap } from '../../../../functions/src/categorization/names.js';
+import { useLanguage } from '../../i18n/LanguageProvider.js';
+import { labelIn } from '../../i18n/language.js';
 import { categoryRows } from '../../transactions/categories-view.js';
 import type { useCategories } from '../../transactions/useCategories.js';
 import { CategoryDialog } from './CategoryDialog.js';
@@ -27,6 +29,7 @@ interface Props {
  * once unused). "Add category" adds one. Collapsible, so the rules below are in reach.
  */
 export function CategoriesSection({ list, names, classifications, picked, onPick }: Props) {
+  const { language } = useLanguage();
   const [open, setOpen] = useState(true);
   const [chosen, setChosen] = useState<{ category: string; sub: string }>();
   const [editing, setEditing] = useState<string>();
@@ -74,7 +77,7 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                     <td>
                       <div className="section-header">
                         <strong>
-                          {row.label}
+                          {labelIn(row, language)}
                           {row.excludeFromTotals && (
                             <span className="badge" title="Home counts it in no total, and the AI never picks it">
                               not in totals
@@ -110,7 +113,7 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                                 setChosen({ category: row.id, sub: sub.id });
                               }}
                             >
-                              {sub.label} {sub.transactions}
+                              {labelIn(sub, language)} {sub.transactions}
                             </button>
                           ))}
                         </span>

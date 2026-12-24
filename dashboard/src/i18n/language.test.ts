@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { directionOf, initialsOf, labelIn, languageFromBrowser, pickLanguage } from './language.js';
+import { directionOf, initialsOf, labelIn, languageFromBrowser, localizedCategories, pickLanguage } from './language.js';
 
 describe('languageFromBrowser', () => {
   it('takes the first language spoken, by its base code', () => {
@@ -32,6 +32,36 @@ describe('labelIn', () => {
     expect(labelIn({ label: 'Groceries', labelHe: 'מכולת' }, 'en')).toBe('Groceries');
     expect(labelIn({ label: 'Groceries' }, 'he')).toBe('Groceries');
     expect(labelIn({ label: 'Groceries', labelHe: '' }, 'he')).toBe('Groceries');
+  });
+});
+
+describe('localizedCategories', () => {
+  const list = [
+    {
+      id: 'restaurants',
+      label: 'Restaurants',
+      labelHe: 'מסעדות',
+      description: 'd',
+      subCategories: [
+        { id: 'Cafe', label: 'Cafe', labelHe: 'קפה' },
+        { id: 'Bar', label: 'Bar', labelHe: 'בר' },
+        { id: 'Pizza', label: 'Pizza' }
+      ]
+    }
+  ];
+
+  it('shows Hebrew names, sorted (Hebrew first), keeping ids and English fallbacks', () => {
+    const [restaurants] = localizedCategories(list, 'he');
+    expect(restaurants!.label).toBe('מסעדות');
+    expect(restaurants!.subCategories.map((sub) => [sub.id, sub.label])).toEqual([
+      ['Bar', 'בר'],
+      ['Cafe', 'קפה'],
+      ['Pizza', 'Pizza']
+    ]);
+  });
+
+  it('leaves the list as it is in English', () => {
+    expect(localizedCategories(list, 'en')).toBe(list);
   });
 });
 

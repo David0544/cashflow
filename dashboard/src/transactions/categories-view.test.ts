@@ -41,8 +41,8 @@ describe('categoryRows', () => {
       ['Own transfers', 0, 0]
     ]);
     expect(rows.map((row) => row.excludeFromTotals)).toEqual([false, false, true]);
-    expect(rows[0]!.subCategories).toEqual([{ id: 'Cafe', label: 'Coffee', listed: true, rules: 1, transactions: 2 }]);
-    expect(rows[1]!.subCategories).toEqual([{ id: 'Bakery', label: 'Bakery', listed: true, rules: 0, transactions: 0 }]);
+    expect(rows[0]!.subCategories).toEqual([{ id: 'Cafe', label: 'Coffee', labelHe: '', listed: true, rules: 1, transactions: 2 }]);
+    expect(rows[1]!.subCategories).toEqual([{ id: 'Bakery', label: 'Bakery', labelHe: '', listed: true, rules: 0, transactions: 0 }]);
   });
 
   it('adds sub-categories the data uses but the list lacks, marked unlisted', () => {
@@ -96,7 +96,7 @@ describe('describeEditCategories', () => {
 
 
 describe('categoryRemovalBlocker (ADR-019)', () => {
-  const row = (id: string, rules: number, transactions: number): CategoryRow => ({ id, label: id, description: 'd', excludeFromTotals: false, subCategories: [], rules, transactions });
+  const row = (id: string, rules: number, transactions: number): CategoryRow => ({ id, label: id, labelHe: '', description: 'd', excludeFromTotals: false, subCategories: [], rules, transactions });
 
   it('allows removing an unused category', () => {
     expect(categoryRemovalBlocker(row('pets', 0, 0))).toBeUndefined();

@@ -35,8 +35,10 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
 - [x] Dashboard: `i18n/` (dictionary, `LanguageProvider`, `useT()`), `<html lang dir>`
 - [x] Dashboard: user menu (avatar, language picker, sign out)
 - [x] CSS: logical properties, menu styles, amounts left-to-right
-- [ ] Category names: show `labelHe` in Hebrew everywhere a category or sub-category
-      label shows; Hebrew name fields in the category and sub-category dialogs
+- [x] Category names: show `labelHe` in Hebrew everywhere a category or sub-category
+      label shows; Hebrew name fields in the category and sub-category dialogs.
+      `CategoriesProvider` hands out `categories` with names in the user's language
+      (`localizedCategories`); `doc` stays as stored, for the edit dialogs.
 - [ ] Translate screens, one at a time (each a separate commit). Still English: sign-in
       error messages (`auth/session.ts` `describeSignInError`).
   - [x] Shell, sign-in, no-access, tabs

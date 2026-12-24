@@ -1,5 +1,6 @@
 // Pure language rules: which language to show, its direction, and a category's name in it.
 // No Firebase or React imports, so it is unit-tested in Node.
+import type { CategoryDef } from '../../../functions/src/categorization/api.js';
 import { LANGUAGES, type Language } from '../../../functions/src/preferences/api.js';
 
 export type { Language };
@@ -36,6 +37,24 @@ export function pickLanguage(saved: unknown, cached: unknown, browser: readonly 
 /** A category's or sub-category's name in the language: the Hebrew one when set, else `label`. */
 export const labelIn = (item: { label: string; labelHe?: string }, language: Language): string =>
   (language === 'he' && item.labelHe) || item.label;
+
+/**
+ * The list as screens show it: each category's and sub-category's `label` in the language,
+ * sub-categories sorted by it. Ids are unchanged, so picking from it is safe; edits read
+ * the stored list instead.
+ */
+export function localizedCategories(categories: readonly CategoryDef[], language: Language): readonly CategoryDef[] {
+  if (language === 'en') {
+    return categories;
+  }
+  return categories.map((category) => ({
+    ...category,
+    label: labelIn(category, language),
+    subCategories: category.subCategories
+      .map((sub) => ({ ...sub, label: labelIn(sub, language) }))
+      .sort((a, b) => a.label.localeCompare(b.label, language))
+  }));
+}
 
 /** Up to two initials for the avatar: "Dana Levi" → "DL", "dana@x.com" → "D". */
 export function initialsOf(name: string): string {

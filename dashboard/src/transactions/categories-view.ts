@@ -21,6 +21,8 @@ export interface Usage {
 export interface SubCategoryRow extends Usage {
   id: string;
   label: string;
+  /** The Hebrew name (ADR-023); '' when none. */
+  labelHe: string;
   /** False: used by the data but missing from the list (imported later, or not at all). */
   listed: boolean;
 }
@@ -28,6 +30,8 @@ export interface SubCategoryRow extends Usage {
 export interface CategoryRow extends Usage {
   id: string;
   label: string;
+  /** The Hebrew name (ADR-023); '' when none. */
+  labelHe: string;
   description: string;
   /** Home leaves it out of totals, and the AI never picks it (ADR-020). */
   excludeFromTotals: boolean;
@@ -47,11 +51,12 @@ export function categoryRows(
   const rows: CategoryRow[] = (doc?.categories ?? DEFAULT_CATEGORIES).map((category) => ({
     id: category.id,
     label: category.label,
+    labelHe: category.labelHe ?? '',
     description: category.description,
     excludeFromTotals: category.excludeFromTotals === true,
     rules: 0,
     transactions: 0,
-    subCategories: category.subCategories.map((sub) => ({ ...sub, listed: true, rules: 0, transactions: 0 }))
+    subCategories: category.subCategories.map((sub) => ({ ...sub, labelHe: sub.labelHe ?? '', listed: true, rules: 0, transactions: 0 }))
   }));
   const countCategory = (category: string, field: keyof Usage) => {
     const row = rows.find((candidate) => candidate.id === category);
@@ -66,7 +71,7 @@ export function categoryRows(
     }
     let sub = row.subCategories.find((candidate) => candidate.id === subCategory);
     if (!sub) {
-      sub = { id: subCategory, label: subCategory, listed: false, rules: 0, transactions: 0 };
+      sub = { id: subCategory, label: subCategory, labelHe: '', listed: false, rules: 0, transactions: 0 };
       row.subCategories.push(sub);
     }
     sub[field] += 1;

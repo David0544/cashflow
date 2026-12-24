@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MAX_SUB_CATEGORY_LABEL, type Category, type EditCategoriesRequest } from '../../../../functions/src/categorization/api.js';
 import { plural } from '../../format.js';
 import type { CategoryRow, SubCategoryRow } from '../../transactions/categories-view.js';
+import { HebrewNameField } from './HebrewNameField.js';
 
 interface Props {
   category: CategoryRow;
@@ -22,6 +23,7 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
   const targets = category.subCategories.filter((other) => other.listed && other.id !== sub.id);
   const [target, setTarget] = useState(targets[0]?.id ?? NONE);
   const [label, setLabel] = useState(sub.label);
+  const [labelHe, setLabelHe] = useState(sub.labelHe);
   const used = sub.rules > 0 || sub.transactions > 0;
   const id: Category = category.id;
   const act = (request: EditCategoriesRequest) => {
@@ -44,14 +46,15 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
             className="form-row"
             onSubmit={(event) => {
               event.preventDefault();
-              act({ action: 'renameSubCategory', category: id, subCategory: sub.id, label });
+              act({ action: 'renameSubCategory', category: id, subCategory: sub.id, label, labelHe });
             }}
           >
             <label className="field">
               Name
               <input value={label} maxLength={MAX_SUB_CATEGORY_LABEL} onChange={(event) => setLabel(event.target.value)} />
             </label>
-            <button type="submit" disabled={!label.trim() || label.trim() === sub.label}>
+            <HebrewNameField value={labelHe} maxLength={MAX_SUB_CATEGORY_LABEL} onChange={setLabelHe} />
+            <button type="submit" disabled={!label.trim() || (label.trim() === sub.label && labelHe.trim() === sub.labelHe)}>
               Rename
             </button>
           </form>
