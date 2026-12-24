@@ -278,6 +278,11 @@ button.link {
   color: #656d76;
 }
 
+/* The Transactions tab's amount bounds: a number needs less room than text. */
+.amount-input {
+  width: 6rem;
+}
+
 /* A field on its own line in a dialog, e.g. a category's description. */
 .dialog > .field {
   margin-bottom: 0.75rem;

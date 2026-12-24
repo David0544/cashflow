@@ -23,18 +23,39 @@ export interface TransactionFilters {
   category: Category | typeof NEEDS_CATEGORY | typeof NOT_CATEGORIZED | '';
   /** With a category: a sub-category id, NO_SUB_CATEGORY, or '' for all of the category. */
   subCategory: string;
+  /**
+   * Inclusive bounds on the amount without its sign (a charge and a refund of 200 both
+   * match 200), as typed; '' or anything not a number means no bound. Currencies are not converted.
+   */
+  minAmount: string;
+  maxAmount: string;
 }
 
 
-export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '' };
+export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '', minAmount: '', maxAmount: '' };
+
+/** A typed bound as a number; undefined for none. Accepts "1,200" and spaces. */
+export function parseAmountBound(value: string): number | undefined {
+  const cleaned = value.replace(/[,\s]/g, '');
+  if (cleaned === '') {
+    return undefined;
+  }
+  const amount = Number(cleaned);
+  return Number.isFinite(amount) ? Math.abs(amount) : undefined;
+}
 
 export const needsCategory = (tx: HomeTransaction): boolean => tx.classification?.category === null;
 
 export function filterTransactions(transactions: readonly HomeTransaction[], filters: TransactionFilters): HomeTransaction[] {
   const text = filters.text.trim().toLowerCase();
+  const min = parseAmountBound(filters.minAmount);
+  const max = parseAmountBound(filters.maxAmount);
   return transactions.filter((tx) => {
     const category = tx.classification?.category;
+    const amount = Math.abs(tx.signedAmount);
     return (
+      (min === undefined || amount >= min) &&
+      (max === undefined || amount <= max) &&
       (text === '' || tx.description.toLowerCase().includes(text) || tx.memo.toLowerCase().includes(text)) &&
       (filters.accountId === '' || tx.accountId === filters.accountId) &&
       (filters.category === '' ||

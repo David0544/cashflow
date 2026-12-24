@@ -8,6 +8,7 @@ import {
   describeSetCategory,
   EMPTY_FILTERS,
   filterTransactions,
+  parseAmountBound,
   NEEDS_CATEGORY,
   NO_SUB_CATEGORY,
   NOT_CATEGORIZED,
@@ -44,6 +45,28 @@ describe('filterTransactions', () => {
 
   it('filters by text, ignoring case', () => {
     expect(filterTransactions(rows, { ...EMPTY_FILTERS, text: 'pay' }).map((t) => t.id)).toEqual(['b']);
+  });
+
+  it('filters by amount without its sign, bounds included, each side optional', () => {
+    const priced = [
+      { ...tx('a', 'Shop'), signedAmount: -50 },
+      { ...tx('b', 'Refund'), signedAmount: 200 },
+      { ...tx('c', 'Rent'), signedAmount: -1200 }
+    ];
+    const ids = (minAmount: string, maxAmount: string) => filterTransactions(priced, { ...EMPTY_FILTERS, minAmount, maxAmount }).map((t) => t.id);
+    expect(ids('50', '200')).toEqual(['a', 'b']);
+    expect(ids('100', '')).toEqual(['b', 'c']);
+    expect(ids('', '1,200')).toEqual(['a', 'b', 'c']);
+    expect(ids('abc', '')).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('parseAmountBound', () => {
+  it('reads plain, comma-grouped and negative numbers; nothing else is a bound', () => {
+    expect(parseAmountBound('1,200.5')).toBe(1200.5);
+    expect(parseAmountBound(' -30 ')).toBe(30);
+    expect(parseAmountBound('')).toBeUndefined();
+    expect(parseAmountBound('12a')).toBeUndefined();
   });
 });
 

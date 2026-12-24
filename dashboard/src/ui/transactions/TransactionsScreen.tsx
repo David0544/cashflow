@@ -108,6 +108,28 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
             ))}
           </select>
         </label>
+        <label className="field">
+          Amount from
+          <input
+            className="amount-input"
+            inputMode="decimal"
+            value={filters.minAmount}
+            placeholder="any"
+            title="Without its sign: a charge and a refund of the same size both match"
+            onChange={(event) => setFilter({ minAmount: event.target.value })}
+          />
+        </label>
+        <label className="field">
+          Amount to
+          <input
+            className="amount-input"
+            inputMode="decimal"
+            value={filters.maxAmount}
+            placeholder="any"
+            title="Without its sign: a charge and a refund of the same size both match"
+            onChange={(event) => setFilter({ maxAmount: event.target.value })}
+          />
+        </label>
       </div>
       {isAdmin && (
         <SelectionActions
