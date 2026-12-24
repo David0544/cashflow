@@ -109,8 +109,19 @@ export type NameEntry = ({ category: Category; subCategory: string | null } | { 
  * "If the memo contains this text, the category is …" for one name (ADR-018). The text is
  * matched ignoring case and spacing; the first matching condition of a name wins.
  */
+/**
+ * One of a name's conditions (ADR-018, ADR-022): it matches a transaction when every part
+ * it has matches, the memo text and the amount range. At least one part is set.
+ */
 export interface MemoRule {
+  /** Comma-separated texts, any of which the memo contains; empty when only the amount counts. */
   contains: string;
+  /**
+   * The amount range, read as the Transactions tab's Amount filter reads it (amountInRange):
+   * plain bounds compare the size, a negative one compares signed amounts. Absent: open.
+   */
+  minAmount?: number;
+  maxAmount?: number;
   category: Category;
   subCategory: string | null;
 }
@@ -118,6 +129,8 @@ export interface MemoRule {
 /** Most memo conditions one name holds, and the longest text one matches. */
 export const MAX_MEMO_RULES = 20;
 export const MAX_MEMO_TEXT = 300;
+/** The largest amount bound a condition takes, either sign. */
+export const MAX_RULE_AMOUNT = 1_000_000_000;
 
 /**
  * `settings/merchant_categories`: normalized description → entry. One document, written by

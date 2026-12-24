@@ -1,7 +1,7 @@
 // Pure rules for the Transactions tab (ADR-013): filters, each row's category state, and
 // what "Categorize selected" asks. No Firebase or React imports; tested in Node.
 import { type Category } from '../../../functions/src/categorization/api.js';
-import { isByUser } from '../../../functions/src/categorization/names.js';
+import { amountInRange, isByUser } from '../../../functions/src/categorization/names.js';
 import { plural } from '../format.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import { NO_SUB_CATEGORY } from './categories-view.js';
@@ -54,14 +54,11 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
   const text = filters.text.trim().toLowerCase();
   const min = parseAmountBound(filters.minAmount);
   const max = parseAmountBound(filters.maxAmount);
-  const signed = (min ?? 0) < 0 || (max ?? 0) < 0;
   return transactions.filter((tx) => {
     const category = tx.classification?.category;
-    const amount = signed ? tx.signedAmount : Math.abs(tx.signedAmount);
     return (
       (filters.direction === '' || tx.direction === filters.direction) &&
-      (min === undefined || amount >= min) &&
-      (max === undefined || amount <= max) &&
+      amountInRange(tx.signedAmount, min, max) &&
       (text === '' || [tx.description, tx.memo, tx.note ?? ''].some((field) => field.toLowerCase().includes(text))) &&
       (filters.accountId === '' || tx.accountId === filters.accountId) &&
       (filters.category === '' ||

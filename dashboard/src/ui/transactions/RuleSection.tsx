@@ -37,8 +37,9 @@ export function ruleProblem(line: RuleLine, draft: RuleDraft): string | undefine
  * Categorization tab's rule dialog. The dropdown removes the name from the map, makes it
  * ask each time, or sets its category (with an optional sub-category from the category's
  * list); "Apply to" says which existing transactions follow; "Override manual" lets them
- * replace categories set by hand. "+ memo condition" adds a category for the name's
- * transactions whose memo contains some text (ADR-018).
+ * replace categories set by hand. "+ condition" adds a category for the name's
+ * transactions whose memo contains some text, whose amount is in a range, or both
+ * (ADR-018, ADR-022).
  */
 export function RuleSection({ line, draft, onChange, categories, allowSelected = true }: Props) {
   const update = (change: Partial<RuleDraft>) => onChange(updateDraft(draft, change));
@@ -118,7 +119,7 @@ export function RuleSection({ line, draft, onChange, categories, allowSelected =
             />
           ))}
           <button className="link small" onClick={() => setMemoRules([...memoRules, EMPTY_MEMO_RULE])}>
-            + memo condition
+            + condition
           </button>
         </div>
       )}
@@ -135,8 +136,10 @@ interface MemoRuleRowProps {
 }
 
 /**
- * One memo condition: "Memo contains [text] → [category] [sub-category] ✕", where the text
- * may list several, comma-separated, any of which matches. Checked in the order shown.
+ * One condition: "Memo contains [text] Amount [from] to [to] → [category] [sub-category] ✕".
+ * The text may list several, comma-separated, any of which matches; the amount reads as
+ * the Transactions tab's Amount filter. Either part may stay empty, not both. Checked in
+ * the order shown.
  */
 function MemoRuleRow({ rule, categories, onChange, onRemove }: MemoRuleRowProps) {
   const subs = rule.category ? subCategoriesOf(categories, rule.category) : [];
@@ -153,6 +156,26 @@ function MemoRuleRow({ rule, categories, onChange, onRemove }: MemoRuleRowProps)
           placeholder="text, or several: a, b"
           title="Comma-separated: the condition holds when the memo contains any of them"
           onChange={(event) => onChange({ ...rule, contains: event.target.value })}
+        />
+      </label>
+      <label title="As the Amount filter: 1000 matches 1,000 in or out; a negative bound (-1000) compares signed amounts. Same from and to: exactly that amount.">
+        Amount{' '}
+        <input
+          className="amount-input"
+          inputMode="decimal"
+          value={rule.minAmount ?? ''}
+          placeholder="from"
+          aria-label="Amount from"
+          onChange={(event) => onChange({ ...rule, minAmount: event.target.value })}
+        />{' '}
+        to{' '}
+        <input
+          className="amount-input"
+          inputMode="decimal"
+          value={rule.maxAmount ?? ''}
+          placeholder="to"
+          aria-label="Amount to"
+          onChange={(event) => onChange({ ...rule, maxAmount: event.target.value })}
         />
       </label>
       <span aria-hidden="true">→</span>
@@ -173,7 +196,7 @@ function MemoRuleRow({ rule, categories, onChange, onRemove }: MemoRuleRowProps)
         ))}
         {unlisted && <option value={rule.subCategory}>{rule.subCategory} (not in list)</option>}
       </select>
-      <button className="link" aria-label="Remove this memo condition" onClick={onRemove}>
+      <button className="link" aria-label="Remove this condition" onClick={onRemove}>
         ✕
       </button>
     </div>

@@ -38,6 +38,8 @@ export interface NamedTransaction {
   description: string;
   /** Matched by the name's memo conditions (ADR-018); missing counts as empty. */
   memo?: string;
+  /** Matched by a condition's amount range (ADR-022); missing never matches one. */
+  signedAmount?: number;
   classification?: Classification;
 }
 
@@ -61,25 +63,43 @@ export function currentClassification(value: unknown): Classification | undefine
 }
 
 /**
- * The first of the entry's memo conditions the memo matches: it contains any of the
- * condition's comma-separated texts, ignoring case and spacing (ADR-018).
+ * Whether an amount is within the bounds, as the Transactions tab's Amount filter reads
+ * them: plain bounds compare the size (200 matches +200 and -200); a negative bound
+ * compares signed amounts (-200 to -100: money out only). An absent bound is open.
  */
-export function memoRuleFor(entry: NameEntry, memo: string | undefined): MemoRule | undefined {
-  const text = normalizeName(memo ?? '');
-  if (text === '') {
-    return undefined;
-  }
-  // Empty text would match every memo; editRules refuses it, and memoTerms drops it anyway.
-  return entry.memoRules?.find((rule) => memoTerms(rule.contains).some((term) => text.includes(term)));
+export function amountInRange(signedAmount: number, min: number | undefined, max: number | undefined): boolean {
+  const signed = (min ?? 0) < 0 || (max ?? 0) < 0;
+  const amount = signed ? signedAmount : Math.abs(signedAmount);
+  return (min === undefined || amount >= min) && (max === undefined || amount <= max);
 }
 
 /**
- * A transaction's classification from its name's entry and its memo: a matching memo
- * condition first, else the entry's own rule. `byRule` marks a rule an admin set; memo
+ * The first of the entry's conditions the transaction matches (ADR-018, ADR-022): every
+ * part the condition has holds. The memo part: the memo contains any of its
+ * comma-separated texts, ignoring case and spacing. The amount part: amountInRange.
+ */
+export function memoRuleFor(entry: NameEntry, memo: string | undefined, signedAmount?: number): MemoRule | undefined {
+  const text = normalizeName(memo ?? '');
+  return entry.memoRules?.find((rule) => {
+    const terms = memoTerms(rule.contains);
+    const hasAmount = rule.minAmount !== undefined || rule.maxAmount !== undefined;
+    // A condition with neither part would match everything; editRules refuses it.
+    if (terms.length === 0 && !hasAmount) {
+      return false;
+    }
+    const memoMatches = terms.length === 0 || (text !== '' && terms.some((term) => text.includes(term)));
+    const amountMatches = !hasAmount || (signedAmount !== undefined && amountInRange(signedAmount, rule.minAmount, rule.maxAmount));
+    return memoMatches && amountMatches;
+  });
+}
+
+/**
+ * A transaction's classification from its name's entry, memo and amount: a matching
+ * condition first, else the entry's own rule. `byRule` marks a rule an admin set;
  * conditions are only ever an admin's.
  */
-export function classificationFor(entry: NameEntry, memo?: string): Classification {
-  const memoRule = memoRuleFor(entry, memo);
+export function classificationFor(entry: NameEntry, memo?: string, signedAmount?: number): Classification {
+  const memoRule = memoRuleFor(entry, memo, signedAmount);
   if (memoRule) {
     return { category: memoRule.category, subCategory: memoRule.subCategory, byUser: false, byRule: true };
   }
@@ -116,7 +136,7 @@ export function planAsNew<T extends NamedTransaction>(
     if (key === '') {
       continue;
     } else if (entry) {
-      const classification = classificationFor(entry, tx.memo);
+      const classification = classificationFor(entry, tx.memo, tx.signedAmount);
       if (!same(tx.classification, classification)) {
         updates.push({ id: tx.id, classification });
       }
@@ -155,7 +175,7 @@ export function countSources(pending: readonly NamedTransaction[], before: NameM
     } else {
       counts.fromAi += 1;
     }
-    if (isAskEachTime(entry) && !memoRuleFor(entry, tx.memo)) {
+    if (isAskEachTime(entry) && !memoRuleFor(entry, tx.memo, tx.signedAmount)) {
       counts.needCategory += 1;
     }
   }

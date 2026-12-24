@@ -85,7 +85,7 @@ export function planRuleWrites(
         writes.push({ id: tx.id, classification: null });
       }
     } else {
-      const classification = classificationFor(entry, tx.memo);
+      const classification = classificationFor(entry, tx.memo, tx.signedAmount);
       if (!same(tx.classification, classification)) {
         writes.push({ id: tx.id, classification });
       }

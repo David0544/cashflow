@@ -5,7 +5,7 @@ import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
 import { isCategoryId } from './categories.js';
 import { normalizeName, tidyMemoText } from './names.js';
 import type { RuleChange, RuleEdit, RuleScope } from './rules.js';
-import { MAX_MEMO_RULES, MAX_MEMO_TEXT, MAX_RULE_EDITS, MAX_SELECTED, type Category, type MemoRule, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
+import { MAX_MEMO_RULES, MAX_MEMO_TEXT, MAX_RULE_AMOUNT, MAX_RULE_EDITS, MAX_SELECTED, type Category, type MemoRule, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
 
 function invalid(message: string): never {
   throw new RequestError('invalid-argument', message);
@@ -41,25 +41,54 @@ function parseSubCategory(sub: unknown): string | null {
   return typeof sub === 'string' && sub.trim() !== '' ? sub.trim() : null;
 }
 
-/** A name's memo conditions (ADR-018): at most MAX_MEMO_RULES, each with text to match and a category. */
+/** A condition's amount bound: absent (null too) or a number within MAX_RULE_AMOUNT. */
+function parseRuleAmount(value: unknown): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_RULE_AMOUNT) {
+    invalid(`A condition's amount is a number up to ${MAX_RULE_AMOUNT} either way.`);
+  }
+  return value;
+}
+
+/**
+ * A name's conditions (ADR-018, ADR-022): at most MAX_MEMO_RULES, each with memo text, an
+ * amount range or both, and a category. Absent bounds are left out of the stored rule.
+ */
 function parseMemoRules(value: unknown): MemoRule[] {
   if (value === undefined) {
     return [];
   }
   if (!Array.isArray(value) || value.length > MAX_MEMO_RULES) {
-    invalid(`A name holds at most ${MAX_MEMO_RULES} memo conditions.`);
+    invalid(`A name holds at most ${MAX_MEMO_RULES} conditions.`);
   }
   return value.map((item: unknown) => {
-    const { contains, category, subCategory } = (item ?? {}) as Record<string, unknown>;
+    const { contains, category, subCategory, minAmount, maxAmount } = (item ?? {}) as Record<string, unknown>;
     // Stored as typed (tidied); matching ignores case anyway.
     const text = typeof contains === 'string' ? tidyMemoText(contains) : '';
-    if (text === '' || text.length > MAX_MEMO_TEXT) {
-      invalid(`A memo condition's text (all its comma-separated texts) is 1 to ${MAX_MEMO_TEXT} characters.`);
+    if (text.length > MAX_MEMO_TEXT) {
+      invalid(`A condition's memo text (all its comma-separated texts) is at most ${MAX_MEMO_TEXT} characters.`);
+    }
+    const min = parseRuleAmount(minAmount);
+    const max = parseRuleAmount(maxAmount);
+    if (text === '' && min === undefined && max === undefined) {
+      invalid('A condition needs memo text, an amount, or both.');
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      invalid("A condition's amount range starts above its end.");
     }
     if (!isCategory(category)) {
-      invalid('A memo condition needs a known category.');
+      invalid('A condition needs a known category.');
     }
-    return { contains: text, category, subCategory: parseSubCategory(subCategory) };
+    // Firestore refuses undefined: an open bound is left out.
+    return {
+      contains: text,
+      ...(min !== undefined && { minAmount: min }),
+      ...(max !== undefined && { maxAmount: max }),
+      category,
+      subCategory: parseSubCategory(subCategory)
+    };
   });
 }
 

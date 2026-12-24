@@ -7,6 +7,7 @@ import { plural } from '../format.js';
 import type { CategoryDef } from '../../../functions/src/categorization/api.js';
 import { categoryLabel, type HomeTransaction } from '../home/home-view.js';
 import { NO_SUB_CATEGORY, subCategoryLabel } from './categories-view.js';
+import { parseAmountBound } from './transactions-view.js';
 
 export type { NameMap, RuleEdit, RuleScope };
 
@@ -89,14 +90,30 @@ function categoryText(value: { category: Category; subCategory: string | null },
   return value.subCategory ? `${label} · ${subCategoryLabel(categories, value.category, value.subCategory)}` : label;
 }
 
-/** A name's memo conditions as text, in order, e.g. 'Memo has "spotify" or "deezer" → Subscriptions · Music' (ADR-018). */
+const amountText = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+/** A condition's amount range as text, e.g. "amount 1,000", "amount 500 to 800", "amount from 500"; '' when open. */
+function describeAmount({ minAmount: min, maxAmount: max }: MemoRule): string {
+  if (min !== undefined && max !== undefined) {
+    return min === max ? `amount ${amountText(min)}` : `amount ${amountText(min)} to ${amountText(max)}`;
+  }
+  return min !== undefined ? `amount from ${amountText(min)}` : max !== undefined ? `amount up to ${amountText(max)}` : '';
+}
+
+/**
+ * A name's conditions as text, in order (ADR-018, ADR-022), e.g.
+ * 'Memo has "spotify" or "deezer" → Subscriptions · Music', 'Amount 1,000 → Income',
+ * 'Memo has "yossi" and amount 500 to 800 → Gifts'.
+ */
 export function describeMemoRules(entry: NameEntry | undefined, categories: readonly CategoryDef[]): string[] {
   return (entry?.memoRules ?? []).map((rule) => {
     const texts = tidyMemoText(rule.contains)
       .split(', ')
+      .filter((text) => text !== '')
       .map((text) => `"${text}"`)
       .join(' or ');
-    return `Memo has ${texts} → ${categoryText(rule, categories)}`;
+    const parts = [texts && `memo has ${texts}`, describeAmount(rule)].filter((part) => part !== '').join(' and ');
+    return `${parts.charAt(0).toUpperCase()}${parts.slice(1)} → ${categoryText(rule, categories)}`;
   });
 }
 
@@ -164,9 +181,15 @@ export interface RuleDraft {
   memoRules?: MemoRuleDraft[];
 }
 
-/** One memo condition as edited: the text the memo contains, and the category it leads to. */
+/**
+ * One condition as edited: the text the memo contains, the amount range (as typed, read as
+ * the Amount filter reads it; ADR-022), and the category it leads to.
+ */
 export interface MemoRuleDraft {
   contains: string;
+  /** Missing or empty: open. */
+  minAmount?: string;
+  maxAmount?: string;
   /** '' until picked. */
   category: Category | '';
   /** Empty for none. */
@@ -181,18 +204,40 @@ export function initialDraft(entry: NameEntry | undefined): RuleDraft {
   if (!entry) {
     return { choice: '', subCategory: '', ...base };
   }
-  const memoRules = (entry.memoRules ?? []).map((rule) => ({ contains: rule.contains, category: rule.category, subCategory: rule.subCategory ?? '' }));
+  const memoRules = (entry.memoRules ?? []).map((rule) => ({
+    contains: rule.contains,
+    ...(rule.minAmount !== undefined && { minAmount: String(rule.minAmount) }),
+    ...(rule.maxAmount !== undefined && { maxAmount: String(rule.maxAmount) }),
+    category: rule.category,
+    subCategory: rule.subCategory ?? ''
+  }));
   const memo = memoRules.length > 0 ? { memoRules } : {};
   return isAskEachTime(entry)
     ? { choice: 'ask', subCategory: '', ...base, ...memo }
     : { choice: entry.category, subCategory: entry.subCategory ?? '', ...base, ...memo };
 }
 
-/** The memo conditions to send: the ones with text and a category, text tidied. */
+/** A draft condition's parts: the tidied text and the parsed bounds (undefined when empty or not a number). */
+function partsOf(rule: MemoRuleDraft) {
+  return { contains: tidyMemoText(rule.contains), min: parseAmountBound(rule.minAmount ?? ''), max: parseAmountBound(rule.maxAmount ?? '') };
+}
+
+/** The conditions to send: the ones with text or an amount, and a category; open bounds left out. */
 function memoRulesOf(draft: RuleDraft): MemoRule[] {
   return (draft.memoRules ?? []).flatMap((rule) => {
-    const contains = tidyMemoText(rule.contains);
-    return contains !== '' && rule.category !== '' ? [{ contains, category: rule.category, subCategory: rule.subCategory.trim() || null }] : [];
+    const { contains, min, max } = partsOf(rule);
+    if ((contains === '' && min === undefined && max === undefined) || rule.category === '') {
+      return [];
+    }
+    return [
+      {
+        contains,
+        ...(min !== undefined && { minAmount: min }),
+        ...(max !== undefined && { maxAmount: max }),
+        category: rule.category,
+        subCategory: rule.subCategory.trim() || null
+      }
+    ];
   });
 }
 
@@ -223,19 +268,33 @@ export function ruleChanged(line: RuleLine, draft: RuleDraft): boolean {
 }
 
 /**
- * Why a line cannot be applied as it is, or undefined: a memo condition half filled in, or
- * conditions on a name that has no rule of its own yet (it needs one for other memos).
+ * Why a line cannot be applied as it is, or undefined: a condition half filled in, an
+ * amount that is not a number or a range that starts above its end, or conditions on a
+ * name that has no rule of its own yet (it needs one for the other transactions).
  */
 export function draftProblem(draft: RuleDraft): string | undefined {
   if (draft.choice === 'remove') {
     return undefined;
   }
   const rules = draft.memoRules ?? [];
-  if (rules.some((rule) => (tidyMemoText(rule.contains) === '') !== (rule.category === ''))) {
-    return 'Each memo condition needs both text and a category.';
+  const typed = (value: string | undefined) => (value ?? '').trim() !== '';
+  if (rules.some((rule) => (typed(rule.minAmount) && partsOf(rule).min === undefined) || (typed(rule.maxAmount) && partsOf(rule).max === undefined))) {
+    return "A condition's amount must be a number.";
+  }
+  if (rules.some((rule) => {
+    const { contains, min, max } = partsOf(rule);
+    return (contains === '' && min === undefined && max === undefined) !== (rule.category === '');
+  })) {
+    return 'Each condition needs a category and memo text, an amount, or both.';
+  }
+  if (rules.some((rule) => {
+    const { min, max } = partsOf(rule);
+    return min !== undefined && max !== undefined && min > max;
+  })) {
+    return "A condition's amount range starts above its end.";
   }
   if (draft.choice === '' && memoRulesOf(draft).length > 0) {
-    return 'Pick a rule for the name too: it applies when no memo condition matches.';
+    return 'Pick a rule for the name too: it applies when no condition matches.';
   }
   return undefined;
 }
