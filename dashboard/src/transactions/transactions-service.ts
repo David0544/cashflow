@@ -1,5 +1,5 @@
-// The only module that calls the categorization functions and reads the name map and the
-// categories list (ADR-013, ADR-015, ADR-016). Transactions and accounts come through home/home-service.ts.
+// The only module that calls the categorization and note functions and reads the name map
+// and the categories list (ADR-013, ADR-015, ADR-016). Transactions and accounts come through home/home-service.ts.
 import { doc, getDoc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -20,6 +20,7 @@ import {
   type SetCategoryResponse
 } from '../../../functions/src/categorization/api.js';
 import type { NameMap } from '../../../functions/src/categorization/names.js';
+import { NOTE_FUNCTIONS, type SetNoteRequest, type SetNoteResponse } from '../../../functions/src/notes/api.js';
 import { firestore, functions } from '../firebase/app.js';
 
 /** Sets the selected transactions to one category manually. */
@@ -63,4 +64,9 @@ export function watchCategories(onChange: (doc: CategoriesDoc | undefined) => vo
 /** Moves a sub-category's rules and transactions to another, or removes an unused one. */
 export async function editCategories(request: EditCategoriesRequest): Promise<EditCategoriesResponse> {
   return (await httpsCallable<EditCategoriesRequest, EditCategoriesResponse>(functions, CATEGORIZATION_FUNCTIONS.editCategories, { timeout: 300_000 })(request)).data;
+}
+
+/** Sets or clears the note of the selected transactions. */
+export async function setNote(request: SetNoteRequest): Promise<SetNoteResponse> {
+  return (await httpsCallable<SetNoteRequest, SetNoteResponse>(functions, NOTE_FUNCTIONS.setNote)(request)).data;
 }

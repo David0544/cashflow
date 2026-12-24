@@ -21,6 +21,8 @@ export interface TransactionClassification {
 // Stored in `transactions/{txId}` using merge writes so the classification survives re-scrapes.
 export interface FirestoreTransactionDoc extends NormalizedTransaction {
   classification?: TransactionClassification;
+  // Free text an admin wrote (functions/src/notes); absent when none. The scraper never sets it.
+  note?: string;
   updatedAtIso: string;
   // Consecutive successful scrapes that omitted this pending doc; deleted at the threshold.
   pendingMissedRuns?: number;

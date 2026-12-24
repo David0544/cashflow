@@ -16,7 +16,7 @@ export const NEEDS_CATEGORY = 'needs';
 export const NOT_CATEGORIZED = 'none';
 
 export interface TransactionFilters {
-  /** Case-insensitive part of the description or memo. */
+  /** Case-insensitive part of the description, memo or note. */
   text: string;
   /** Account doc id; '' for all. */
   accountId: string;
@@ -62,7 +62,7 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
       (filters.direction === '' || tx.direction === filters.direction) &&
       (min === undefined || amount >= min) &&
       (max === undefined || amount <= max) &&
-      (text === '' || tx.description.toLowerCase().includes(text) || tx.memo.toLowerCase().includes(text)) &&
+      (text === '' || [tx.description, tx.memo, tx.note ?? ''].some((field) => field.toLowerCase().includes(text))) &&
       (filters.accountId === '' || tx.accountId === filters.accountId) &&
       (filters.category === '' ||
         (filters.category === NEEDS_CATEGORY ? category === null : filters.category === NOT_CATEGORIZED ? !tx.classification : category === filters.category)) &&
@@ -149,6 +149,17 @@ export function resetQuestion(selected: readonly HomeTransaction[]): string {
 /** The result line after "Reset". */
 export function describeReset(updated: number): string {
   return `${plural(updated, 'transaction')} reset to not categorized.`;
+}
+
+/** The note the selected rows share, to start the note dialog from; '' when they differ or have none. */
+export function sharedNote(selected: readonly HomeTransaction[]): string {
+  const notes = new Set(selected.map((tx) => tx.note ?? ''));
+  return notes.size === 1 ? [...notes][0]! : '';
+}
+
+/** The result line after saving a note; `note` null: it was cleared. */
+export function describeSetNote(updated: number, note: string | null): string {
+  return note === null ? `Note cleared on ${plural(updated, 'transaction')}.` : `Note saved on ${plural(updated, 'transaction')}.`;
 }
 
 /** The result line after "Set category". */

@@ -9,6 +9,7 @@ import {
   NOT_CATEGORIZED,
   resetManualQuestion,
   resetQuestion,
+  sharedNote,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
@@ -17,7 +18,9 @@ import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { useRowSelection } from '../useRowSelection.js';
+import { TransactionNote } from '../TransactionNote.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
+import { NoteDialog } from './NoteDialog.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
 import { RulesDialog } from './RulesDialog.js';
 import { SelectionActions } from './SelectionActions.js';
@@ -26,8 +29,8 @@ import { SelectionActions } from './SelectionActions.js';
  * Transactions tab (ADR-013): every transaction with its category (read-only), for
  * admins and viewers. Admins select rows (a click selects one, shift-click a block;
  * selected rows are highlighted) and act on them in SelectionActions: set one category
- * manually, edit their names' rules (RulesDialog), categorize them from the name map, or
- * reset them.
+ * manually, edit their names' rules (RulesDialog), categorize them from the name map,
+ * reset them, or write a note on them (NoteDialog), shown under the memo.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions();
@@ -37,6 +40,8 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const [question, setQuestion] = useState<string>();
   // Reset's confirmation question while it is open.
   const [resetAsk, setResetAsk] = useState<string>();
+  // The note dialog's starting text while it is open.
+  const [noteStart, setNoteStart] = useState<string>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
@@ -148,6 +153,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           onCategorize={categorize}
           onEditRules={() => void data.openRules()}
           onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
+          onNote={() => setNoteStart(sharedNote((all ?? []).filter((tx) => selected.has(tx.id))))}
           onSelectAll={() => data.select(rowIds, true)}
           onClear={() => data.select([...selected], false)}
         />
@@ -182,6 +188,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                   <td className="tx-desc" dir="auto">
                     {tx.description}
                     {tx.memo && <div className="muted small">{tx.memo}</div>}
+                    <TransactionNote note={tx.note} />
                   </td>
                   <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
                   <td className="tx-account muted">{labelOf(tx.accountId)}</td>
@@ -243,6 +250,17 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           onConfirm={() => {
             setResetAsk(undefined);
             void data.resetCategory();
+          }}
+        />
+      )}
+      {noteStart !== undefined && (
+        <NoteDialog
+          count={selected.size}
+          initial={noteStart}
+          onCancel={() => setNoteStart(undefined)}
+          onSave={(note) => {
+            setNoteStart(undefined);
+            void data.setNote(note);
           }}
         />
       )}

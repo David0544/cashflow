@@ -8,10 +8,10 @@ import { subCategoryLabel } from './categories-view.js';
 import { useCategoryList } from './CategoriesProvider.js';
 import * as service from './transactions-service.js';
 import { describeEditRules, type NameMap, type RuleEdit } from './rules-view.js';
-import { describeReset, describeRun, describeSetCategory } from './transactions-view.js';
+import { describeReset, describeRun, describeSetCategory, describeSetNote } from './transactions-view.js';
 
 /** The actions on the selected rows; more can be added here. */
-export type SelectionAction = 'setCategory' | 'editRules' | 'reset' | 'categorize';
+export type SelectionAction = 'setCategory' | 'editRules' | 'reset' | 'categorize' | 'note';
 
 /**
  * The Transactions tab's state: every transaction (a selection can span date ranges),
@@ -82,6 +82,12 @@ export function useTransactions() {
 
   const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated));
 
+  const setNote = (note: string) =>
+    runAction('note', async (transactionIds) => {
+      const { updated } = await service.setNote({ transactionIds, note });
+      return describeSetNote(updated, note.trim() === '' ? null : note);
+    });
+
   const categorizeSelected = (resetManual: boolean) =>
     runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual })));
 
@@ -107,6 +113,7 @@ export function useTransactions() {
     closeRules: () => setNameMap(undefined),
     editRules,
     resetCategory,
+    setNote,
     categorizeSelected
   };
 }

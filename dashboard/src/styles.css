@@ -348,6 +348,18 @@ td .badge {
   margin-left: 0.4rem;
 }
 
+/* A transaction's note under its memo: kept apart from the bank's text by its label and color. */
+.tx-note {
+  margin-top: 0.15rem;
+  color: #6e4a00;
+  white-space: pre-wrap;
+  font-weight: 400;
+}
+
+.tx-note-label {
+  font-weight: 600;
+}
+
 /* Transactions tab: a wider page for the transaction table. */
 .page.wide {
   max-width: 1280px;
