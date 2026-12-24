@@ -18,7 +18,7 @@ import { CategoriesSection } from './CategoriesSection.js';
  * Categorization tab (admins only): the categories (ADR-016), then the rules (ADR-015):
  * every name in the name map with its rule, who set it, and how many transactions it has,
  * all live. Each name's Edit opens its rule in a dialog (the same rule section as the
- * transaction dialog's). Clicking a category filters the rules.
+ * transaction dialog's); so does a double-click on the row. Clicking a category filters the rules.
  */
 export function CategorizationScreen() {
   const data = useRules();
@@ -118,7 +118,12 @@ export function CategorizationScreen() {
             </thead>
             <tbody>
               {rows.map((line) => (
-                <tr key={line.name}>
+                <tr
+                  key={line.name}
+                  // A double-click opens the rule, as Edit does, without selecting the row's text.
+                  onMouseDown={(event) => event.detail > 1 && event.preventDefault()}
+                  onDoubleClick={(event) => !saving && !(event.target as HTMLElement).closest('button') && setEditing(line.name)}
+                >
                   <td dir="auto">{line.sample}</td>
                   <td>
                     {describeRule(line.entry, list.categories)}
