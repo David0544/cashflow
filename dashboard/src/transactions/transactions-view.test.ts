@@ -11,6 +11,7 @@ import {
   NEEDS_CATEGORY,
   NO_SUB_CATEGORY,
   NOT_CATEGORIZED,
+  isSelectAllKey,
   nextSelection,
   resetManualQuestion,
   shownSelection,
@@ -128,6 +129,29 @@ describe('describeRun', () => {
     expect(describeRun({ model: null, categorized: 0, fromMap: 1, fromAi: 0, needCategory: 1, newNames: 0, failedNames: 0 })).toBe(
       '1 transaction categorized: 1 from the name map; 1 needs a category; 0 changed.'
     );
+  });
+});
+
+describe('isSelectAllKey', () => {
+  const press = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => ({
+    code,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...mods
+  });
+
+  it('accepts Ctrl+A and ⌘A, by the physical key', () => {
+    expect(isSelectAllKey(press('KeyA', { ctrlKey: true }))).toBe(true);
+    expect(isSelectAllKey(press('KeyA', { metaKey: true }))).toBe(true);
+  });
+
+  it('refuses A alone, other keys and extra modifiers', () => {
+    expect(isSelectAllKey(press('KeyA'))).toBe(false);
+    expect(isSelectAllKey(press('KeyS', { ctrlKey: true }))).toBe(false);
+    expect(isSelectAllKey(press('KeyA', { ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isSelectAllKey(press('KeyA', { ctrlKey: true, altKey: true }))).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { nextSelection } from '../transactions/transactions-view.js';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { isSelectAllKey, nextSelection } from '../transactions/transactions-view.js';
 
 /** How long a touch must stay down to start selection mode, as on phones. */
 const LONG_PRESS_MS = 500;
@@ -11,7 +11,7 @@ const MOVE_TOLERANCE_PX = 10;
  * ⌘-click adds or removes one, Shift-click selects a range from the last row clicked (with
  * Ctrl, added to the selection). On a touch screen a long press selects a row and starts
  * selection mode, in which taps add or remove rows, until nothing is selected. Space or
- * Enter on a focused row acts as a click. Clicks on controls inside a row (a dropdown, a
+ * Enter on a focused row acts as a click, and Ctrl+A (⌘A) selects every row shown. Clicks on controls inside a row (a dropdown, a
  * button, a link) do not select it. Returns whether touch selection mode is on, and the
  * props to spread on each selectable row.
  */
@@ -23,6 +23,24 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
   // A long press is followed by a click on release, which must not undo it.
   const skipClick = useRef(false);
   const selecting = touchMode && selected.size > 0;
+
+  // The listener lives on the document, so it reads the latest rows through a ref.
+  const latest = useRef({ rowIds, setSelected });
+  latest.current = { rowIds, setSelected };
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      // Ctrl+A in a field selects its text, and an open dialog owns the keyboard.
+      const inField = target.closest('input, textarea, select, [contenteditable="true"]') !== null;
+      if (!isSelectAllKey(event) || inField || document.querySelector('[aria-modal="true"]')) {
+        return;
+      }
+      event.preventDefault();
+      latest.current.setSelected(new Set(latest.current.rowIds));
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const choose = (id: string, add: boolean, range: boolean) => {
     setSelected(nextSelection(rowIds, selected, { id, anchor, add, range }));

@@ -106,6 +106,23 @@ export function nextSelection(rowIds: readonly string[], selected: ReadonlySet<s
   return selected.size === 1 && selected.has(click.id) ? new Set() : new Set([click.id]);
 }
 
+/** The keys of a pressed key that select-all looks at. */
+export interface KeyPress {
+  code: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}
+
+/**
+ * Whether a key press is Ctrl+A (⌘A on a Mac). Goes by the physical key, so it also works
+ * with a Hebrew layout, where that key types ש.
+ */
+export function isSelectAllKey(press: KeyPress): boolean {
+  return press.code === 'KeyA' && (press.ctrlKey || press.metaKey) && !press.altKey && !press.shiftKey;
+}
+
 /**
  * The selection without rows that are not shown, so actions never reach rows hidden by a
  * filter or the date range; the same set when nothing is hidden.
