@@ -100,6 +100,7 @@ export function useTransactions(isAdmin: boolean) {
     busy,
     error,
     message,
+    setSelected: (next: Set<string>) => setSelected(next),
     select: (ids: readonly string[], on: boolean) =>
       setSelected((current) => {
         const next = new Set(current);

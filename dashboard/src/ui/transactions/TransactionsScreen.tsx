@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { accountLabel, accountLabels, categoryLabel, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
   EMPTY_FILTERS,
@@ -10,6 +10,7 @@ import {
   resetManualQuestion,
   resetQuestion,
   sharedNote,
+  shownSelection,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
@@ -27,8 +28,9 @@ import { SelectionActions } from './SelectionActions.js';
 
 /**
  * Transactions tab (ADR-013): every transaction with its category (read-only), for
- * admins and viewers. Admins select rows (a click selects one, shift-click a block;
- * selected rows are highlighted) and act on them in SelectionActions: set one category
+ * admins and viewers. Admins select rows as in a file manager (useRowSelection: a click
+ * selects one, Ctrl-click adds one, Shift-click a range; on a phone a long press starts
+ * selection mode), only among the rows shown, and act on them in SelectionActions: set one category
  * manually, categorize them from the name map, reset them, or write a note on them
  * (NoteDialog), shown under the memo. Each row's own button creates or edits its name's
  * rule (RulesDialog), one rule at a time.
@@ -46,7 +48,16 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
-  const rowProps = useRowSelection(rowIds, selected, data.select);
+  const { selecting, rowProps } = useRowSelection(rowIds, selected, data.setSelected);
+  // A filter or the date range hiding selected rows deselects them, so actions reach only what is shown.
+  const shownKey = rowIds.join('\n');
+  useEffect(() => {
+    const shown = shownSelection(selected, rowIds);
+    if (shown !== selected) {
+      data.setSelected(new Set(shown));
+    }
+    // Runs when the shown rows change; a click only ever selects shown rows.
+  }, [shownKey]);
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
 
   const categorize = () => {
@@ -158,6 +169,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           onClear={() => data.select([...selected], false)}
         />
       )}
+      {selecting && <p className="muted small">Selection mode: tap rows to add or remove them; Clear to finish.</p>}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
 

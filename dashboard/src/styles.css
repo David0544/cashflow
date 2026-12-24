@@ -403,6 +403,15 @@ tr.selectable:hover {
   background: #f1f5fb;
 }
 
+/* Touch screens: a long press selects a row (useRowSelection), so it must not select text. */
+@media (pointer: coarse) {
+  tr.selectable {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
 tr.selectable:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: -2px;

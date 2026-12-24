@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import {
-  clickSelection,
   describeReset,
   describeRun,
   describeSetCategory,
@@ -14,7 +13,9 @@ import {
   NEEDS_CATEGORY,
   NO_SUB_CATEGORY,
   NOT_CATEGORIZED,
+  nextSelection,
   resetManualQuestion,
+  shownSelection,
   resetQuestion
 } from './transactions-view.js';
 
@@ -132,22 +133,44 @@ describe('describeRun', () => {
   });
 });
 
-describe('clickSelection', () => {
+describe('nextSelection', () => {
   const ids = ['a', 'b', 'c', 'd', 'e'];
+  const click = (id: string, options: { anchor?: string; add?: boolean; range?: boolean } = {}) => ({
+    id,
+    anchor: options.anchor,
+    add: options.add ?? false,
+    range: options.range ?? false
+  });
+  const after = (selected: string[], ...args: Parameters<typeof click>) => [...nextSelection(ids, new Set(selected), click(...args))].sort();
 
-  it('selects a row, or clears it when selected', () => {
-    expect(clickSelection(ids, new Set(), 'b', undefined, false)).toEqual({ ids: ['b'], on: true });
-    expect(clickSelection(ids, new Set(['b']), 'b', 'b', false)).toEqual({ ids: ['b'], on: false });
+  it('selects only the clicked row on a plain click, or clears it when it was the only one', () => {
+    expect(after(['a', 'c'], 'b')).toEqual(['b']);
+    expect(after(['a', 'b'], 'b')).toEqual(['b']);
+    expect(after(['b'], 'b')).toEqual([]);
   });
 
-  it('selects the block from the last row clicked, in either direction', () => {
-    expect(clickSelection(ids, new Set(['b']), 'd', 'b', true)).toEqual({ ids: ['b', 'c', 'd'], on: true });
-    expect(clickSelection(ids, new Set(), 'a', 'c', true)).toEqual({ ids: ['a', 'b', 'c'], on: true });
+  it('adds or removes one row, keeping the rest, with Ctrl or in touch selection mode', () => {
+    expect(after(['a'], 'c', { add: true })).toEqual(['a', 'c']);
+    expect(after(['a', 'c'], 'c', { add: true })).toEqual(['a']);
   });
 
-  it('acts as a plain click when the last row clicked is not shown', () => {
-    expect(clickSelection(ids, new Set(), 'c', undefined, true)).toEqual({ ids: ['c'], on: true });
-    expect(clickSelection(ids, new Set(['c']), 'c', 'gone', true)).toEqual({ ids: ['c'], on: false });
+  it('selects the range from the last row clicked, in either direction, replacing or added', () => {
+    expect(after(['e'], 'd', { anchor: 'b', range: true })).toEqual(['b', 'c', 'd']);
+    expect(after([], 'a', { anchor: 'c', range: true })).toEqual(['a', 'b', 'c']);
+    expect(after(['e'], 'd', { anchor: 'b', range: true, add: true })).toEqual(['b', 'c', 'd', 'e']);
+  });
+
+  it('acts as a click without range when the last row clicked is not shown', () => {
+    expect(after(['a'], 'c', { anchor: 'gone', range: true })).toEqual(['c']);
+  });
+});
+
+describe('shownSelection', () => {
+  it('drops selected rows that are not shown, and keeps the same set when none is hidden', () => {
+    const selected = new Set(['a', 'x']);
+    expect([...shownSelection(selected, ['a', 'b'])]).toEqual(['a']);
+    const all = new Set(['a']);
+    expect(shownSelection(all, ['a', 'b'])).toBe(all);
   });
 });
 

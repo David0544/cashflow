@@ -71,25 +71,48 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
   });
 }
 
+/** How a row was clicked: `add` for Ctrl/⌘ or a tap in touch selection mode, `range` for Shift. */
+export interface RowClick {
+  id: string;
+  /** The row last clicked, where a range starts. */
+  anchor: string | undefined;
+  add: boolean;
+  range: boolean;
+}
+
 /**
- * What a click on a row does to the selection: a plain click selects the row, or clears it
- * when it was selected. A shift-click selects every shown row from the last row clicked
- * (the anchor) through this one, in either direction; with no anchor among the shown rows
- * it acts as a plain click.
+ * The selection after a click on a row, as in a file manager. A plain click selects only
+ * that row (or clears it when it was the only one selected). Adding toggles the row and
+ * keeps the rest. A range selects every shown row from the anchor through this one, in
+ * either direction, replacing the selection, or added to it with `add` too; with no anchor
+ * among the shown rows it acts as a click without range.
  */
-export function clickSelection(
-  rowIds: readonly string[],
-  selected: ReadonlySet<string>,
-  id: string,
-  anchor: string | undefined,
-  shift: boolean
-): { ids: string[]; on: boolean } {
-  const from = anchor === undefined ? -1 : rowIds.indexOf(anchor);
-  const to = rowIds.indexOf(id);
-  if (shift && from >= 0 && to >= 0) {
-    return { ids: rowIds.slice(Math.min(from, to), Math.max(from, to) + 1), on: true };
+export function nextSelection(rowIds: readonly string[], selected: ReadonlySet<string>, click: RowClick): Set<string> {
+  const from = click.anchor === undefined ? -1 : rowIds.indexOf(click.anchor);
+  const to = rowIds.indexOf(click.id);
+  if (click.range && from >= 0 && to >= 0) {
+    const block = rowIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+    return new Set(click.add ? [...selected, ...block] : block);
   }
-  return { ids: [id], on: !selected.has(id) };
+  if (click.add) {
+    const next = new Set(selected);
+    if (next.has(click.id)) {
+      next.delete(click.id);
+    } else {
+      next.add(click.id);
+    }
+    return next;
+  }
+  return selected.size === 1 && selected.has(click.id) ? new Set() : new Set([click.id]);
+}
+
+/**
+ * The selection without rows that are not shown, so actions never reach rows hidden by a
+ * filter or the date range; the same set when nothing is hidden.
+ */
+export function shownSelection(selected: ReadonlySet<string>, rowIds: readonly string[]): ReadonlySet<string> {
+  const shown = new Set(rowIds);
+  return [...selected].every((id) => shown.has(id)) ? selected : new Set([...selected].filter((id) => shown.has(id)));
 }
 
 /**
