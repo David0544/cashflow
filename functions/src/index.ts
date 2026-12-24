@@ -32,3 +32,4 @@ export { renameAccount } from './account-names/handlers.js';
 export { categorizeOnScrapeEnd, categorizeSelected, editRules, resetCategory, setCategory } from './categorization/handlers.js';
 export { editCategories } from './categorization/categories-handlers.js';
 export { setNote } from './notes/handlers.js';
+export { setLanguage } from './preferences/handlers.js';

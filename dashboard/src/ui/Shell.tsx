@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SignedInUser } from '../auth/session.js';
-import { openedTabs, TAB_LABELS, tabsFor, type Tab } from '../navigation.js';
+import { useT } from '../i18n/LanguageProvider.js';
+import { openedTabs, tabsFor, type Tab } from '../navigation.js';
 import { useTab } from '../useTab.js';
 import { appVersion } from '../version.js';
 import { SettingsScreen } from './admin/SettingsScreen.js';
@@ -9,14 +10,16 @@ import { CategoriesProvider } from '../transactions/CategoriesProvider.js';
 import { CategorizationScreen } from './categorization/CategorizationScreen.js';
 import { SystemScreen } from './system/SystemScreen.js';
 import { TransactionsScreen } from './transactions/TransactionsScreen.js';
+import { UserMenu } from './UserMenu.js';
 
 interface Props {
   user: SignedInUser;
   onSignOut: () => void;
 }
 
-/** Frame for a signed-in user: top bar with the app name and build version, tabs, name and sign-out, and the current tab's screen. */
+/** Frame for a signed-in user: top bar with the app name and build version, tabs and the user menu, and the current tab's screen. */
 export function Shell({ user, onSignOut }: Props) {
+  const t = useT();
   const [tab, setTab] = useTab(user.role);
   // Tabs opened so far stay mounted (hidden when not shown), so they keep their data.
   const [opened, setOpened] = useState<Tab[]>([tab]);
@@ -28,22 +31,18 @@ export function Shell({ user, onSignOut }: Props) {
       <header className="topbar">
         <div className="brand">
           <strong>Cashflow</strong>
-          <span className="version" title="Dashboard version: commit · build time">
+          <span className="version" title={t.shell.versionTitle}>
             {appVersion()}
           </span>
         </div>
         <nav className="tabs">
           {tabsFor(user.role).map((name) => (
             <button key={name} className={name === tab ? 'tab active' : 'tab'} onClick={() => setTab(name)}>
-              {TAB_LABELS[name]}
+              {t.tabs[name]}
             </button>
           ))}
         </nav>
-        <span className="spacer" />
-        <span className="muted">
-          {user.displayName} · {user.role}
-        </span>
-        <button onClick={onSignOut}>Sign out</button>
+        <UserMenu user={user} onSignOut={onSignOut} />
       </header>
       {opened.includes('home') && (
         <div hidden={tab !== 'home'}>

@@ -51,5 +51,10 @@ service cloud.firestore {
     match /settings/categories {
       allow read: if hasRole();
     }
+
+    // Each user's own preferences (the dashboard language); setLanguage writes them.
+    match /user_settings/{uid} {
+      allow read: if hasRole() && request.auth.uid == uid;
+    }
   }
 }

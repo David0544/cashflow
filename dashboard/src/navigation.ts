@@ -5,15 +5,6 @@ import type { Role } from './auth/session.js';
 /** Every tab the app has; each one maps to a screen in ui/Shell.tsx. */
 export type Tab = 'home' | 'transactions' | 'categorization' | 'settings' | 'system';
 
-/** Text shown on each tab button. */
-export const TAB_LABELS: Record<Tab, string> = {
-  home: 'Home',
-  transactions: 'Transactions',
-  categorization: 'Categorization',
-  settings: 'Settings',
-  system: 'System'
-};
-
 /** Tabs a role may open, in display order. Only admins see Categorization, Settings and System. */
 export function tabsFor(role: Role): Tab[] {
   return role === 'admin' ? ['home', 'transactions', 'categorization', 'settings', 'system'] : ['home', 'transactions'];

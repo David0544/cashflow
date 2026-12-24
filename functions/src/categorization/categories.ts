@@ -10,6 +10,7 @@ import {
   type CategoryDef,
   type Classification,
   type EditCategoriesRequest,
+  type SubCategoryDef,
   type NameEntry,
   MAX_CATEGORIES,
   MAX_CATEGORY_DESCRIPTION,
@@ -336,7 +337,7 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
     return {
       categories: [
         ...doc.categories,
-        withHebrew(
+        withHebrew<CategoryDef>(
           { id, label: request.label, description: request.description, subCategories: [], ...(request.excludeFromTotals ? { excludeFromTotals: true as const } : {}) },
           request.labelHe
         )
@@ -383,7 +384,7 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
     for (let n = 2; target.subCategories.some((sub) => sub.id === id); n += 1) {
       id = `${request.label} (${n})`;
     }
-    return replace({ ...target, subCategories: [...target.subCategories, withHebrew({ id, label: request.label }, request.labelHe)].sort(byLabel) });
+    return replace({ ...target, subCategories: [...target.subCategories, withHebrew<SubCategoryDef>({ id, label: request.label }, request.labelHe)].sort(byLabel) });
   }
   if (!target.subCategories.some((sub) => sub.id === request.subCategory)) {
     throw new RequestError('not-found', `"${request.subCategory}" is not in ${target.label}.`);

@@ -30,21 +30,23 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
 
 - [x] Functions: `labelHe` on categories and sub-categories (`categorization/api.ts`,
       `categories.ts` parse and apply, unique per list, tests)
-- [ ] Functions: `preferences` module: `setLanguage` callable, `user_settings/{uid}`
-- [ ] `firestore.rules`: a user reads their own `user_settings` document
-- [ ] Dashboard: `i18n/` (dictionary, `LanguageProvider`, `useT()`), `<html lang dir>`
-- [ ] Dashboard: user menu (avatar, language picker, sign out)
-- [ ] CSS: logical properties, menu styles, amounts left-to-right
+- [x] Functions: `preferences` module: `setLanguage` callable, `user_settings/{uid}`
+- [x] `firestore.rules`: a user reads their own `user_settings` document
+- [x] Dashboard: `i18n/` (dictionary, `LanguageProvider`, `useT()`), `<html lang dir>`
+- [x] Dashboard: user menu (avatar, language picker, sign out)
+- [x] CSS: logical properties, menu styles, amounts left-to-right
 - [ ] Category names: show `labelHe` in Hebrew everywhere a category or sub-category
       label shows; Hebrew name fields in the category and sub-category dialogs
-- [ ] Translate screens, one at a time (each a separate commit):
-  - [ ] Shell, sign-in, no-access, tabs
+- [ ] Translate screens, one at a time (each a separate commit). Still English: sign-in
+      error messages (`auth/session.ts` `describeSignInError`).
+  - [x] Shell, sign-in, no-access, tabs
   - [ ] Home
   - [ ] Transactions (and its dialogs)
   - [ ] Categorization
   - [ ] Settings
   - [ ] System
-- [ ] Docs: DATA_MODEL (`labelHe`, `user_settings`), ARCHITECTURE (i18n), ADR-023
+- [x] Docs: DATA_MODEL (`labelHe`, `user_settings`), ADR-023
+- [ ] Docs: ARCHITECTURE (i18n) once the screens are done
 - [ ] Deploy: functions + rules + hosting (backend changed)
 
 ## How to translate a screen
