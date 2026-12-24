@@ -29,3 +29,4 @@ Personal finance dashboard and AI experimentation project using Firebase, Google
 * `docs/TESTING.md` — test strategy, fixtures, emulators, and debugging workflow
 * `docs/DECISIONS.md` — key architectural decisions and rationale
 * `docs/DEPLOYMENT.md` — where the scraper runs (home NAS), GCP resources, runbook, and the current step-by-step status
+* `docs/LOCALIZATION.md` — Hebrew/RTL localization: decisions, step-by-step status, how to translate a screen

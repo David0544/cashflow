@@ -195,6 +195,38 @@ describe('applyListEdit', () => {
   });
 });
 
+describe('Hebrew labels', () => {
+  const subs = (doc: CategoriesDoc) => doc.categories[0]!.subCategories;
+
+  it('parses an optional Hebrew name: absent keeps it, empty removes it', () => {
+    expect(parseEditCategories({ action: 'updateCategory', category: 'groceries', label: 'Groceries', description: 'd' })).not.toHaveProperty('labelHe');
+    expect(parseEditCategories({ action: 'updateCategory', category: 'groceries', label: 'Groceries', labelHe: '  מכולת   ושוק ', description: 'd' })).toMatchObject({ labelHe: 'מכולת ושוק' });
+    expect(parseEditCategories({ action: 'renameSubCategory', category: 'restaurants', subCategory: 'cafe_1', label: 'Cafe', labelHe: ' ' })).toMatchObject({ labelHe: '' });
+    expect(parseEditCategories({ action: 'addSubCategory', category: 'restaurants', label: 'Bar', labelHe: 'בר' })).toMatchObject({ labelHe: 'בר' });
+    expect(() => parseEditCategories({ action: 'addCategory', label: 'Pets', labelHe: 'א'.repeat(41), description: 'd' })).toThrow('at most 40');
+    expect(() => parseEditCategories({ action: 'addCategory', label: 'Pets', labelHe: 5, description: 'd' })).toThrow('text');
+  });
+
+  it('sets, keeps and removes a category\'s Hebrew name, unique among the categories', () => {
+    const named = applyListEdit(list, { action: 'updateCategory', category: 'groceries', label: 'Groceries', labelHe: 'מכולת', description: 'd' });
+    expect(named.categories[1]!.labelHe).toBe('מכולת');
+    expect(applyListEdit(named, { action: 'updateCategory', category: 'groceries', label: 'Food', description: 'd' }).categories[1]!.labelHe).toBe('מכולת');
+    expect(applyListEdit(named, { action: 'updateCategory', category: 'groceries', label: 'Food', labelHe: '', description: 'd' }).categories[1]).not.toHaveProperty('labelHe');
+    expect(() => applyListEdit(named, { action: 'updateCategory', category: 'restaurants', label: 'Restaurants', labelHe: 'מכולת', description: 'd' })).toThrow('in Hebrew');
+    expect(() => applyListEdit(named, { action: 'addCategory', label: 'Pets', labelHe: ' מכולת ', description: 'd' })).toThrow('in Hebrew');
+    expect(applyListEdit(list, { action: 'addCategory', label: 'Pets', labelHe: '', description: 'd' }).categories.at(-1)).not.toHaveProperty('labelHe');
+  });
+
+  it('sets a sub-category\'s Hebrew name on add and rename, unique within its category', () => {
+    const added = applyListEdit(list, { action: 'addSubCategory', category: 'restaurants', label: 'Bar', labelHe: 'בר' });
+    expect(subs(added).find((sub) => sub.id === 'Bar')).toEqual({ id: 'Bar', label: 'Bar', labelHe: 'בר' });
+    const renamed = applyListEdit(added, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'cafe_1', label: 'Cafe', labelHe: 'בית קפה' });
+    expect(subs(renamed).find((sub) => sub.id === 'cafe_1')).toEqual({ id: 'cafe_1', label: 'Cafe', labelHe: 'בית קפה' });
+    expect(() => applyListEdit(renamed, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'cafe_1', label: 'Cafe', labelHe: 'בר' })).toThrow('in Hebrew');
+    expect(applyListEdit(renamed, { action: 'renameSubCategory', category: 'restaurants', subCategory: 'Bar', label: 'Bar', labelHe: 'בר' }).categories[0]!.subCategories).toHaveLength(4);
+  });
+});
+
 
 describe('adding and removing a category (ADR-019)', () => {
   it('makes an id from the name: lowercase, any script, unique', () => {

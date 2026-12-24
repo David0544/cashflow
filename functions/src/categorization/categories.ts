@@ -162,6 +162,21 @@ const labelText = (value: unknown, what: string, max: number): string => {
   return text;
 };
 
+/**
+ * The optional Hebrew label of an add or update, as a spread: absent stays absent (keep
+ * it), and empty text stays empty (remove it).
+ */
+const hebrewLabel = (value: unknown, max: number): { labelHe?: string } => {
+  if (value === undefined) {
+    return {};
+  }
+  const text = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : invalid('A Hebrew name is text.');
+  if (text.length > max) {
+    invalid(`A Hebrew name is at most ${max} characters.`);
+  }
+  return { labelHe: text };
+};
+
 /** The optional excludeFromTotals of an add or update (ADR-020), as a spread: absent stays absent. */
 const excludeFlag = (value: unknown): { excludeFromTotals?: boolean } => {
   if (value === undefined) {
@@ -178,11 +193,12 @@ export const aiCategories = (categories: readonly CategoryDef[]): CategoryDef[] 
 
 /** Validates an editCategories request's shape; whether its categories and sub-categories exist is checked against the list. */
 export function parseEditCategories(data: unknown): EditCategoriesRequest {
-  const { action, category, from, to, subCategory, label, description, excludeFromTotals } = (data ?? {}) as Record<string, unknown>;
+  const { action, category, from, to, subCategory, label, labelHe, description, excludeFromTotals } = (data ?? {}) as Record<string, unknown>;
   if (action === 'addCategory') {
     return {
       action,
       label: labelText(label, 'A category name', MAX_CATEGORY_LABEL),
+      ...hebrewLabel(labelHe, MAX_CATEGORY_LABEL),
       description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION),
       ...excludeFlag(excludeFromTotals)
     };
@@ -208,14 +224,20 @@ export function parseEditCategories(data: unknown): EditCategoriesRequest {
     return { action, category, subCategory: subCategoryText(subCategory, 'The sub-category to remove') };
   }
   if (action === 'addSubCategory') {
-    return { action, category, label: labelText(label, 'A sub-category name', MAX_SUB_CATEGORY_LABEL) };
+    return {
+      action,
+      category,
+      label: labelText(label, 'A sub-category name', MAX_SUB_CATEGORY_LABEL),
+      ...hebrewLabel(labelHe, MAX_SUB_CATEGORY_LABEL)
+    };
   }
   if (action === 'renameSubCategory') {
     return {
       action,
       category,
       subCategory: subCategoryText(subCategory, 'The sub-category to rename'),
-      label: labelText(label, 'A sub-category name', MAX_SUB_CATEGORY_LABEL)
+      label: labelText(label, 'A sub-category name', MAX_SUB_CATEGORY_LABEL),
+      ...hebrewLabel(labelHe, MAX_SUB_CATEGORY_LABEL)
     };
   }
   if (action === 'updateCategory') {
@@ -227,6 +249,7 @@ export function parseEditCategories(data: unknown): EditCategoriesRequest {
       action,
       category,
       label: labelText(label, 'A category name', MAX_CATEGORY_LABEL),
+      ...hebrewLabel(labelHe, MAX_CATEGORY_LABEL),
       description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION),
       ...flag
     };
@@ -273,6 +296,19 @@ export function listedSubCategory(categories: readonly CategoryDef[], category: 
   return subCategory;
 }
 
+/** The item with its Hebrew label set, removed (empty) or kept (undefined). */
+function withHebrew<T extends { labelHe?: string }>(item: T, labelHe: string | undefined): T {
+  if (labelHe === undefined) {
+    return item;
+  }
+  const { labelHe: _previous, ...rest } = item;
+  return (labelHe ? { ...rest, labelHe } : rest) as T;
+}
+
+/** Whether another item (not `except`) already has the Hebrew label, ignoring case and spacing. */
+const hebrewTaken = (items: readonly { id: string; labelHe?: string }[], labelHe: string | undefined, except?: string): boolean =>
+  !!labelHe && items.some((item) => item.id !== except && item.labelHe !== undefined && loose(item.labelHe) === loose(labelHe));
+
 type ListEdit = Extract<EditCategoriesRequest, { action: 'addSubCategory' | 'renameSubCategory' | 'updateCategory' | 'addCategory' }>;
 
 /**
@@ -280,12 +316,15 @@ type ListEdit = Extract<EditCategoriesRequest, { action: 'addSubCategory' | 'ren
  * a category's label and description. Labels stay unique (ignoring case and spacing) among
  * a category's sub-categories and among the categories. A new sub-category's id is its
  * label, a new category's is made from its label (categoryIdFor), each unique against the
- * ids in use; a renamed one keeps its id.
+ * ids in use; a renamed one keeps its id. Hebrew labels stay unique the same way.
  */
 export function applyListEdit(doc: CategoriesDoc, request: ListEdit): CategoriesDoc {
   if (request.action === 'addCategory') {
     if (doc.categories.some((other) => loose(other.label) === loose(request.label))) {
       throw new RequestError('already-exists', `A category is already named "${request.label}".`);
+    }
+    if (hebrewTaken(doc.categories, request.labelHe)) {
+      throw new RequestError('already-exists', `A category is already named "${request.labelHe}" in Hebrew.`);
     }
     if (doc.categories.length >= MAX_CATEGORIES) {
       throw new RequestError('failed-precondition', `The list holds at most ${MAX_CATEGORIES} categories.`);
@@ -297,7 +336,10 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
     return {
       categories: [
         ...doc.categories,
-        { id, label: request.label, description: request.description, subCategories: [], ...(request.excludeFromTotals ? { excludeFromTotals: true } : {}) }
+        withHebrew(
+          { id, label: request.label, description: request.description, subCategories: [], ...(request.excludeFromTotals ? { excludeFromTotals: true as const } : {}) },
+          request.labelHe
+        )
       ]
     };
   }
@@ -311,27 +353,37 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
   const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
   const subNamed = (label: string, except?: string) =>
     target.subCategories.some((sub) => sub.id !== except && loose(sub.label) === loose(label));
+  const subNamedInHebrew = (labelHe: string | undefined, except?: string) => {
+    if (hebrewTaken(target.subCategories, labelHe, except)) {
+      throw new RequestError('already-exists', `${target.label} already has "${labelHe}" in Hebrew.`);
+    }
+  };
 
   if (request.action === 'updateCategory') {
     if (doc.categories.some((other) => other !== target && loose(other.label) === loose(request.label))) {
       throw new RequestError('already-exists', `A category is already named "${request.label}".`);
     }
+    if (hebrewTaken(doc.categories, request.labelHe, target.id)) {
+      throw new RequestError('already-exists', `A category is already named "${request.labelHe}" in Hebrew.`);
+    }
+    const updated = withHebrew({ ...target, label: request.label, description: request.description }, request.labelHe);
     if (request.excludeFromTotals === undefined) {
-      return replace({ ...target, label: request.label, description: request.description });
+      return replace(updated);
     }
     // Firestore refuses undefined fields, so an unset flag is dropped rather than set to undefined.
-    const { excludeFromTotals: _previous, ...rest } = target;
-    return replace({ ...rest, label: request.label, description: request.description, ...(request.excludeFromTotals ? { excludeFromTotals: true } : {}) });
+    const { excludeFromTotals: _previous, ...rest } = updated;
+    return replace({ ...rest, ...(request.excludeFromTotals ? { excludeFromTotals: true } : {}) });
   }
   if (request.action === 'addSubCategory') {
     if (subNamed(request.label)) {
       throw new RequestError('already-exists', `${target.label} already has "${request.label}".`);
     }
+    subNamedInHebrew(request.labelHe);
     let id = request.label;
     for (let n = 2; target.subCategories.some((sub) => sub.id === id); n += 1) {
       id = `${request.label} (${n})`;
     }
-    return replace({ ...target, subCategories: [...target.subCategories, { id, label: request.label }].sort(byLabel) });
+    return replace({ ...target, subCategories: [...target.subCategories, withHebrew({ id, label: request.label }, request.labelHe)].sort(byLabel) });
   }
   if (!target.subCategories.some((sub) => sub.id === request.subCategory)) {
     throw new RequestError('not-found', `"${request.subCategory}" is not in ${target.label}.`);
@@ -339,9 +391,12 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
   if (subNamed(request.label, request.subCategory)) {
     throw new RequestError('already-exists', `${target.label} already has "${request.label}".`);
   }
+  subNamedInHebrew(request.labelHe, request.subCategory);
   return replace({
     ...target,
-    subCategories: target.subCategories.map((sub) => (sub.id === request.subCategory ? { ...sub, label: request.label } : sub)).sort(byLabel)
+    subCategories: target.subCategories
+      .map((sub) => (sub.id === request.subCategory ? withHebrew({ ...sub, label: request.label }, request.labelHe) : sub))
+      .sort(byLabel)
   });
 }
 

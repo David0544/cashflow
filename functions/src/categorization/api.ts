@@ -65,11 +65,15 @@ export const CATEGORY_INFO: Record<BuiltInCategory, { label: string; description
 export interface SubCategoryDef {
   id: string;
   label: string;
+  /** The label in Hebrew; absent shows `label` there too. */
+  labelHe?: string;
 }
 
 export interface CategoryDef {
   id: Category;
   label: string;
+  /** The label in Hebrew; absent shows `label` there too. Never sent to the AI. */
+  labelHe?: string;
   /** Sent to the AI to describe what belongs in the category. */
   description: string;
   /** Sorted by label. */
@@ -230,17 +234,18 @@ export const CATEGORIZATION_FUNCTIONS = {
  * A change to the categories list (ADR-016). Move: every rule and transaction of `from`
  * in the category goes to `to` (a listed sub-category, or null for none), so `from` can
  * then be removed. Remove: only a sub-category nothing uses. Add, rename and update change
- * the list only: ids never change, so no stored data does.
+ * the list only: ids never change, so no stored data does. `labelHe`: absent keeps the
+ * current Hebrew label, empty removes it.
  */
 export type EditCategoriesRequest =
   | { action: 'moveSubCategory'; category: Category; from: string; to: string | null }
   | { action: 'removeSubCategory'; category: Category; subCategory: string }
-  | { action: 'addSubCategory'; category: Category; label: string }
-  | { action: 'renameSubCategory'; category: Category; subCategory: string; label: string }
+  | { action: 'addSubCategory'; category: Category; label: string; labelHe?: string }
+  | { action: 'renameSubCategory'; category: Category; subCategory: string; label: string; labelHe?: string }
   /** `excludeFromTotals` (ADR-020): absent keeps the current value. */
-  | { action: 'updateCategory'; category: Category; label: string; description: string; excludeFromTotals?: boolean }
+  | { action: 'updateCategory'; category: Category; label: string; labelHe?: string; description: string; excludeFromTotals?: boolean }
   /** ADR-019: a new category at the end of the list; its id is made from the label. */
-  | { action: 'addCategory'; label: string; description: string; excludeFromTotals?: boolean }
+  | { action: 'addCategory'; label: string; labelHe?: string; description: string; excludeFromTotals?: boolean }
   /** ADR-019: only a category no rule or transaction uses, and never FALLBACK_CATEGORY. */
   | { action: 'removeCategory'; category: Category };
 
