@@ -231,7 +231,25 @@ function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEven
   }
   const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
   const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
-  return [`${accounts} accounts`, `${upserted} new/updated`, ...upToDate, formatDuration(durationMs)].join(' · ');
+  return [`${accounts} accounts`, `${upserted} new/updated`, ...scrapedFrom(results), ...upToDate, formatDuration(durationMs)].join(' · ');
+}
+
+/**
+ * The day each account was scraped from, e.g. "from 01/07/2026", once when all share it
+ * (a chosen start date), else per account (each from its own last scrape). Empty when no
+ * result has one.
+ */
+function scrapedFrom(results: ScrapeEventDetails['results']): string[] {
+  const days = Object.entries(results).flatMap(([id, result]) =>
+    result.status === 'ok' && result.startDate ? [{ id, day: formatDateTime(result.startDate).split(',')[0] }] : []
+  );
+  if (days.length === 0) {
+    return [];
+  }
+  if (days.every(({ day }) => day === days[0].day)) {
+    return [`from ${days[0].day}`];
+  }
+  return [`from ${days.map(({ id, day }) => `${day} (${id})`).join(', ')}`];
 }
 
 /**

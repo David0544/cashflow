@@ -227,12 +227,20 @@ describe('describeEvent', () => {
   });
 
   it('sums a successful scrape', () => {
-    expect(describeEvent(scrape, now)).toBe('3 accounts · 27 new/updated · 2m 14s');
+    expect(describeEvent(scrape, now)).toBe('3 accounts · 27 new/updated · from 11/12/2026 · 2m 14s');
+  });
+
+  it('names the start day once when every account shares it, else per account', () => {
+    const two: SystemEvent = {
+      ...scrape,
+      details: { ...scrape.details, results: { isracard_main: okScrape, cal: { ...okScrape, startDate: '2026-07-01T00:00:00.000Z' } } }
+    } as SystemEvent;
+    expect(describeEvent(two, now)).toContain('· from 11/12/2026 (isracard_main), 01/07/2026 (cal) ·');
   });
 
   it('names the accounts a scrape skipped as already up to date', () => {
     const some: SystemEvent = { ...scrape, details: { ...scrape.details, skipped: ['cal'] } } as SystemEvent;
-    expect(describeEvent(some, now)).toBe('3 accounts · 27 new/updated · cal already up to date · 2m 14s');
+    expect(describeEvent(some, now)).toBe('3 accounts · 27 new/updated · from 11/12/2026 · cal already up to date · 2m 14s');
     const all: SystemEvent = { ...scrape, details: { ...scrape.details, results: {}, skipped: ['cal', 'leumi'] } } as SystemEvent;
     expect(describeEvent(all, now)).toBe('cal, leumi already up to date');
   });
@@ -249,9 +257,9 @@ describe('describeEvent', () => {
   it('marks manual and scheduled scrapes, not cron ones', () => {
     const at = (trigger: 'http' | 'manual' | 'schedule'): SystemEvent =>
       ({ ...scrape, details: { ...scrape.details, trigger } }) as SystemEvent;
-    expect(describeEvent(at('manual'), now)).toBe('3 accounts · 27 new/updated · 2m 14s · manual');
+    expect(describeEvent(at('manual'), now)).toBe('3 accounts · 27 new/updated · from 11/12/2026 · 2m 14s · manual');
     expect(describeEvent(at('schedule'), now)).toMatch(/ · scheduled$/);
-    expect(describeEvent(at('http'), now)).toBe('3 accounts · 27 new/updated · 2m 14s');
+    expect(describeEvent(at('http'), now)).toBe('3 accounts · 27 new/updated · from 11/12/2026 · 2m 14s');
   });
 
   it('shows a scrape in progress, and one that stopped after 2 minutes per planned account', () => {
