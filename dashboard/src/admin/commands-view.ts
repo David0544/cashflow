@@ -125,29 +125,37 @@ export function scrapeRequest(form: ScrapeForm, allAccountIds: readonly string[]
 }
 
 /**
- * Summary of the newest Scrape all once it finished, e.g. "2 scraped, 1 already up to date".
- * Undefined while one runs or when none finished.
+ * The newest scrape, whoever asked (Scrape…, or the schedule), from the request until it
+ * ends: which accounts, from when, and where it is, then e.g. "cal scraped, leumi already
+ * up to date". Undefined when the recent commands hold no scrape.
  */
-export function describeLastScrapeAll(commands: Command[] | undefined): string | undefined {
-  const last = commands?.find((command): command is ScrapeCommand => command.type === 'scrape' && command.accountIds === null);
-  if (!last || last.status === 'pending' || last.status === 'running') {
+export function describeLatestScrape(commands: Command[] | undefined, now: Date): string | undefined {
+  const last = commands?.find((command): command is ScrapeCommand => command.type === 'scrape');
+  if (!last) {
     return undefined;
   }
-  const when = formatDateTime(last.finishedAtIso);
-  if (last.status === 'expired') {
-    return `Scrape all at ${formatDateTime(last.requestedAtIso)}: the NAS didn't respond in time`;
+  const what = last.accountIds === null ? (last.source === 'schedule' ? 'Scheduled scrape' : 'Scrape of all accounts') : `Scrape of ${last.accountIds.join(', ')}`;
+  const from = last.startDateIso ? ` from ${formatDateTime(last.startDateIso, 'UTC').split(',')[0]}` : '';
+  const label = `${what}${from} at ${formatDateTime(last.requestedAtIso)}`;
+  switch (last.status) {
+    case 'pending':
+    case 'running':
+      return `${label}: ${describeProgress(last, now)}`;
+    case 'expired':
+      return `${label}: the NAS didn't respond in time`;
+    case 'failed':
+      return `${label}: failed: ${last.error ?? 'unknown error'}`;
+    case 'done': {
+      const results = Object.entries(last.results ?? {});
+      const named = (ids: string[], word: string) => (ids.length === 0 ? [] : [`${ids.join(', ')} ${word}`]);
+      const parts = [
+        ...named(results.filter(([, result]) => result.status === 'ok').map(([id]) => id), 'scraped'),
+        ...named(results.filter(([, result]) => result.status === 'error').map(([id]) => id), 'failed (see its row)'),
+        ...named(last.skipped ?? [], 'already up to date')
+      ];
+      return `${label}: ${parts.length > 0 ? parts.join('; ') : 'nothing to scrape'}`;
+    }
   }
-  if (last.status === 'failed') {
-    return `Scrape all failed at ${when}: ${last.error ?? 'unknown error'}`;
-  }
-  const results = Object.values(last.results ?? {});
-  const failed = results.filter((result) => result.status === 'error').length;
-  const parts = [
-    `${results.length - failed} scraped`,
-    ...(failed > 0 ? [`${failed} failed`] : []),
-    ...((last.skipped ?? []).length > 0 ? [`${last.skipped!.length} already up to date`] : [])
-  ];
-  return `Scrape all at ${when}: ${parts.join(', ')}`;
 }
 
 /** True for a bank whose scrapes need a device trust renewed with an SMS code (ADR-017). */

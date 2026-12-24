@@ -230,6 +230,13 @@ describe('describeEvent', () => {
     expect(describeEvent(scrape, now)).toBe('3 accounts · 27 new/updated · 2m 14s');
   });
 
+  it('names the accounts a scrape skipped as already up to date', () => {
+    const some: SystemEvent = { ...scrape, details: { ...scrape.details, skipped: ['cal'] } } as SystemEvent;
+    expect(describeEvent(some, now)).toBe('3 accounts · 27 new/updated · cal already up to date · 2m 14s');
+    const all: SystemEvent = { ...scrape, details: { ...scrape.details, results: {}, skipped: ['cal', 'leumi'] } } as SystemEvent;
+    expect(describeEvent(all, now)).toBe('cal, leumi already up to date');
+  });
+
   it('lists failed configs of a scrape', () => {
     const failed: SystemEvent = {
       ...scrape,

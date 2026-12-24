@@ -43,7 +43,7 @@ const exclusive = createExclusive();
 /**
  * Runs a scrape under the lock and records it in the history: as running from the first
  * account it scrapes, then its outcome in the same entry. A run that skipped every account
- * as fresh scraped nothing, so it adds no event.
+ * as fresh is recorded too, so the history shows that the request was handled.
  */
 function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Promise<RunScrapeOutcome> {
   return exclusive(async () => {
@@ -64,9 +64,9 @@ function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Pr
         },
         selection
       );
-      if (Object.keys(outcome.results).length > 0) {
+      if (Object.keys(outcome.results).length > 0 || outcome.skipped.length > 0) {
         await recordEventSafely(
-          scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results: outcome.results, trigger }),
+          scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results: outcome.results, skipped: outcome.skipped, trigger }),
           eventId
         );
       }

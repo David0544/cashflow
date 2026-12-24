@@ -42,20 +42,23 @@ export function scrapeStartEvent(params: {
 }
 
 /**
- * Written at the end of every /run-scrape. `ok` only when every config succeeded, so one
- * failing card is enough for the dashboard to flag the run.
+ * Written at the end of every run. `ok` only when every config scraped succeeded, so one
+ * failing card is enough for the dashboard to flag the run; a run that skipped every
+ * account as already up to date is ok too, as their data is fresh.
  */
 export function scrapeEvent(params: {
   imageVersion: string | null;
   startedAt: Date;
   finishedAt: Date;
   results?: Record<string, ScrapeConfigResult>;
+  skipped?: string[];
   error?: string;
   trigger: ScrapeTrigger;
 }): FirestoreSystemEventDoc {
   const results = params.results ?? {};
+  const skipped = params.skipped ?? [];
   const outcomes = Object.values(results);
-  const ok = !params.error && outcomes.length > 0 && outcomes.every((result) => result.status === 'ok');
+  const ok = !params.error && outcomes.length + skipped.length > 0 && outcomes.every((result) => result.status === 'ok');
   return {
     kind: 'scrape',
     atIso: params.finishedAt.toISOString(),
@@ -66,6 +69,7 @@ export function scrapeEvent(params: {
       durationMs: params.finishedAt.getTime() - params.startedAt.getTime(),
       results,
       ...(params.error ? { error: params.error } : {}),
+      ...(skipped.length > 0 ? { skipped } : {}),
       trigger: params.trigger
     }
   };

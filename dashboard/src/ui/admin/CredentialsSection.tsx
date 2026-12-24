@@ -3,7 +3,7 @@ import type { RequestScrapeRequest } from '../../../../functions/src/commands/ap
 import type { CredentialSummary } from '../../../../functions/src/credentials/api.js';
 import type { SystemEvent } from '../../../../functions/src/system/api.js';
 import { lastScrapeOf, REVEAL_SECONDS } from '../../admin/credentials-view.js';
-import { activeCommandFor, describeLastScrapeAll, describeTrust, latestTrustFor, trustAccounts } from '../../admin/commands-view.js';
+import { activeCommandFor, describeLatestScrape, describeTrust, latestTrustFor, trustAccounts } from '../../admin/commands-view.js';
 import type { useCommands } from '../../admin/useCommands.js';
 import { AddCredentialForm } from './AddCredentialForm.js';
 import { CredentialRow } from './CredentialRow.js';
@@ -32,7 +32,7 @@ export function CredentialsSection({ accounts, events, error, pending, add, upda
   const [dialog, setDialog] = useState<'scrape' | 'trust'>();
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string>();
-  const lastScrapeAll = describeLastScrapeAll(commands.commands);
+  const latestScrape = describeLatestScrape(commands.commands, commands.now);
   const trustable = trustAccounts(accounts ?? []);
   const trustOf = (accountId: string) => describeTrust(latestTrustFor(commands.commands, accountId), commands.now);
 
@@ -64,7 +64,7 @@ export function CredentialsSection({ accounts, events, error, pending, add, upda
         Logins are stored in Secret Manager and shown masked; Show reveals one for {REVEAL_SECONDS} seconds.
         Changes apply from the next scrape.
       </p>
-      {lastScrapeAll && <p className="muted">{lastScrapeAll}</p>}
+      {latestScrape && <p className="muted">{latestScrape}</p>}
       {error && <p className="error">{error}</p>}
       {commands.error && <p className="error">{commands.error}</p>}
       {accounts === undefined ? (

@@ -216,18 +216,22 @@ function describeStart(event: SystemEvent, history: readonly SystemEvent[]): str
 // Scrapes the NAS cron started (and older events, which have no trigger) get no suffix.
 const TRIGGER_SUFFIX: Record<string, string> = { manual: ' · manual', schedule: ' · scheduled' };
 
-function describeScrape({ results, error, durationMs }: ScrapeEventDetails): string {
+function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEventDetails): string {
   if (error) {
     return `Failed: ${error}`;
   }
   const outcomes = Object.entries(results);
+  const upToDate = skipped.length > 0 ? [`${skipped.join(', ')} already up to date`] : [];
+  if (outcomes.length === 0 && upToDate.length > 0) {
+    return upToDate[0];
+  }
   const failures = outcomes.flatMap(([id, result]) => (result.status === 'error' ? [`${id}: ${result.message}`] : []));
   if (failures.length > 0) {
-    return failures.join(' · ');
+    return [...failures, ...upToDate].join(' · ');
   }
   const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
   const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
-  return `${accounts} accounts · ${upserted} new/updated · ${formatDuration(durationMs)}`;
+  return [`${accounts} accounts`, `${upserted} new/updated`, ...upToDate, formatDuration(durationMs)].join(' · ');
 }
 
 /**

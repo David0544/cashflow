@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScrapeCommand, TrustCommand } from '../../../functions/src/commands/api.js';
 import {
   activeCommandFor,
-  describeLastScrapeAll,
+  describeLatestScrape,
   describeProgress,
   describeRequestOutcome,
   describeTrust,
@@ -133,24 +133,39 @@ describe('trustAccounts', () => {
   });
 });
 
-describe('describeLastScrapeAll', () => {
-  it('summarizes the newest finished Scrape all', () => {
-    const all = command('all', {
+describe('describeLatestScrape', () => {
+  const ok = { status: 'ok' as const, startDate: '', accountsUpdated: 1, transactionsUpserted: 2, transactionsSkipped: 0, stalePendingRemoved: 0 };
+
+  it('names what each account of the newest scrape ended as', () => {
+    const done = command('all', {
       accountIds: null,
       status: 'done',
       finishedAtIso: '2026-12-21T10:02:00.000Z',
-      results: {
-        a: { status: 'ok', startDate: '', accountsUpdated: 1, transactionsUpserted: 2, transactionsSkipped: 0, stalePendingRemoved: 0 },
-        b: { status: 'error', message: 'x' }
-      },
+      results: { a: ok, b: { status: 'error', message: 'x' } },
       skipped: ['c']
     });
-    expect(describeLastScrapeAll([all])).toMatch(/: 1 scraped, 1 failed, 1 already up to date$/);
+    expect(describeLatestScrape([done, command('older')], NOW)).toMatch(
+      /^Scrape of all accounts at .*: a scraped; b failed \(see its row\); c already up to date$/
+    );
   });
 
-  it('is undefined while running or when there is none', () => {
-    expect(describeLastScrapeAll([command('all', { accountIds: null, status: 'running' })])).toBeUndefined();
-    expect(describeLastScrapeAll([command('one', { status: 'done' })])).toBeUndefined();
+  it('follows a scrape of some accounts while it waits and runs, with its start date', () => {
+    const waiting = command('s1', { accountIds: ['cal', 'leumi'], startDateIso: '2026-07-01T00:00:00.000Z' });
+    expect(describeLatestScrape([waiting], NOW)).toMatch(/^Scrape of cal, leumi from 01\/07\/2026 at .*: Waiting for the NAS…$/);
+    expect(describeLatestScrape([{ ...waiting, status: 'running' }], NOW)).toMatch(/: Scraping…$/);
+  });
+
+  it('says when every account was skipped, and names the schedule', () => {
+    const skipped = command('s1', { accountIds: ['cal'], status: 'done', results: {}, skipped: ['cal'] });
+    expect(describeLatestScrape([skipped], NOW)).toMatch(/: cal already up to date$/);
+    expect(describeLatestScrape([command('s2', { accountIds: null, source: 'schedule', status: 'expired' })], NOW)).toMatch(
+      /^Scheduled scrape at .*: the NAS didn't respond in time$/
+    );
+  });
+
+  it('is undefined when there is no scrape', () => {
+    expect(describeLatestScrape([], NOW)).toBeUndefined();
+    expect(describeLatestScrape(undefined, NOW)).toBeUndefined();
   });
 });
 
@@ -178,7 +193,7 @@ describe('trust commands beside scrape commands', () => {
   it('are never taken for a scrape in progress', () => {
     const commands = [trust('t1'), command('s1', { accountIds: null, status: 'done', finishedAtIso: '2026-12-21T09:00:00.000Z', results: {} })];
     expect(activeCommandFor(commands, 'poalim')).toBeUndefined();
-    expect(describeLastScrapeAll(commands)).toContain('Scrape all at');
+    expect(describeLatestScrape(commands, NOW)).toContain('Scrape of all accounts at');
   });
 
   it('are found as the newest trust of the account', () => {

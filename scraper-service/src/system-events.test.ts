@@ -90,6 +90,12 @@ describe('scrapeEvent', () => {
     expect(event).toMatchObject({ ok: false, details: { results: {}, error: 'Secret not found' } });
   });
 
+  it('is ok and names the accounts when every one was skipped as up to date', () => {
+    const event = scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: {}, skipped: ['cal'], trigger: 'manual' });
+    expect(event).toMatchObject({ ok: true, details: { results: {}, skipped: ['cal'] } });
+    expect(scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: { isracard_main: okResult }, trigger: 'http' }).details).not.toHaveProperty('skipped');
+  });
+
   it('is not ok when there were no configs at all', () => {
     expect(scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: {}, trigger: 'http' }).ok).toBe(false);
   });

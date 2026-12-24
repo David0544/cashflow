@@ -48,6 +48,8 @@ export interface ScrapeEventDetails {
   running?: boolean;
   /** Accounts the run means to scrape, set while running: the dashboard gives up on it after 2 minutes each. */
   plannedAccounts?: number;
+  /** Accounts left out as already up to date; absent when none, and on records before 2026-12-24. */
+  skipped?: string[];
 }
 
 /** A categorization run (ADR-013), written by the categorization functions when it ends. */
