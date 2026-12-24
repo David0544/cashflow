@@ -14,7 +14,7 @@ import {
   type RuleLine,
   type RuleScope
 } from '../../transactions/rules-view.js';
-import type { Category, CategoryDef } from '../../../../functions/src/categorization/api.js';
+import { MAX_MEMO_TEXT, type Category, type CategoryDef } from '../../../../functions/src/categorization/api.js';
 import { subCategoriesOf } from '../../transactions/categories-view.js';
 import type { HomeTransaction } from '../../home/home-view.js';
 
@@ -185,7 +185,10 @@ interface MemoRuleRowProps {
   onRemove: () => void;
 }
 
-/** One memo condition: "Memo contains [text] → [category] [sub-category] ✕". Checked in the order shown. */
+/**
+ * One memo condition: "Memo contains [text] → [category] [sub-category] ✕", where the text
+ * may list several, comma-separated, any of which matches. Checked in the order shown.
+ */
 function MemoRuleRow({ rule, categories, onChange, onRemove }: MemoRuleRowProps) {
   const subs = rule.category ? subCategoriesOf(categories, rule.category) : [];
   // A value the list lacks (set before it existed) stays choosable until changed.
@@ -194,7 +197,14 @@ function MemoRuleRow({ rule, categories, onChange, onRemove }: MemoRuleRowProps)
     <div className="memo-rule">
       <label>
         Memo contains{' '}
-        <input dir="auto" value={rule.contains} placeholder="text" onChange={(event) => onChange({ ...rule, contains: event.target.value })} />
+        <input
+          dir="auto"
+          value={rule.contains}
+          maxLength={MAX_MEMO_TEXT}
+          placeholder="text, or several: a, b"
+          title="Comma-separated: the condition holds when the memo contains any of them"
+          onChange={(event) => onChange({ ...rule, contains: event.target.value })}
+        />
       </label>
       <span aria-hidden="true">→</span>
       <select value={rule.category} aria-label="Category" onChange={(event) => onChange({ ...rule, category: event.target.value as Category | '', subCategory: '' })}>

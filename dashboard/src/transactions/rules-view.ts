@@ -1,7 +1,7 @@
 // Pure rules for the "Edit rules" dialog (ADR-015): the names the selected rows hold, each
 // line's draft, and the edits Apply sends. No Firebase or React imports; tested in Node.
 import type { Category, MemoRule, NameEntry } from '../../../functions/src/categorization/api.js';
-import { isAskEachTime, isByUser, normalizeName, type NameMap } from '../../../functions/src/categorization/names.js';
+import { isAskEachTime, isByUser, normalizeName, tidyMemoText, type NameMap } from '../../../functions/src/categorization/names.js';
 import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '../../../functions/src/categorization/rules.js';
 import { plural } from '../format.js';
 import type { CategoryDef } from '../../../functions/src/categorization/api.js';
@@ -89,9 +89,15 @@ function categoryText(value: { category: Category; subCategory: string | null },
   return value.subCategory ? `${label} · ${subCategoryLabel(categories, value.category, value.subCategory)}` : label;
 }
 
-/** A name's memo conditions as text, in order, e.g. 'Memo has "spotify" → Subscriptions · Music' (ADR-018). */
+/** A name's memo conditions as text, in order, e.g. 'Memo has "spotify" or "deezer" → Subscriptions · Music' (ADR-018). */
 export function describeMemoRules(entry: NameEntry | undefined, categories: readonly CategoryDef[]): string[] {
-  return (entry?.memoRules ?? []).map((rule) => `Memo has "${rule.contains}" → ${categoryText(rule, categories)}`);
+  return (entry?.memoRules ?? []).map((rule) => {
+    const texts = tidyMemoText(rule.contains)
+      .split(', ')
+      .map((text) => `"${text}"`)
+      .join(' or ');
+    return `Memo has ${texts} → ${categoryText(rule, categories)}`;
+  });
 }
 
 /**
@@ -185,7 +191,7 @@ export function initialDraft(entry: NameEntry | undefined): RuleDraft {
 /** The memo conditions to send: the ones with text and a category, text tidied. */
 function memoRulesOf(draft: RuleDraft): MemoRule[] {
   return (draft.memoRules ?? []).flatMap((rule) => {
-    const contains = rule.contains.trim().replace(/\s+/g, ' ');
+    const contains = tidyMemoText(rule.contains);
     return contains !== '' && rule.category !== '' ? [{ contains, category: rule.category, subCategory: rule.subCategory.trim() || null }] : [];
   });
 }
@@ -225,7 +231,7 @@ export function draftProblem(draft: RuleDraft): string | undefined {
     return undefined;
   }
   const rules = draft.memoRules ?? [];
-  if (rules.some((rule) => (rule.contains.trim() === '') !== (rule.category === ''))) {
+  if (rules.some((rule) => (tidyMemoText(rule.contains) === '') !== (rule.category === ''))) {
     return 'Each memo condition needs both text and a category.';
   }
   if (draft.choice === '' && memoRulesOf(draft).length > 0) {

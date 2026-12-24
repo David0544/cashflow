@@ -5,7 +5,7 @@ import { RequestError } from '../admin-access.js';
 import type { CategoriesDoc, Classification, NameEntry } from './api.js';
 import { planSubCategoryMove, subCategoryUsage, withListedSubCategories } from './categories.js';
 import { parseEditRules } from './logic.js';
-import { classificationFor, countSources, memoRuleFor, planAsNew, type NameMap, type NamedTransaction } from './names.js';
+import { classificationFor, countSources, memoRuleFor, memoTerms, planAsNew, tidyMemoText, type NameMap, type NamedTransaction } from './names.js';
 import { applyRuleEdits, entryFor, planRuleWrites, type RuleEdit } from './rules.js';
 
 const PAYPAL: NameEntry = {
@@ -31,6 +31,22 @@ describe('memoRuleFor', () => {
     expect(memoRuleFor(PAYPAL, undefined)).toBeUndefined();
     expect(memoRuleFor({ category: 'shopping', subCategory: null }, 'spotify')).toBeUndefined();
     expect(memoRuleFor({ askEachTime: true, memoRules: [{ contains: '  ', category: 'shopping', subCategory: null }] }, 'anything')).toBeUndefined();
+    expect(memoRuleFor({ askEachTime: true, memoRules: [{ contains: ' , ,', category: 'shopping', subCategory: null }] }, 'anything')).toBeUndefined();
+  });
+
+  it('matches a memo containing any of the comma-separated texts', () => {
+    const bit: NameEntry = { askEachTime: true, memoRules: [{ contains: 'Dana, Yossi Cohen', category: 'income', subCategory: null }] };
+    expect(memoRuleFor(bit, 'Payment from YOSSI  cohen')?.category).toBe('income');
+    expect(memoRuleFor(bit, 'dana - session')?.category).toBe('income');
+    expect(memoRuleFor(bit, 'yossi levi')).toBeUndefined();
+  });
+});
+
+describe('memo condition texts', () => {
+  it('tidies a list for storage and splits it for matching', () => {
+    expect(tidyMemoText('  Dana ,,  Yossi   Cohen , ')).toBe('Dana, Yossi Cohen');
+    expect(tidyMemoText(' , ')).toBe('');
+    expect(memoTerms('Dana, Yossi  Cohen,')).toEqual(['dana', 'yossi cohen']);
   });
 });
 
@@ -124,13 +140,17 @@ describe('parseEditRules with memo conditions', () => {
       memoRules: [{ contains: 'Spotify AB', category: 'subscriptions', subCategory: 'Music' }]
     });
     expect(parseEditRules(request([])).edits[0].change).toEqual({ category: 'shopping', subCategory: null });
+    expect(parseEditRules(request([{ contains: 'a ,, b', category: 'shopping', subCategory: null }])).edits[0].change).toMatchObject({
+      memoRules: [{ contains: 'a, b' }]
+    });
   });
 
   it.each([
     ['not a list', 'spotify'],
     ['a condition without text', [{ contains: '  ', category: 'shopping', subCategory: null }]],
+    ['a condition of commas only', [{ contains: ' , ,', category: 'shopping', subCategory: null }]],
     ['a condition with a category that is not an id', [{ contains: 'spotify', category: 'live music', subCategory: null }]],
-    ['text too long', [{ contains: 'x'.repeat(101), category: 'shopping', subCategory: null }]],
+    ['text too long', [{ contains: 'x'.repeat(301), category: 'shopping', subCategory: null }]],
     ['too many conditions', Array.from({ length: 21 }, (_, i) => ({ contains: `x${i}`, category: 'shopping', subCategory: null }))]
   ])('refuses %s', (_case, memoRules) => {
     expect(() => parseEditRules(request(memoRules))).toThrow(RequestError);

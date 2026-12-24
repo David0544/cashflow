@@ -74,6 +74,7 @@ describe('draftProblem', () => {
     expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, contains: 'spotify' }] })).toContain('both text and a category');
     expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, category: 'shopping' }] })).toContain('both text and a category');
     expect(draftProblem(initialDraft(PAYPAL))).toBeUndefined();
+    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, contains: ' , ', category: 'shopping' }] })).toContain('both text and a category');
   });
 
   it('asks for the name own rule when it has none yet', () => {
@@ -92,6 +93,9 @@ describe('the Rules tab with memo conditions', () => {
   it('describes each condition', () => {
     expect(describeMemoRules(PAYPAL, CATEGORIES)).toEqual(['Memo has "spotify" → Subscriptions · Music']);
     expect(describeMemoRules(undefined, CATEGORIES)).toEqual([]);
+    expect(describeMemoRules({ askEachTime: true, memoRules: [{ contains: 'dana, yossi', category: 'shopping', subCategory: null }] }, CATEGORIES)).toEqual([
+      'Memo has "dana" or "yossi" → Shopping'
+    ]);
   });
 
   it('finds a name by a condition text, or by a category only a condition leads to', () => {

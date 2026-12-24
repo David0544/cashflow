@@ -8,6 +8,26 @@ export function normalizeName(description: string): string {
   return description.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+/**
+ * A memo condition's text as stored (ADR-018): comma-separated texts, each trimmed with
+ * spacing collapsed, joined by ", "; empty parts dropped (" a ,, b " → "a, b").
+ */
+export function tidyMemoText(contains: string): string {
+  return contains
+    .split(',')
+    .map((part) => part.trim().replace(/\s+/g, ' '))
+    .filter((part) => part !== '')
+    .join(', ');
+}
+
+/** The texts a memo condition matches, any one of them, normalized like names. */
+export function memoTerms(contains: string): string[] {
+  return contains
+    .split(',')
+    .map(normalizeName)
+    .filter((term) => term !== '');
+}
+
 export type NameMap = Record<string, NameEntry>;
 
 /** A classifier's answer for one name, stored in the map as it is. */
@@ -40,17 +60,17 @@ export function currentClassification(value: unknown): Classification | undefine
   return typeof (value as Partial<Classification> | null | undefined)?.byUser === 'boolean' ? (value as Classification) : undefined;
 }
 
-/** The first of the entry's memo conditions the memo matches, ignoring case and spacing (ADR-018). */
+/**
+ * The first of the entry's memo conditions the memo matches: it contains any of the
+ * condition's comma-separated texts, ignoring case and spacing (ADR-018).
+ */
 export function memoRuleFor(entry: NameEntry, memo: string | undefined): MemoRule | undefined {
   const text = normalizeName(memo ?? '');
   if (text === '') {
     return undefined;
   }
-  // Empty text would match every memo; editRules refuses it, and this ignores it anyway.
-  return entry.memoRules?.find((rule) => {
-    const contains = normalizeName(rule.contains);
-    return contains !== '' && text.includes(contains);
-  });
+  // Empty text would match every memo; editRules refuses it, and memoTerms drops it anyway.
+  return entry.memoRules?.find((rule) => memoTerms(rule.contains).some((term) => text.includes(term)));
 }
 
 /**

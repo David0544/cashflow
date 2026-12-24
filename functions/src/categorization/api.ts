@@ -117,7 +117,7 @@ export interface MemoRule {
 
 /** Most memo conditions one name holds, and the longest text one matches. */
 export const MAX_MEMO_RULES = 20;
-export const MAX_MEMO_TEXT = 100;
+export const MAX_MEMO_TEXT = 300;
 
 /**
  * `settings/merchant_categories`: normalized description → entry. One document, written by

@@ -3,7 +3,7 @@
 import { RequestError } from '../admin-access.js';
 import type { CategorizeEventDetails, SystemEventDoc } from '../system/api.js';
 import { isCategoryId } from './categories.js';
-import { normalizeName } from './names.js';
+import { normalizeName, tidyMemoText } from './names.js';
 import type { RuleChange, RuleEdit, RuleScope } from './rules.js';
 import { MAX_MEMO_RULES, MAX_MEMO_TEXT, MAX_RULE_EDITS, MAX_SELECTED, type Category, type MemoRule, type EditRulesRequest, type CategorizeResponse, type CategorizeSelectedRequest, type ResetCategoryRequest, type SetCategoryRequest } from './api.js';
 
@@ -51,10 +51,10 @@ function parseMemoRules(value: unknown): MemoRule[] {
   }
   return value.map((item: unknown) => {
     const { contains, category, subCategory } = (item ?? {}) as Record<string, unknown>;
-    // Stored as typed (spacing collapsed); matching ignores case anyway.
-    const text = typeof contains === 'string' ? contains.trim().replace(/\s+/g, ' ') : '';
+    // Stored as typed (tidied); matching ignores case anyway.
+    const text = typeof contains === 'string' ? tidyMemoText(contains) : '';
     if (text === '' || text.length > MAX_MEMO_TEXT) {
-      invalid(`A memo condition's text is 1 to ${MAX_MEMO_TEXT} characters.`);
+      invalid(`A memo condition's text (all its comma-separated texts) is 1 to ${MAX_MEMO_TEXT} characters.`);
     }
     if (!isCategory(category)) {
       invalid('A memo condition needs a known category.');
