@@ -4,6 +4,13 @@
 # the NAS auto-update pulls. Firebase (functions, hosting, rules, indexes) deploys after
 # the image builds, so the scraper image and the cloud side ship from the same commit.
 # $COMMIT_SHA is only set for trigger builds, not for a plain `gcloud builds submit`.
+#
+# The scraper image is rebuilt only when its fingerprint (image-fingerprint.sh: a hash of
+# the files it is built from) has no image yet (ADR-021). Otherwise the commit tag is added
+# to the existing image and `latest` stays, so the NAS restarts only for scraper changes.
+# Images are tagged :<commit>, :latest and :fp-<fingerprint>. Steps share files through
+# /workspace: .image-fingerprint (the hash) and .image-exists (present: reuse the image).
+# Bash variables are written $$name, since Cloud Build reads $name as a substitution.
 
 steps:
   - id: test
@@ -15,20 +22,43 @@ steps:
       - >-
         npm ci --ignore-scripts && npm run typecheck && npm test
         && bash scraper-service/scripts/nas-update.test.sh
+        && bash scraper-service/scripts/image-fingerprint.test.sh
+
+  # Its output ($BUILDER_OUTPUT/output) becomes the release's `scraperFingerprint` in the
+  # history (functions/src/system/logic.ts), which each scrape compares with its own. The
+  # step id is how recordBuild finds it: keep `fingerprint`. A failed lookup counts as no
+  # image, so it rebuilds rather than skipping wrongly.
+  - id: fingerprint
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -eu
+        fp=$$(bash scraper-service/scripts/image-fingerprint.sh)
+        echo "$$fp" > .image-fingerprint
+        printf '%s' "$$fp" > "$$BUILDER_OUTPUT/output"
+        if gcloud artifacts docker images describe \
+          "me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:fp-$$fp" >/dev/null 2>&1; then
+          touch .image-exists
+          echo "Scraper unchanged (fingerprint $$fp): its image is reused"
+        else
+          echo "Scraper changed (fingerprint $$fp): a new image is built"
+        fi
 
   - id: build
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     args:
-      - build
-      - -f
-      - scraper-service/Dockerfile
-      - --build-arg
-      - IMAGE_VERSION=$COMMIT_SHA
-      - -t
-      - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:$COMMIT_SHA
-      - -t
-      - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:latest
-      - .
+      - -c
+      - |
+        set -eu
+        [ -f .image-exists ] && { echo "Skipped: the image is reused"; exit 0; }
+        fp=$$(cat .image-fingerprint)
+        image=me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow
+        docker build -f scraper-service/Dockerfile \
+          --build-arg IMAGE_VERSION=$COMMIT_SHA --build-arg IMAGE_FINGERPRINT=$$fp \
+          -t "$$image:$COMMIT_SHA" -t "$$image:latest" -t "$$image:fp-$$fp" .
 
   # Runs as the trigger's service account (application default credentials). The
   # predeploy hooks in firebase.json build functions/lib and dashboard/dist from the
@@ -47,10 +77,29 @@ steps:
         --only firestore:rules,firestore:indexes,functions,hosting
         --project $PROJECT_ID --non-interactive --force
 
-# Pushed only after every step succeeds.
-images:
-  - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:$COMMIT_SHA
-  - me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow:latest
+  # The last steps, so an image is pushed only after every other step succeeded. A new
+  # image is pushed with all three tags; a reused one only gets this commit's tag, so
+  # `nas-update.sh <commit>` can pin any release.
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -eu
+        [ -f .image-exists ] && { echo "Skipped: the image is reused"; exit 0; }
+        docker push --all-tags me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow
+
+  - id: tag
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -eu
+        [ -f .image-exists ] || { echo "Skipped: a new image was pushed with its tags"; exit 0; }
+        image=me-west1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cashflow
+        gcloud artifacts docker tags add "$$image:fp-$$(cat .image-fingerprint)" "$$image:$COMMIT_SHA"
 
 # A functions deploy alone can take several minutes.
 timeout: 1800s

@@ -15,18 +15,18 @@ Personal finance dashboard: bank and card transactions are scraped on a home NAS
                                   │ pull image (daily)   │ listen, write   │ read logins
                        ┌──────────┴───────────┐  ┌───────┴─────────────────┴──────────────┐
                        │ NAS host cron:       │  │ NAS container "cashflow-scraper"       │
-                       │ nas-update.sh 05:00  │─▶│ runs commands one at a time            │
+                       │ nas-update.sh 15 min │─▶│ runs commands one at a time            │
                        └──────────────────────┘  └────────────────────────────────────────┘
 ```
 
-Each push to `main` runs one Cloud Build pipeline (`cloudbuild.yaml`): tests, the scraper image, then a Firebase deploy of functions, hosting, Firestore rules and indexes (ADR-014). The NAS picks up the image at its next daily update.
+Each push to `main` runs one Cloud Build pipeline (`cloudbuild.yaml`): tests, the scraper image, then a Firebase deploy of functions, hosting, Firestore rules and indexes (ADR-014). The image is rebuilt only when the scraper's files changed (fingerprint, ADR-021), and the NAS picks it up within 15 minutes; a scrape on an older image is marked "NAS out of date" in the history.
 
 The NAS is behind NAT: it only connects out. Nothing in the cloud calls it.
 
 ## Components
 
 1. **Scraper Service (`scraper-service/`)**
-   * Runs as a Docker container on a home QNAP NAS (ADR-005: Isracard blocks Google Cloud IPs). Cloud Build builds the image; the NAS host's `nas-update.sh` cron pulls `:latest` daily and swaps the container, rolling back if it fails to start (ADR-006).
+   * Runs as a Docker container on a home QNAP NAS (ADR-005: Isracard blocks Google Cloud IPs). Cloud Build builds the image; the NAS host's `nas-update.sh` cron pulls `:latest` every 15 minutes and swaps the container when it is not busy, rolling back if it fails to start (ADR-006, ADR-021). `GET /busy` on the container says whether a scrape or device trust is running.
    * Uses `israeli-bank-scrapers` (Puppeteer/Chromium) to fetch balances and transactions, reads logins from Secret Manager, writes normalized records to Firestore.
    * Takes work from Firestore `commands` through a live listener (ADR-011), and from `POST /run-scrape` (the old NAS scrape cron, removed once scheduled commands are verified). One scrape at a time; one failing account never stops the others.
    * Each account's range starts at its last successful scrape minus a 7-day overlap (60 days back on the first run, capped at 365). Env vars `SCRAPE_OVERLAP_DAYS`, `SCRAPE_FIRST_RUN_LOOKBACK_DAYS`, `SCRAPE_MAX_LOOKBACK_DAYS`; invalid values stop the container at startup.

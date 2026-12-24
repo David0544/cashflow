@@ -26,6 +26,8 @@ mkdir -p "$WORK/bin"
 #   RUNNING    whether the existing container is running (`docker inspect ... State`)
 #   READY_IDS  image IDs that start correctly; others never print the ready line
 #   FAIL_PULL  1 = `docker pull` fails
+#   BUSY       what the container's /busy answers (true/false); unset = an image without
+#              /busy, so the fake `curl` fails as for a 404
 cat > "$WORK/bin/docker" <<'EOF'
 #!/bin/sh
 cur=$(cat "$STATE")
@@ -53,6 +55,14 @@ case "$1" in
 esac
 EOF
 chmod +x "$WORK/bin/docker"
+
+# --- Fake curl -----------------------------------------------------------------
+cat > "$WORK/bin/curl" <<'EOF'
+#!/bin/sh
+[ -n "${BUSY:-}" ] || exit 22
+echo "{\"busy\":$BUSY}"
+EOF
+chmod +x "$WORK/bin/curl"
 
 # --- Script under test -------------------------------------------------------
 # A copy of nas-update.sh with the test key path and no 1s waits (so a failed start
@@ -103,6 +113,9 @@ check "no container, starts"       0 "run sha256:B"                NEW=sha256:B 
 check "no container, fails"        1 "run sha256:B"                NEW=sha256:B PREV= RUNNING= READY_IDS=
 check "pinned commit tag"          0 "run sha256:C;rmi sha256:A"   NEW=sha256:C PREV=sha256:A RUNNING=true  READY_IDS="sha256:A sha256:C" -- abc1234
 check "pull fails, nothing touched" 1 ""                           NEW=sha256:B PREV=sha256:A RUNNING=true  READY_IDS=sha256:B FAIL_PULL=1
+check "busy, waits for next run"   0 ""                            NEW=sha256:B PREV=sha256:A RUNNING=true  READY_IDS="sha256:A sha256:B" BUSY=true
+check "idle, new image starts"     0 "run sha256:B;rmi sha256:A"   NEW=sha256:B PREV=sha256:A RUNNING=true  READY_IDS="sha256:A sha256:B" BUSY=false
+check "stopped, busy not asked"    0 "run sha256:B;rmi sha256:A"   NEW=sha256:B PREV=sha256:A RUNNING=false READY_IDS="sha256:A sha256:B" BUSY=true
 
 echo
 echo "$pass passed, $fail failed"

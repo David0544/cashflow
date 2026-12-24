@@ -9,6 +9,30 @@ export function readImageVersion(env: Record<string, string | undefined>): strin
   return env.IMAGE_VERSION?.trim() || null;
 }
 
+/** Fingerprint of the files this image was built from (ADR-021); null for local runs. */
+export function readImageFingerprint(env: Record<string, string | undefined>): string | null {
+  return env.IMAGE_FINGERPRINT?.trim() || null;
+}
+
+/** The newest passed release, as far as the image check needs it. */
+export interface LatestRelease {
+  imageVersion: string | null;
+  scraperFingerprint?: string;
+}
+
+/**
+ * The newest release's commit when it ships a different scraper image than this one, so
+ * the scrape's event can say the NAS is out of date; else undefined. Undefined too when
+ * it cannot tell: a local run (no fingerprint), no release yet, or a release from before
+ * fingerprints. A dashboard-only release ships the same fingerprint, so it never warns.
+ */
+export function newerImageThan(ownFingerprint: string | null, latest: LatestRelease | undefined): string | undefined {
+  if (!ownFingerprint || !latest?.scraperFingerprint || latest.scraperFingerprint === ownFingerprint) {
+    return undefined;
+  }
+  return latest.imageVersion ?? 'unknown';
+}
+
 /** Written once when the container starts: after an image swap or a NAS reboot. */
 export function containerStartEvent(imageVersion: string | null, now: Date): FirestoreSystemEventDoc {
   return { kind: 'container_start', atIso: now.toISOString(), imageVersion, ok: true, details: {} };
@@ -54,6 +78,8 @@ export function scrapeEvent(params: {
   skipped?: string[];
   error?: string;
   trigger: ScrapeTrigger;
+  /** See newerImageThan. */
+  newerImage?: string;
 }): FirestoreSystemEventDoc {
   const results = params.results ?? {};
   const skipped = params.skipped ?? [];
@@ -70,6 +96,7 @@ export function scrapeEvent(params: {
       results,
       ...(params.error ? { error: params.error } : {}),
       ...(skipped.length > 0 ? { skipped } : {}),
+      ...(params.newerImage ? { newerImage: params.newerImage } : {}),
       trigger: params.trigger
     }
   };

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { containerStartEvent, readImageVersion, scrapeEvent, scrapeStartEvent } from './system-events.js';
+import {
+  containerStartEvent,
+  newerImageThan,
+  readImageFingerprint,
+  readImageVersion,
+  scrapeEvent,
+  scrapeStartEvent
+} from './system-events.js';
 
 const startedAt = new Date('2026-12-21T04:00:00.000Z');
 const finishedAt = new Date('2026-12-21T04:02:14.000Z');
@@ -17,6 +24,30 @@ describe('readImageVersion', () => {
     expect(readImageVersion({ IMAGE_VERSION: ' abc123 ' })).toBe('abc123');
     expect(readImageVersion({ IMAGE_VERSION: '' })).toBeNull();
     expect(readImageVersion({})).toBeNull();
+  });
+});
+
+describe('readImageFingerprint', () => {
+  it('reads the build argument, or null for a local run', () => {
+    expect(readImageFingerprint({ IMAGE_FINGERPRINT: ' 6422d04669be ' })).toBe('6422d04669be');
+    expect(readImageFingerprint({ IMAGE_FINGERPRINT: '' })).toBeNull();
+    expect(readImageFingerprint({})).toBeNull();
+  });
+});
+
+describe('newerImageThan', () => {
+  const latest = { imageVersion: 'e56411b', scraperFingerprint: 'bbbbbbbbbbbb' };
+
+  it("names the newest release when it ships a different image", () => {
+    expect(newerImageThan('aaaaaaaaaaaa', latest)).toBe('e56411b');
+    expect(newerImageThan('aaaaaaaaaaaa', { ...latest, imageVersion: null })).toBe('unknown');
+  });
+
+  it('says nothing when up to date or when it cannot tell', () => {
+    expect(newerImageThan('bbbbbbbbbbbb', latest)).toBeUndefined();
+    expect(newerImageThan(null, latest)).toBeUndefined();
+    expect(newerImageThan('aaaaaaaaaaaa', undefined)).toBeUndefined();
+    expect(newerImageThan('aaaaaaaaaaaa', { imageVersion: 'old' })).toBeUndefined();
   });
 });
 
@@ -94,6 +125,12 @@ describe('scrapeEvent', () => {
     const event = scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: {}, skipped: ['cal'], trigger: 'manual' });
     expect(event).toMatchObject({ ok: true, details: { results: {}, skipped: ['cal'] } });
     expect(scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: { isracard_main: okResult }, trigger: 'http' }).details).not.toHaveProperty('skipped');
+  });
+
+  it('names a newer image when there is one, and nothing otherwise', () => {
+    const event = scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: { isracard_main: okResult }, trigger: 'http', newerImage: 'e56411b' });
+    expect(event.details).toMatchObject({ newerImage: 'e56411b' });
+    expect(scrapeEvent({ imageVersion: null, startedAt, finishedAt, results: { isracard_main: okResult }, trigger: 'http' }).details).not.toHaveProperty('newerImage');
   });
 
   it('is not ok when there were no configs at all', () => {

@@ -63,6 +63,9 @@ export interface BuildEventDetails {
   steps?: { id: string; status: string }[];
   // Cloud Build's reason for a failure (failureInfo.detail); null when it passed or gave none.
   error?: string | null;
+  // Fingerprint of the scraper image this release ships (ADR-021); absent while it runs, when it
+  // failed, and on releases before 2026-12-24.
+  scraperFingerprint?: string;
 }
 
 export type ScrapeConfigResult =
@@ -91,6 +94,10 @@ export interface ScrapeEventDetails {
   plannedAccounts?: number;
   // Accounts left out as already up to date; absent when none, and on records before 2026-12-24.
   skipped?: string[];
+  // Set when the NAS ran an older scraper image than the newest release ships (ADR-021): that
+  // release's commit, whose tag points at the image to run. Absent when it was up to date or
+  // could not tell.
+  newerImage?: string;
 }
 
 // A categorization run, written by the functions (functions/src/system/api.ts) when it ends.

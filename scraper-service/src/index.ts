@@ -5,6 +5,7 @@ import { createExclusive } from './exclusive.js';
 import {
   claimCommand,
   getLastSuccessAtIso,
+  getLatestRelease,
   newSystemEventId,
   persistScrapedAccounts,
   recordScrapeSuccess,
@@ -22,11 +23,32 @@ import { runScrape, type RunScrapeOutcome, type ScrapeSelection } from './run-sc
 import { readScrapeWindowConfig } from './scrape-window.js';
 import { scrapeAccount } from './scraper.js';
 import { loadAccountConfigs } from './secrets.js';
-import { containerStartEvent, readImageVersion, scrapeEvent, scrapeStartEvent } from './system-events.js';
+import {
+  containerStartEvent,
+  newerImageThan,
+  readImageFingerprint,
+  readImageVersion,
+  scrapeEvent,
+  scrapeStartEvent
+} from './system-events.js';
 
 // Read at startup so a bad value stops the deploy instead of failing every run.
 const scrapeWindow = readScrapeWindowConfig(process.env);
 const imageVersion = readImageVersion(process.env);
+const imageFingerprint = readImageFingerprint(process.env);
+
+/**
+ * The newest release's commit when this image is older (ADR-021), for the scrape's event.
+ * Never fails a scrape: if the history cannot be read, the event simply has no warning.
+ */
+async function checkImage(): Promise<string | undefined> {
+  try {
+    return newerImageThan(imageFingerprint, await getLatestRelease());
+  } catch (err: unknown) {
+    console.error('Could not check the image version:', err instanceof Error ? err.message : String(err));
+    return undefined;
+  }
+}
 
 // The history is for the dashboard only: a failed write is logged and never fails a scrape.
 async function recordEventSafely(event: FirestoreSystemEventDoc, id?: string): Promise<void> {
@@ -49,6 +71,7 @@ function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Pr
   return exclusive(async () => {
     const startedAt = new Date();
     const eventId = newSystemEventId();
+    const newerImage = await checkImage();
     try {
       const outcome = await runScrape(
         {
@@ -66,20 +89,34 @@ function scrapeAndRecord(selection: ScrapeSelection, trigger: ScrapeTrigger): Pr
       );
       if (Object.keys(outcome.results).length > 0 || outcome.skipped.length > 0) {
         await recordEventSafely(
-          scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), results: outcome.results, skipped: outcome.skipped, trigger }),
+          scrapeEvent({
+            imageVersion,
+            startedAt,
+            finishedAt: new Date(),
+            results: outcome.results,
+            skipped: outcome.skipped,
+            trigger,
+            newerImage
+          }),
           eventId
         );
       }
       return outcome;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), error: message, trigger }), eventId);
+      await recordEventSafely(scrapeEvent({ imageVersion, startedAt, finishedAt: new Date(), error: message, trigger, newerImage }), eventId);
       throw err;
     }
   });
 }
 
 const app = express();
+
+// For nas-update.sh, which swaps the container only when this says false (ADR-021): a
+// restart mid-trust would fail it, and one mid-scrape would redo the scrape.
+app.get('/busy', (_req, res) => {
+  res.json({ busy: exclusive.busy() });
+});
 
 // The NAS cron's entry point, kept while scheduled scrapes move to commands. No request
 // parameters: each account's range comes from its own last successful run.

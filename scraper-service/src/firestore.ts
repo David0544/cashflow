@@ -13,6 +13,7 @@ import type { CommandUpdate } from './command-runner.js';
 import { planPendingCleanup } from './pending-cleanup.js';
 import { pendingCleanupFrom } from './scrape-window.js';
 import type { ScrapedAccount } from './scraper.js';
+import type { LatestRelease } from './system-events.js';
 
 if (getApps().length === 0) {
   initializeApp();
@@ -202,6 +203,22 @@ export async function recordScrapeSuccess(params: {
 export async function recordSystemEvent(event: FirestoreSystemEventDoc, id?: string): Promise<void> {
   const events = db.collection('system_events');
   await (id ? events.doc(id).set(event) : events.add(event));
+}
+
+/**
+ * The newest passed release in the history (recordBuild writes them), or undefined when
+ * there is none. Uses the kind + ok + atIso index in firestore.indexes.json.
+ */
+export async function getLatestRelease(): Promise<LatestRelease | undefined> {
+  const snapshot = await db
+    .collection('system_events')
+    .where('kind', '==', 'build')
+    .where('ok', '==', true)
+    .orderBy('atIso', 'desc')
+    .limit(1)
+    .get();
+  const doc = snapshot.docs[0];
+  return doc && { imageVersion: doc.get('imageVersion') ?? null, scraperFingerprint: doc.get('details.scraperFingerprint') ?? undefined };
 }
 
 /** A new auto ID for a `system_events` entry that is written more than once. */

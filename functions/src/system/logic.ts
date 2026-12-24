@@ -39,6 +39,25 @@ export interface CloudBuildMessage {
   steps?: CloudBuildStep[];
   substitutions?: Record<string, string>;
   failureInfo?: { type?: string; detail?: string };
+  /** What each step wrote to $BUILDER_OUTPUT/output, base64, in step order. */
+  results?: { buildStepOutputs?: string[] };
+}
+
+/** The step whose output is the scraper image's fingerprint (cloudbuild.yaml, ADR-021). */
+const FINGERPRINT_STEP = 'fingerprint';
+
+/**
+ * The scraper fingerprint a passed build reports, or undefined: none before it passed,
+ * or when the step is missing or wrote something else.
+ */
+export function scraperFingerprintOf(build: CloudBuildMessage): string | undefined {
+  const index = build.steps?.findIndex((step) => step.id === FINGERPRINT_STEP) ?? -1;
+  const output = index >= 0 ? build.results?.buildStepOutputs?.[index] : undefined;
+  if (build.status !== 'SUCCESS' || !output) {
+    return undefined;
+  }
+  const text = Buffer.from(output, 'base64').toString('utf8').trim();
+  return /^[0-9a-f]{12}$/.test(text) ? text : undefined;
 }
 
 /**
@@ -58,6 +77,7 @@ export function buildEventFromMessage(build: CloudBuildMessage): SystemEventDoc 
     return null;
   }
   const ok = build.status === 'SUCCESS';
+  const scraperFingerprint = scraperFingerprintOf(build);
   const failed = finished
     ? build.steps?.find((step) => step.status && !['SUCCESS', 'QUEUED', 'CANCELLED'].includes(step.status))
     : undefined;
@@ -78,7 +98,8 @@ export function buildEventFromMessage(build: CloudBuildMessage): SystemEventDoc 
       logUrl: build.logUrl ?? null,
       // Firestore refuses undefined, so every field gets a value.
       steps: (build.steps ?? []).map((step) => ({ id: step.id ?? step.name ?? 'step', status: step.status ?? 'STATUS_UNKNOWN' })),
-      error: finished && !ok ? build.failureInfo?.detail?.trim() || null : null
+      error: finished && !ok ? build.failureInfo?.detail?.trim() || null : null,
+      ...(scraperFingerprint && { scraperFingerprint })
     }
   };
 }

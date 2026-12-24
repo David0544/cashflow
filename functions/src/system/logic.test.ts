@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
-import { buildEventFromMessage, shouldReplaceBuild, type CloudBuildMessage } from './logic.js';
+import { buildEventFromMessage, scraperFingerprintOf, shouldReplaceBuild, type CloudBuildMessage } from './logic.js';
 
 const finished: CloudBuildMessage = {
   id: 'b1',
@@ -15,6 +15,31 @@ const finished: CloudBuildMessage = {
   ],
   substitutions: { COMMIT_SHA: 'abc123' }
 };
+
+describe('scraperFingerprintOf', () => {
+  const base64 = (text: string) => Buffer.from(text).toString('base64');
+  const withOutput = (output: string, status = 'SUCCESS'): CloudBuildMessage => ({
+    ...finished,
+    status,
+    steps: [
+      { id: 'test', status: 'SUCCESS' },
+      { id: 'fingerprint', status: 'SUCCESS' }
+    ],
+    results: { buildStepOutputs: ['', base64(output)] }
+  });
+
+  it("reads the fingerprint step's output of a passed build", () => {
+    expect(scraperFingerprintOf(withOutput('6422d04669be\n'))).toBe('6422d04669be');
+    expect(buildEventFromMessage(withOutput('6422d04669be'))?.details).toMatchObject({ scraperFingerprint: '6422d04669be' });
+  });
+
+  it('has none before the build passed, without the step, or for other output', () => {
+    expect(scraperFingerprintOf(withOutput('6422d04669be', 'WORKING'))).toBeUndefined();
+    expect(scraperFingerprintOf(withOutput('not a fingerprint'))).toBeUndefined();
+    expect(scraperFingerprintOf(finished)).toBeUndefined();
+    expect(buildEventFromMessage(finished)?.details).not.toHaveProperty('scraperFingerprint');
+  });
+});
 
 describe('buildEventFromMessage', () => {
   it('records a successful build', () => {

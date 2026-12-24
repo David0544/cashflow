@@ -49,5 +49,9 @@ ENV PORT=8080
 # Git commit of this build, recorded in the Admin tab's history (system_events).
 ARG IMAGE_VERSION=
 ENV IMAGE_VERSION=$IMAGE_VERSION
+# Hash of the files this image is built from (scripts/image-fingerprint.sh, ADR-021): each
+# scrape compares it with the newest release's to tell whether the NAS runs the latest image.
+ARG IMAGE_FINGERPRINT=
+ENV IMAGE_FINGERPRINT=$IMAGE_FINGERPRINT
 
 CMD ["node", "dist/index.js"]

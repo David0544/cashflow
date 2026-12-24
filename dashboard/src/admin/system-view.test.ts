@@ -238,6 +238,13 @@ describe('describeEvent', () => {
     expect(describeEvent(two, now)).toContain('· from 11/12/2026 (isracard_main), 01/07/2026 (cal) ·');
   });
 
+  it('warns when the NAS ran an older scraper image than the newest release', () => {
+    const outdated: SystemEvent = { ...scrape, details: { ...scrape.details, trigger: 'manual', newerImage: 'e56411b0123' } } as SystemEvent;
+    expect(describeEvent(outdated, now)).toBe(
+      '3 accounts · 27 new/updated · from 11/12/2026 · 2m 14s · manual · ⚠ NAS out of date: release e56411b has a newer scraper, run nas-update.sh'
+    );
+  });
+
   it('names the accounts a scrape skipped as already up to date', () => {
     const some: SystemEvent = { ...scrape, details: { ...scrape.details, skipped: ['cal'] } } as SystemEvent;
     expect(describeEvent(some, now)).toBe('3 accounts · 27 new/updated · from 11/12/2026 · cal already up to date · 2m 14s');

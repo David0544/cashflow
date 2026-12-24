@@ -130,7 +130,7 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
           : state === 'unknown'
             ? `No result after ${scrapeLimitMs(event.details) / 60_000} minutes: the scraper stopped mid-run, see the NAS logs`
             : describeScrape(event.details);
-      return text + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '');
+      return text + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '') + outdatedSuffix(event.details);
     }
     case 'categorize': {
       const state = eventState(event, now);
@@ -232,6 +232,14 @@ function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEven
   const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
   const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
   return [`${accounts} accounts`, `${upserted} new/updated`, ...scrapedFrom(results), ...upToDate, formatDuration(durationMs)].join(' · ');
+}
+
+/**
+ * The warning on a scrape the NAS ran with an older scraper image than the newest release
+ * ships (ADR-021), naming that release; empty when it was up to date.
+ */
+function outdatedSuffix({ newerImage }: ScrapeEventDetails): string {
+  return newerImage ? ` · ⚠ NAS out of date: release ${newerImage.slice(0, 7)} has a newer scraper, run nas-update.sh` : '';
 }
 
 /**

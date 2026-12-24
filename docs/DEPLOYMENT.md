@@ -12,7 +12,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 | Credentials service account | `bank-accounts-fn@…` (name kept from before the rename) | Runs only the account credential functions. Secret Accessor + Secret Version Manager on `BANK_CREDENTIALS`; Firebase Authentication Viewer (project). No keys |
 | Default compute service account | `941519140362-compute@…` | Runs the other functions and Cloud Build. Editor, which cannot read secret values |
 | Artifact Registry | `cloud-run-source-deploy` (Docker, me-west1) | Image `cashflow:<commit-sha>` and `:latest`. Cleanup: delete older than 30 days, keep the 5 newest. `gcf-artifacts` (functions' images) in me-west1 and us-central1: delete older than 1 day |
-| Cloud Build trigger | Push to `main`, `cloudbuild.yaml` | Typecheck, all tests, `nas-update.test.sh`, builds `scraper-service/Dockerfile` (context = repo root), deploys Firebase (functions, hosting, rules, indexes; ADR-014), then pushes `:$COMMIT_SHA` and `:latest`. A failing step deploys and pushes nothing. Runs as the default compute service account |
+| Cloud Build trigger | Push to `main`, `cloudbuild.yaml` | Typecheck, all tests, `nas-update.test.sh`, `image-fingerprint.test.sh`; computes the scraper fingerprint and builds `scraper-service/Dockerfile` (context = repo root) only when no `:fp-<fingerprint>` image exists (ADR-021); deploys Firebase (functions, hosting, rules, indexes; ADR-014); then pushes a new image as `:$COMMIT_SHA`, `:latest` and `:fp-<fingerprint>`, or adds `:$COMMIT_SHA` to the existing one. A failing step deploys and pushes nothing. Runs as the default compute service account |
 | Cloud Scheduler | job of `scheduledScrape` | 06:00 Asia/Jerusalem, cron `1-5,8-31/3`: days 1–5, then 8, 11, …, 29 (created and updated by the functions deploy) |
 | Firebase Hosting | https://cashflow-517913.web.app | The dashboard |
 | Firebase Auth | Identity Platform, Google provider only | Accounts pre-created with a `role` claim (ADR-008) |
@@ -25,7 +25,7 @@ Where everything runs, how to operate it, and what is left to do. Start a new se
 * SSH is off; turn it on only for maintenance. Log in with an administrators-group account, `sudo -i`, then `Q` to leave QNAP's menu.
 * `docker` is `/share/CACHEDEV1_DATA/.qpkg/container-station/bin/docker` (not on cron's `PATH`), `curl` is `/sbin/curl`. Port 8080 is taken by QTS, so the container is published on `127.0.0.1:8090` (NAS only, no auth).
 
-**Update** with `scraper-service/scripts/nas-update.sh` (copy in `/share/cashflow-secrets/`): `sh nas-update.sh` moves to `latest`, `sh nas-update.sh <commit-sha>` pins or rolls back. It logs in with the key, pulls, logs out, exits if the container already runs that image, otherwise recreates the container (command below) and waits up to 30s for the line `listening on port`; if it never appears, it starts the previous image again and exits non-zero.
+**Update** with `scraper-service/scripts/nas-update.sh` (copy in `/share/cashflow-secrets/`): `sh nas-update.sh` moves to `latest`, `sh nas-update.sh <commit-sha>` pins or rolls back (pause its cron line first, or the next run moves back to `latest`). It logs in with the key, pulls, logs out, exits if the container already runs that image or its `/busy` says it is scraping or trusting a device (ADR-021), otherwise recreates the container (command below) and waits up to 30s for the line `listening on port`; if it never appears, it starts the previous image again and exits non-zero.
 
 ```sh
 docker run -d --name cashflow-scraper --restart unless-stopped \
@@ -40,7 +40,7 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
 **Cron** lines live in `/etc/config/crontab` (QNAP rewrites `/etc/crontab` on reboot); after editing: `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`.
 
 ```
-0 5 * * * (date; PATH=/share/CACHEDEV1_DATA/.qpkg/container-station/bin:/usr/local/bin:/usr/bin:/bin:/sbin sh /share/cashflow-secrets/nas-update.sh; echo) >> /share/cashflow-secrets/update.log 2>&1
+*/15 * * * * (date; PATH=/share/CACHEDEV1_DATA/.qpkg/container-station/bin:/usr/local/bin:/usr/bin:/bin:/sbin sh /share/cashflow-secrets/nas-update.sh; echo) >> /share/cashflow-secrets/update.log 2>&1
 0 6 */3 * * (date; /sbin/curl -s -m 900 -X POST http://127.0.0.1:8090/run-scrape; echo) >> /share/cashflow-secrets/run.log 2>&1
 ```
 
