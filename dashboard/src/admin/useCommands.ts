@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Command } from '../../../functions/src/commands/api.js';
+import type { Command, RequestScrapeRequest } from '../../../functions/src/commands/api.js';
 import { describeRequestOutcome, describeTrustRequestOutcome } from './commands-view.js';
 import { requestScrape, requestTrust, submitTrustCode, watchRecentCommands } from './commands-service.js';
 import { describeCallError, describeListenError } from './users-view.js';
@@ -34,9 +34,9 @@ export function useCommands() {
     return () => clearInterval(timer);
   }, []);
 
-  async function request(accountId?: string): Promise<string | undefined> {
+  async function request(scrape: RequestScrapeRequest): Promise<string | undefined> {
     try {
-      return describeRequestOutcome(await requestScrape(accountId ? { accountId } : {}));
+      return describeRequestOutcome(await requestScrape(scrape));
     } catch (caught) {
       return describeCallError(caught);
     }

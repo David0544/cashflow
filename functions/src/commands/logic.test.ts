@@ -6,6 +6,7 @@ import {
   decideTrustRequest,
   newScrapeCommand,
   newTrustCommand,
+  israelDate,
   parseRequestScrape,
   parseRequestTrust,
   parseSubmitTrustCode,
@@ -15,14 +16,33 @@ import {
 const NOW = new Date('2026-12-21T10:00:00.000Z');
 
 describe('parseRequestScrape', () => {
-  it('reads one account, or nothing for all', () => {
-    expect(parseRequestScrape({ accountId: 'max_card' })).toEqual({ accountId: 'max_card' });
-    expect(parseRequestScrape({})).toEqual({ accountId: null });
-    expect(parseRequestScrape(undefined)).toEqual({ accountId: null });
+  it('reads a list of accounts without duplicates, or nothing for all', () => {
+    expect(parseRequestScrape({ accountIds: ['max_card', 'poalim', 'max_card'] })).toEqual({ accountIds: ['max_card', 'poalim'] });
+    expect(parseRequestScrape({})).toEqual({ accountIds: null });
+    expect(parseRequestScrape(undefined)).toEqual({ accountIds: null });
   });
 
-  it('rejects an invalid account name', () => {
-    expect(() => parseRequestScrape({ accountId: 'Max/1' })).toThrow(RequestError);
+  it('rejects an invalid account name, an empty list or a single name not in a list', () => {
+    expect(() => parseRequestScrape({ accountIds: ['Max/1'] })).toThrow(RequestError);
+    expect(() => parseRequestScrape({ accountIds: [] })).toThrow(RequestError);
+    expect(() => parseRequestScrape({ accountIds: 'max_card' })).toThrow(RequestError);
+  });
+
+  it('reads a start date from a year back up to today', () => {
+    expect(parseRequestScrape({ accountIds: ['max_card'], startDate: '2026-12-21' }, NOW)).toEqual({ accountIds: ['max_card'], startDate: '2026-12-21' });
+    expect(parseRequestScrape({ startDate: '2025-12-21' }, NOW)).toEqual({ accountIds: null, startDate: '2025-12-21' });
+  });
+
+  it('rejects a start date that is malformed, not a real day, in the future or too old', () => {
+    for (const startDate of ['21/12/2026', '2026-02-31', '2026-12-22', '2025-12-20', 20261221]) {
+      expect(() => parseRequestScrape({ startDate }, NOW)).toThrow(RequestError);
+    }
+  });
+
+  it("goes by Israel's date: just after midnight there it is already the next day", () => {
+    const late = new Date('2026-12-21T22:30:00.000Z');
+    expect(israelDate(late)).toBe('2026-12-22');
+    expect(parseRequestScrape({ startDate: '2026-12-22' }, late)).toMatchObject({ startDate: '2026-12-22' });
   });
 });
 
@@ -31,7 +51,7 @@ function active(id: string, accountIds: string[] | null, expiresAtIso: string | 
 }
 
 describe('decideScrapeRequest', () => {
-  const base = { accountId: 'max_card', active: [], lastSuccessAtIso: undefined, now: NOW };
+  const base = { accountIds: ['max_card'], active: [], lastSuccessAtIso: undefined, now: NOW };
 
   it('queues when nothing covers it and the data is not fresh', () => {
     expect(decideScrapeRequest(base)).toEqual({ outcome: 'queue' });
@@ -43,6 +63,12 @@ describe('decideScrapeRequest', () => {
       outcome: 'fresh',
       lastSuccessAtIso: '2026-12-21T09:50:00.000Z'
     });
+  });
+
+  it('for several accounts, is busy behind any command sharing one, and never fresh', () => {
+    const two = { ...base, accountIds: ['max_card', 'poalim'], lastSuccessAtIso: '2026-12-21T09:59:00.000Z' };
+    expect(decideScrapeRequest(two)).toEqual({ outcome: 'queue' });
+    expect(decideScrapeRequest({ ...two, active: [active('c1', ['poalim', 'isracard'])] })).toMatchObject({ commandId: 'c1' });
   });
 
   it('answers busy when a waiting or running command covers the account', () => {
@@ -62,8 +88,14 @@ describe('decideScrapeRequest', () => {
     });
   });
 
+  it('queues a chosen start date however fresh the account is, but not past a busy one', () => {
+    const fresh = { ...base, startDate: '2026-11-01', lastSuccessAtIso: '2026-12-21T09:50:00.000Z' };
+    expect(decideScrapeRequest(fresh)).toEqual({ outcome: 'queue' });
+    expect(decideScrapeRequest({ ...fresh, active: [active('c1', ['max_card'])] })).toMatchObject({ outcome: 'busy' });
+  });
+
   it('for all accounts, is busy only behind another all, and never fresh', () => {
-    const all = { ...base, accountId: null, lastSuccessAtIso: '2026-12-21T09:59:00.000Z' };
+    const all = { ...base, accountIds: null, lastSuccessAtIso: '2026-12-21T09:59:00.000Z' };
     expect(decideScrapeRequest({ ...all, active: [active('c1', ['max_card'])] })).toEqual({ outcome: 'queue' });
     expect(decideScrapeRequest({ ...all, active: [active('all', null)] })).toMatchObject({ outcome: 'busy' });
   });
@@ -71,7 +103,7 @@ describe('decideScrapeRequest', () => {
 
 describe('newScrapeCommand', () => {
   it('builds a pending manual command that expires after 10 minutes', () => {
-    expect(newScrapeCommand({ accountId: 'max_card', source: 'manual', requestedBy: 'uid', now: NOW })).toEqual({
+    expect(newScrapeCommand({ accountIds: ['max_card'], source: 'manual', requestedBy: 'uid', now: NOW })).toEqual({
       type: 'scrape',
       accountIds: ['max_card'],
       source: 'manual',
@@ -89,10 +121,16 @@ describe('newScrapeCommand', () => {
   });
 
   it('builds a scheduled command for all accounts that never expires', () => {
-    expect(newScrapeCommand({ accountId: null, source: 'schedule', requestedBy: null, now: NOW })).toMatchObject({
+    expect(newScrapeCommand({ accountIds: null, source: 'schedule', requestedBy: null, now: NOW })).toMatchObject({
       accountIds: null,
       expiresAtIso: null
     });
+  });
+
+  it('stores a chosen start date as its midnight UTC and turns off the freshness skip', () => {
+    const command = newScrapeCommand({ accountIds: null, startDate: '2026-11-01', source: 'manual', requestedBy: 'uid', now: NOW });
+    expect(command).toMatchObject({ startDateIso: '2026-11-01T00:00:00.000Z', skipFreshWithinMs: 0 });
+    expect(newScrapeCommand({ accountIds: null, source: 'manual', requestedBy: 'uid', now: NOW })).not.toHaveProperty('startDateIso');
   });
 });
 

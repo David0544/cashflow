@@ -1,5 +1,5 @@
-// Functions that queue commands for the scraper on the NAS: the dashboard's "Scrape now" /
-// "Scrape all", the schedule, and "Trust device" with its SMS code (ADR-017). The scraper
+// Functions that queue commands for the scraper on the NAS: the dashboard's Scrape…, the
+// schedule, and "Trust device" with its SMS code (ADR-017). The scraper
 // listens to the collection.
 import '../setup.js';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -29,18 +29,22 @@ import {
  * Reads and write run in one transaction, so two clicks at once cannot both queue.
  */
 async function enqueueScrape(
-  accountId: string | null,
+  request: { accountIds: string[] | null; startDate?: string },
   source: ScrapeCommandDoc['source'],
   requestedBy: string | null
 ): Promise<RequestScrapeResponse> {
+  const { accountIds, startDate } = request;
+  // Freshness is answered here only for a single account; the scraper skips fresh ones of a list.
+  const single = accountIds?.length === 1 ? accountIds[0] : undefined;
   const db = getFirestore();
   const commands = db.collection(COMMANDS_COLLECTION);
   return db.runTransaction(async (tx) => {
     const active = await tx.get(commands.where('status', 'in', ['pending', 'running']));
-    const state = accountId ? await tx.get(db.collection('scrape_state').doc(accountId)) : undefined;
+    const state = single ? await tx.get(db.collection('scrape_state').doc(single)) : undefined;
     const now = new Date();
     const decision = decideScrapeRequest({
-      accountId,
+      accountIds,
+      startDate,
       active: active.docs.map((doc) => ({
         id: doc.id,
         accountIds: doc.get('accountIds') ?? null,
@@ -54,16 +58,19 @@ async function enqueueScrape(
       return decision;
     }
     const ref = commands.doc();
-    tx.create(ref, newScrapeCommand({ accountId, source, requestedBy, now }));
+    tx.create(ref, newScrapeCommand({ accountIds, startDate, source, requestedBy, now }));
     return { outcome: 'queued', commandId: ref.id };
   });
 }
 
-/** Admin-only: scrape one account now (`accountId`), or all accounts (no `accountId`). */
+/**
+ * Admin-only: scrape the accounts listed (`accountIds`), or all (none listed), from the
+ * last successful scrape or from a chosen `startDate`.
+ */
 export const requestScrape = adminCallable(async (data, callerUid): Promise<RequestScrapeResponse> => {
-  const { accountId } = parseRequestScrape(data);
-  const response = await enqueueScrape(accountId, 'manual', callerUid);
-  logger.info('Scrape requested', { accountId, callerUid, ...response });
+  const request = parseRequestScrape(data);
+  const response = await enqueueScrape(request, 'manual', callerUid);
+  logger.info('Scrape requested', { ...request, callerUid, ...response });
   return response;
 });
 
@@ -73,7 +80,7 @@ export const requestScrape = adminCallable(async (data, callerUid): Promise<Requ
  * scrape cron. The command waits if the NAS is off and runs once it is back.
  */
 export const scheduledScrape = onSchedule({ schedule: '0 6 1-5,8-31/3 * *', timeZone: 'Asia/Jerusalem' }, async () => {
-  const response = await enqueueScrape(null, 'schedule', null);
+  const response = await enqueueScrape({ accountIds: null }, 'schedule', null);
   logger.info('Scheduled scrape', response);
 });
 

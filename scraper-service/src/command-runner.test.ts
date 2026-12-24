@@ -67,12 +67,24 @@ describe('isExpired', () => {
 });
 
 describe('createCommandRunner', () => {
+  it('passes a chosen start date to the scrape', async () => {
+    const { d } = deps({ claim: vi.fn(async () => command({ startDateIso: '2026-11-01T00:00:00.000Z', skipFreshWithinMs: 0 })) });
+    const runner = createCommandRunner(d);
+    runner.enqueue(['c1']);
+    await runner.idle();
+    expect(d.scrape).toHaveBeenCalledWith(
+      { accountIds: ['max_card'], skipFreshWithinMs: 0, startDate: new Date('2026-11-01T00:00:00.000Z') },
+      'manual'
+    );
+  });
+
   it('scrapes what the command asks and stores the outcome as done', async () => {
     const { d, updates } = deps();
     const runner = createCommandRunner(d);
     runner.enqueue(['c1']);
     await runner.idle();
     expect(d.scrape).toHaveBeenCalledWith({ accountIds: ['max_card'], skipFreshWithinMs: 900_000 }, 'manual');
+    expect(vi.mocked(d.scrape).mock.calls[0][0]).not.toHaveProperty('startDate');
     // A failed bank login is a per-account result; the command itself is done.
     expect(updates).toEqual([
       [

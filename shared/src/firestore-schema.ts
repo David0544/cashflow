@@ -146,6 +146,9 @@ export interface FirestoreScrapeCommandDoc {
   skipped: string[] | null;
   // Set when the whole command failed (e.g. credentials could not be read).
   error: string | null;
+  // Midnight UTC of the first day to scrape, when the admin chose it; absent: from the last
+  // successful scrape. A chosen date comes with skipFreshWithinMs 0.
+  startDateIso?: string;
 }
 
 // Where a running trust command is (ADR-017): logging in to the bank, waiting for the admin

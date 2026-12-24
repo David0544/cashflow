@@ -66,6 +66,18 @@ describe('runScrape', () => {
     expect(results.max_card).toMatchObject({ startDate: '2026-10-17T06:00:00.000Z' });
   });
 
+  it('starts from a chosen date, and records success only when it reaches back past the usual start', async () => {
+    const d = deps({ getLastSuccessAtIso: vi.fn(async (id: string) => (id === 'leumi_main' ? '2026-12-13T06:00:00.000Z' : undefined)) });
+
+    const { results } = await runScrape(d, { startDate: new Date('2026-12-01T00:00:00.000Z') });
+
+    expect(results.leumi_main).toMatchObject({ status: 'ok', startDate: '2026-12-01T00:00:00.000Z' });
+    expect(results.max_card).toMatchObject({ status: 'ok', startDate: '2026-12-01T00:00:00.000Z' });
+    // max_card was never scraped, so its usual start is 60 days back: Dec 1 leaves a gap.
+    expect(d.recordScrapeSuccess).toHaveBeenCalledTimes(1);
+    expect(d.recordScrapeSuccess).toHaveBeenCalledWith(expect.objectContaining({ configId: 'leumi_main' }));
+  });
+
   it('passes config settings through to persistence', async () => {
     const d = deps();
 

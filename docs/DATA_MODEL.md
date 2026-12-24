@@ -78,7 +78,7 @@ Composite indexes (`firestore.indexes.json`): `kind` + `atIso` desc (latest cont
 
 ### `commands`
 
-Work for the scraper on the NAS, which the cloud cannot call (ADR-011). Functions create commands (`requestScrape` for Scrape now / Scrape all, `scheduledScrape` daily on days 1–5, then every 3 days, `requestTrust` for Trust device, ADR-017); the scraper listens to `status == 'pending'`, claims one at a time in a transaction, runs it, and writes the outcome. Admins' browsers read the collection live (`firestore.rules`) to show progress; nothing else reads or writes it. Kept forever (a few documents a week). Types: `FirestoreScrapeCommandDoc` and `FirestoreTrustCommandDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/commands/api.ts`).
+Work for the scraper on the NAS, which the cloud cannot call (ADR-011). Functions create commands (`requestScrape` for Scrape…, with the accounts ticked or null for all, and `startDateIso` when the admin chose where to start (midnight UTC of that day; `skipFreshWithinMs` is then 0), `scheduledScrape` daily on days 1–5, then every 3 days, `requestTrust` for Trust device…, ADR-017); the scraper listens to `status == 'pending'`, claims one at a time in a transaction, runs it, and writes the outcome. Admins' browsers read the collection live (`firestore.rules`) to show progress; nothing else reads or writes it. Kept forever (a few documents a week). Types: `FirestoreScrapeCommandDoc` and `FirestoreTrustCommandDoc` in `shared/src/firestore-schema.ts` (mirrored in `functions/src/commands/api.ts`).
 
 **Document ID** — auto ID.
 

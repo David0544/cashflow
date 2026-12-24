@@ -1,11 +1,14 @@
+import { useState } from 'react';
+import type { RequestScrapeRequest } from '../../../../functions/src/commands/api.js';
 import type { CredentialSummary } from '../../../../functions/src/credentials/api.js';
 import type { SystemEvent } from '../../../../functions/src/system/api.js';
 import { lastScrapeOf, REVEAL_SECONDS } from '../../admin/credentials-view.js';
-import { activeCommandFor, describeLastScrapeAll, latestTrustFor } from '../../admin/commands-view.js';
+import { activeCommandFor, describeLastScrapeAll, describeTrust, latestTrustFor, trustAccounts } from '../../admin/commands-view.js';
 import type { useCommands } from '../../admin/useCommands.js';
 import { AddCredentialForm } from './AddCredentialForm.js';
 import { CredentialRow } from './CredentialRow.js';
-import { ScrapeButton } from './ScrapeButton.js';
+import { ScrapeDialog } from './ScrapeDialog.js';
+import { TrustDialog } from './TrustDialog.js';
 
 interface Props {
   accounts?: CredentialSummary[];
@@ -21,21 +24,41 @@ interface Props {
 }
 
 /**
- * Settings tab's Account credentials section: the bank and card logins the scraper uses, Scrape all and
- * per-account Scrape now and Trust device (followed live), and the add form.
+ * Settings tab's Account credentials section: the bank and card logins the scraper uses,
+ * Scrape… and Trust device… (each a dialog that picks the accounts), each row's progress
+ * followed live, and the add form.
  */
 export function CredentialsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal, commands }: Props) {
+  const [dialog, setDialog] = useState<'scrape' | 'trust'>();
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState<string>();
   const lastScrapeAll = describeLastScrapeAll(commands.commands);
+  const trustable = trustAccounts(accounts ?? []);
+  const trustOf = (accountId: string) => describeTrust(latestTrustFor(commands.commands, accountId), commands.now);
+
+  async function send(action: () => Promise<string | undefined>) {
+    setDialog(undefined);
+    setSending(true);
+    setMessage(undefined);
+    setMessage(await action());
+    setSending(false);
+  }
+
   return (
     <section>
       <div className="section-header">
         <h2>Account credentials</h2>
-        <ScrapeButton
-          label="Scrape all"
-          active={activeCommandFor(commands.commands, null)}
-          now={commands.now}
-          onRequest={() => commands.request()}
-        />
+        <span className="scrape">
+          <button disabled={sending || !accounts?.length} onClick={() => setDialog('scrape')}>
+            {sending ? 'Sending…' : 'Scrape…'}
+          </button>
+          {trustable.length > 0 && (
+            <button disabled={sending} onClick={() => setDialog('trust')}>
+              Trust device…
+            </button>
+          )}
+          {message && <span className="muted">{message}</span>}
+        </span>
       </div>
       <p className="muted">
         Logins are stored in Secret Manager and shown masked; Show reveals one for {REVEAL_SECONDS} seconds.
@@ -70,15 +93,30 @@ export function CredentialsSection({ accounts, events, error, pending, add, upda
                   onReveal={() => reveal(account.id)}
                   activeCommand={activeCommandFor(commands.commands, account.id)}
                   now={commands.now}
-                  onScrape={() => commands.request(account.id)}
                   trustCommand={latestTrustFor(commands.commands, account.id)}
-                  onTrust={() => commands.trust(account.id)}
                   onSubmitTrustCode={commands.submitCode}
                 />
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {dialog === 'scrape' && accounts && (
+        <ScrapeDialog
+          accounts={accounts}
+          lastScrapeOf={(accountId) => lastScrapeOf(events, accountId)}
+          now={commands.now}
+          onScrape={(request: RequestScrapeRequest) => void send(() => commands.request(request))}
+          onCancel={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === 'trust' && (
+        <TrustDialog
+          accounts={trustable}
+          trustOf={trustOf}
+          onTrust={(accountId) => void send(() => commands.trust(accountId))}
+          onCancel={() => setDialog(undefined)}
+        />
       )}
       <AddCredentialForm existingIds={accounts?.map((account) => account.id) ?? []} pending={pending} onAdd={add} />
     </section>

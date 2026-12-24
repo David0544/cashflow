@@ -57,7 +57,11 @@ export function createCommandRunner(deps: CommandRunnerDeps) {
         return;
       }
       const outcome = await deps.scrape(
-        { accountIds: command.accountIds, skipFreshWithinMs: command.skipFreshWithinMs },
+        {
+          accountIds: command.accountIds,
+          skipFreshWithinMs: command.skipFreshWithinMs,
+          ...(command.startDateIso && { startDate: new Date(command.startDateIso) })
+        },
         command.source
       );
       await deps.update(id, {

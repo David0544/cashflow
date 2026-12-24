@@ -6,16 +6,15 @@ interface Props {
   /** The account's newest trust command, if any. */
   command?: TrustCommand;
   now: Date;
-  /** Each resolves to a message to show, or undefined when it went through. */
-  onRequest: () => Promise<string | undefined>;
+  /** Resolves to a message to show, or undefined when the code went through. */
   onSubmitCode: (commandId: string, code: string) => Promise<string | undefined>;
 }
 
 /**
- * Trust device (ADR-017): asks the NAS to log in to the bank, then shows a box for the SMS
- * code the bank sends while the NAS waits for it, and the outcome once it ends.
+ * An account's device trust (ADR-017), started from Trust device…: its progress, a box for
+ * the SMS code the bank sends while the NAS waits for it, and the outcome once it ends.
  */
-export function TrustDevice({ command, now, onRequest, onSubmitCode }: Props) {
+export function TrustDevice({ command, now, onSubmitCode }: Props) {
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string>();
   const [code, setCode] = useState('');
@@ -26,17 +25,6 @@ export function TrustDevice({ command, now, onRequest, onSubmitCode }: Props) {
     setMessage(undefined);
     setMessage(await action());
     setSending(false);
-  }
-
-  function request() {
-    if (
-      window.confirm(
-        'The NAS will log in to the bank, and the bank will send an SMS code to your phone. ' +
-          'Keep this page open to type the code here. Continue?'
-      )
-    ) {
-      void send(onRequest);
-    }
   }
 
   function submit(event: FormEvent) {
@@ -73,11 +61,6 @@ export function TrustDevice({ command, now, onRequest, onSubmitCode }: Props) {
         </form>
       ) : (
         view.text && <span className="muted">{view.text}</span>
-      )}
-      {view.kind === 'idle' && (
-        <button disabled={sending} onClick={request}>
-          {sending ? 'Sending…' : 'Trust device'}
-        </button>
       )}
       {message && <span className="muted">{message}</span>}
     </div>

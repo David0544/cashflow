@@ -31,4 +31,4 @@
 ## Manual Checks After a Change
 
 * System tab: a new build shows ✓ with its version; after the NAS update, a "Scraper" row "Updated (was <old version>)" with the same version.
-* Scrape now on one account: Waiting → Scraping → ✓, and a "manual" scrape event in the history.
+* Scrape… with one account ticked: Waiting → Scraping → ✓ in its row, and a "manual" scrape event in the history. With a start date, the event's result starts that day.

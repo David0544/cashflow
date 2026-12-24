@@ -19,6 +19,31 @@ export function formatDuration(ms: number | null): string {
 }
 
 /** A count with its noun, e.g. "1 name", "3 names". */
+/** A piece of text: plain, or a web address to show as a link. */
+export type TextPart = { text: string; url?: true };
+
+/**
+ * Splits text into plain parts and http(s) addresses, e.g. the login page in a scraper's
+ * error. Punctuation right after an address (a closing quote, a comma, a period) stays
+ * text, since it ends the sentence rather than the address.
+ */
+export function linkParts(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let rest = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/g)) {
+    const url = match[0].replace(/[.,;:!?)\]]+$/, '');
+    if (match.index > rest) {
+      parts.push({ text: text.slice(rest, match.index) });
+    }
+    parts.push({ text: url, url: true });
+    rest = match.index + url.length;
+  }
+  if (rest < text.length) {
+    parts.push({ text: text.slice(rest) });
+  }
+  return parts;
+}
+
 export function plural(count: number, word: string, many = `${word}s`): string {
   return `${count} ${count === 1 ? word : many}`;
 }

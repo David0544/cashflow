@@ -46,12 +46,12 @@ docker run -d --name cashflow-scraper --restart unless-stopped \
 
 The second line (scrape every 3 days; QNAP counts `*/3` from day 0, so days 3, 6, …, 30) is replaced by `scheduledScrape`: delete it once a "scheduled" scrape shows in the System tab history. Until then both run; the container's lock keeps them from overlapping.
 
-Scrape by hand: Scrape now / Scrape all in the Settings tab, or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
+Scrape by hand: Scrape… in the Settings tab (pick the accounts, and optionally a start date), or `curl -X POST http://127.0.0.1:8090/run-scrape` on the NAS. Logs: `docker logs cashflow-scraper`.
 
 **Device trust (ADR-017).** Banks that send an SMS code to an unknown device (today Hapoalim; the list is `scraper-service/src/trust-sites.ts`) get a saved device trust that their scrapes restore. Renew it when adding such a login, and when its scrapes time out "waiting for redirect" at the login (reportedly about every 30 days):
 
-1. Settings tab → the account's **Trust device** → the NAS logs in and the bank sends the SMS → type the code in the box that opens → "Trusted at …". A refused code asks for a new one (3 tries); the NAS waits 5 minutes for each code.
-2. Scrape now.
+1. Settings tab → **Trust device…** → pick the account → Start → the NAS logs in and the bank sends the SMS → type the code in the box that opens in its row → "Trusted at …". A refused code asks for a new one (3 tries); the NAS waits 5 minutes for each code.
+2. Scrape… that account.
 
 Without the dashboard: `docker exec -it cashflow-scraper node dist/trust-device.js [accountId]` asks for the code in the terminal (the account id is needed only when several logins need a trust).
 

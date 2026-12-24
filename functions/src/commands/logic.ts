@@ -5,6 +5,8 @@ import { isAccountId } from '../credentials/logic.js';
 import {
   FRESH_MINUTES,
   MANUAL_EXPIRY_MINUTES,
+  MAX_SCRAPE_ACCOUNTS,
+  MAX_START_DAYS_BACK,
   type RequestScrapeResponse,
   type RequestTrustResponse,
   type ScrapeCommandDoc,
@@ -13,6 +15,7 @@ import {
 } from './api.js';
 
 const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** A waiting or running command, as far as deciding a new request needs it. */
 export interface ActiveCommand {
@@ -22,58 +25,89 @@ export interface ActiveCommand {
   expiresAtIso: string | null;
 }
 
-/** Validates a requestScrape request: an account name, or nothing for all accounts. */
-export function parseRequestScrape(data: unknown): { accountId: string | null } {
-  const accountId = (data as { accountId?: unknown } | null | undefined)?.accountId;
-  if (accountId === undefined) {
-    return { accountId: null };
-  }
-  if (!isAccountId(accountId)) {
-    throw new RequestError('invalid-argument', 'accountId is not a valid account name.');
-  }
-  return { accountId };
+/** Today's date in Israel, YYYY-MM-DD, which is what the admin's calendar shows. */
+export function israelDate(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(now);
 }
 
 /**
- * Whether to queue a scrape. Busy: a waiting or running command already covers it (for
- * one account, any command that includes it or covers all; for all, another all). A
- * pending command past its deadline does not count: the NAS was off, and it will be
- * dropped when the NAS is back, so a new request must be possible meanwhile. Fresh:
- * one account scraped successfully within FRESH_MINUTES. For all, freshness is decided by
- * the scraper per account, which skips the fresh ones.
+ * Validates a requestScrape request: a list of account names (duplicates dropped), or
+ * none for all accounts, and an optional start date (a real YYYY-MM-DD day, not after
+ * today and at most MAX_START_DAYS_BACK before it).
+ */
+export function parseRequestScrape(data: unknown, now = new Date()): { accountIds: string[] | null; startDate?: string } {
+  const { accountIds, startDate } = (data ?? {}) as { accountIds?: unknown; startDate?: unknown };
+  if (
+    accountIds !== undefined &&
+    (!Array.isArray(accountIds) || accountIds.length === 0 || accountIds.length > MAX_SCRAPE_ACCOUNTS || !accountIds.every(isAccountId))
+  ) {
+    throw new RequestError('invalid-argument', `accountIds must list 1 to ${MAX_SCRAPE_ACCOUNTS} valid account names.`);
+  }
+  const parsed = { accountIds: accountIds === undefined ? null : [...new Set(accountIds as string[])] };
+  if (startDate === undefined) {
+    return parsed;
+  }
+  const day = typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? new Date(`${startDate}T00:00:00.000Z`) : undefined;
+  // Date accepts 2026-02-31 as March 3rd; the round trip catches it.
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== startDate) {
+    throw new RequestError('invalid-argument', 'startDate must be a date written YYYY-MM-DD.');
+  }
+  const today = israelDate(now);
+  const earliest = new Date(Date.parse(`${today}T00:00:00.000Z`) - MAX_START_DAYS_BACK * DAY_MS).toISOString().slice(0, 10);
+  if (startDate > today || startDate < earliest) {
+    throw new RequestError('invalid-argument', `The start date must be between ${earliest} and ${today}.`);
+  }
+  return { ...parsed, startDate };
+}
+
+/**
+ * Whether to queue a scrape. Busy: a waiting or running command already covers one of its
+ * accounts (for a list, any command that includes one of them or covers all; for all,
+ * another all). A pending command past its deadline does not count: the NAS was off, and
+ * it will be dropped when the NAS is back, so a new request must be possible meanwhile.
+ * Fresh: a single account (`lastSuccessAtIso` is its own) scraped successfully within
+ * FRESH_MINUTES, unless the admin chose a start date (they want those days, however fresh
+ * the rest is). For several accounts, the scraper skips the fresh ones itself.
  */
 export function decideScrapeRequest(params: {
-  accountId: string | null;
+  accountIds: string[] | null;
+  startDate?: string;
   active: ActiveCommand[];
   lastSuccessAtIso: string | undefined;
   now: Date;
 }): RequestScrapeResponse | { outcome: 'queue' } {
-  const { accountId, active, lastSuccessAtIso, now } = params;
+  const { accountIds, startDate, active, lastSuccessAtIso, now } = params;
   const covering = active.find(
     (command) =>
       !(command.status === 'pending' && command.expiresAtIso !== null && now.getTime() > Date.parse(command.expiresAtIso)) &&
-      (command.accountIds === null || (accountId !== null && command.accountIds.includes(accountId)))
+      (command.accountIds === null || (accountIds !== null && command.accountIds.some((id) => accountIds.includes(id))))
   );
   if (covering) {
     return { outcome: 'busy', commandId: covering.id };
   }
-  if (accountId !== null && lastSuccessAtIso && now.getTime() - Date.parse(lastSuccessAtIso) < FRESH_MINUTES * MINUTE_MS) {
+  if (accountIds?.length === 1 && startDate === undefined && lastSuccessAtIso && now.getTime() - Date.parse(lastSuccessAtIso) < FRESH_MINUTES * MINUTE_MS) {
     return { outcome: 'fresh', lastSuccessAtIso };
   }
   return { outcome: 'queue' };
 }
 
-/** The document for a new scrape command. Manual ones expire; the schedule's wait. */
+/**
+ * The document for a new scrape command. Manual ones expire; the schedule's wait. A chosen
+ * start date is stored as its midnight UTC, the same calendar day wherever the NAS runs in
+ * Israel or UTC, and turns off the freshness skip.
+ */
 export function newScrapeCommand(params: {
-  accountId: string | null;
+  accountIds: string[] | null;
+  startDate?: string;
   source: ScrapeCommandDoc['source'];
   requestedBy: string | null;
   now: Date;
 }): ScrapeCommandDoc {
-  const { accountId, source, requestedBy, now } = params;
+  const { accountIds, startDate, source, requestedBy, now } = params;
+  const chosen = startDate === undefined ? {} : { startDateIso: `${startDate}T00:00:00.000Z`, skipFreshWithinMs: 0 };
   return {
     type: 'scrape',
-    accountIds: accountId === null ? null : [accountId],
+    accountIds,
     source,
     requestedBy,
     requestedAtIso: now.toISOString(),
@@ -84,7 +118,8 @@ export function newScrapeCommand(params: {
     skipFreshWithinMs: FRESH_MINUTES * MINUTE_MS,
     expiresAtIso: source === 'manual' ? new Date(now.getTime() + MANUAL_EXPIRY_MINUTES * MINUTE_MS).toISOString() : null,
     skipped: null,
-    error: null
+    error: null,
+    ...chosen
   };
 }
 

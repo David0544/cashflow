@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chooseStartDate,
   DEFAULT_SCRAPE_WINDOW,
   pendingCleanupFrom,
   readScrapeWindowConfig,
@@ -37,6 +38,38 @@ describe('resolveStartDate', () => {
     const start = resolveStartDate('2027-03-01T00:00:00.000Z', NOW, DEFAULT_SCRAPE_WINDOW);
 
     expect(start.toISOString()).toBe('2026-12-09T06:00:00.000Z');
+  });
+});
+
+describe('chooseStartDate', () => {
+  const last = '2026-12-13T06:00:00.000Z';
+
+  it('uses the usual start when none was chosen', () => {
+    expect(chooseStartDate(undefined, last, NOW, DEFAULT_SCRAPE_WINDOW)).toEqual({
+      startDate: new Date('2026-12-06T06:00:00.000Z'),
+      recordSuccess: true
+    });
+  });
+
+  it('starts from an earlier chosen date and records success', () => {
+    expect(chooseStartDate(new Date('2026-11-01T00:00:00.000Z'), last, NOW, DEFAULT_SCRAPE_WINDOW)).toEqual({
+      startDate: new Date('2026-11-01T00:00:00.000Z'),
+      recordSuccess: true
+    });
+  });
+
+  it('starts from a later chosen date without recording success, so the gap is scraped next time', () => {
+    expect(chooseStartDate(new Date('2026-12-15T00:00:00.000Z'), last, NOW, DEFAULT_SCRAPE_WINDOW)).toEqual({
+      startDate: new Date('2026-12-15T00:00:00.000Z'),
+      recordSuccess: false
+    });
+  });
+
+  it('keeps a chosen date within the maximum lookback and not after now', () => {
+    expect(chooseStartDate(new Date('2024-01-01T00:00:00.000Z'), undefined, NOW, DEFAULT_SCRAPE_WINDOW).startDate).toEqual(
+      new Date('2025-12-16T06:00:00.000Z')
+    );
+    expect(chooseStartDate(new Date('2027-01-01T00:00:00.000Z'), undefined, NOW, DEFAULT_SCRAPE_WINDOW).startDate).toEqual(NOW);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { ScrapeConfigResult } from '@finance-lab/shared';
 import type { AccountScraperConfig } from './config.js';
 import type { PersistSummary } from './firestore.js';
-import { ScrapeWindowConfig, resolveStartDate } from './scrape-window.js';
+import { ScrapeWindowConfig, chooseStartDate } from './scrape-window.js';
 import type { ScrapedAccount } from './scraper.js';
 
 // I/O is injected so the run loop can be tested without Firestore, Secret Manager or Chromium.
@@ -38,6 +38,8 @@ export interface ScrapeSelection {
    * repeated request does not log in to the bank again for data that is already fresh.
    */
   skipFreshWithinMs?: number;
+  /** The first day the admin chose to scrape from; absent: from each account's last success. */
+  startDate?: Date;
 }
 
 export interface RunScrapeOutcome {
@@ -78,7 +80,7 @@ export async function runScrape(deps: RunScrapeDeps, selection: ScrapeSelection 
         started = true;
         await deps.onScrapeStart?.(planned.length);
       }
-      const startDate = resolveStartDate(lastSuccessAtIso, startedAt, deps.scrapeWindow);
+      const { startDate, recordSuccess } = chooseStartDate(selection.startDate, lastSuccessAtIso, startedAt, deps.scrapeWindow);
       const accounts = await deps.scrapeAccount(config, startDate);
       const summary = await deps.persistScrapedAccounts({
         configId: config.id,
@@ -87,7 +89,9 @@ export async function runScrape(deps: RunScrapeDeps, selection: ScrapeSelection 
         startDate,
         accounts
       });
-      await deps.recordScrapeSuccess({ configId: config.id, startedAt, startDate });
+      if (recordSuccess) {
+        await deps.recordScrapeSuccess({ configId: config.id, startedAt, startDate });
+      }
       results[config.id] = { status: 'ok', startDate: startDate.toISOString(), ...summary };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);

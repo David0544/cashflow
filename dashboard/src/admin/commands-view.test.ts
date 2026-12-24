@@ -7,10 +7,16 @@ import {
   describeRequestOutcome,
   describeTrust,
   describeTrustRequestOutcome,
+  initialScrapeForm,
   isOverdue,
   latestTrustFor,
   needsDeviceTrust,
-  retryWarning
+  retryWarning,
+  scrapeFormProblem,
+  scrapeRequest,
+  startDateBounds,
+  trustAccounts,
+  type ScrapeForm
 } from './commands-view.js';
 
 const NOW = new Date('2026-12-21T10:00:00.000Z');
@@ -73,11 +79,57 @@ describe('describeRequestOutcome', () => {
   });
 });
 
+const FAILED = { atIso: '2026-12-21T09:00:00.000Z', result: { status: 'error' as const, message: 'invalid password' } };
+
 describe('retryWarning', () => {
   it('warns only when the last scrape failed', () => {
-    const failed = { atIso: '2026-12-21T09:00:00.000Z', result: { status: 'error' as const, message: 'invalid password' } };
-    expect(retryWarning('max_card', failed)).toContain('"invalid password"');
-    expect(retryWarning('max_card', undefined)).toBeUndefined();
+    expect(retryWarning(FAILED)).toContain('"invalid password"');
+    expect(retryWarning(undefined)).toBeUndefined();
+  });
+});
+
+describe('the Scrape… form', () => {
+  // A local time, as the browser's date input works in local days.
+  const now = new Date(2026, 11, 21, 12);
+  const form = (overrides: Partial<ScrapeForm> = {}): ScrapeForm => ({ accountIds: ['a'], from: 'last', startDate: '', ...overrides });
+
+  it('opens with every account ticked except those whose last scrape failed', () => {
+    expect(initialScrapeForm([{ id: 'a' }, { id: 'b', lastScrape: FAILED }, { id: 'c' }])).toEqual({
+      accountIds: ['a', 'c'],
+      from: 'last',
+      startDate: ''
+    });
+  });
+
+  it('offers start dates from a year back up to today', () => {
+    expect(startDateBounds(now)).toEqual({ min: '2025-12-21', max: '2026-12-21' });
+  });
+
+  it('needs an account, and with From date a date in range', () => {
+    expect(scrapeFormProblem(form(), now)).toBeUndefined();
+    expect(scrapeFormProblem(form({ accountIds: [] }), now)).toBe('Tick at least one account.');
+    expect(scrapeFormProblem(form({ from: 'date' }), now)).toBe('Pick the start date.');
+    expect(scrapeFormProblem(form({ from: 'date', startDate: '2026-12-22' }), now)).toMatch(/^Pick a start date from/);
+    expect(scrapeFormProblem(form({ from: 'date', startDate: '2026-11-01' }), now)).toBeUndefined();
+  });
+
+  it('names the accounts only when not all are ticked, in table order, and the date only when chosen', () => {
+    expect(scrapeRequest(form({ accountIds: ['b', 'a'] }), ['a', 'b'])).toEqual({});
+    expect(scrapeRequest(form({ accountIds: ['c', 'a'] }), ['a', 'b', 'c'])).toEqual({ accountIds: ['a', 'c'] });
+    expect(scrapeRequest(form({ from: 'date', startDate: '2026-11-01' }), ['a', 'b'])).toEqual({
+      accountIds: ['a'],
+      startDate: '2026-11-01'
+    });
+  });
+});
+
+describe('trustAccounts', () => {
+  it('keeps the accounts whose bank needs a device trust', () => {
+    const accounts = [
+      { id: 'poalim', companyId: 'hapoalim' },
+      { id: 'max_card', companyId: 'max' }
+    ];
+    expect(trustAccounts(accounts).map((account) => account.id)).toEqual(['poalim']);
   });
 });
 

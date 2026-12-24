@@ -1,14 +1,17 @@
-// Pure display rules for "Scrape now", "Scrape all" and "Trust device". No Firebase or React
-// imports; tested in Node.
+// Pure display rules for the Scrape… and Trust device… dialogs and the progress they start.
+// No Firebase or React imports; tested in Node.
 import {
   DEVICE_TRUST_COMPANIES,
+  MAX_START_DAYS_BACK,
   type Command,
+  type RequestScrapeRequest,
   type RequestScrapeResponse,
   type RequestTrustResponse,
   type ScrapeCommand,
   type TrustCommand
 } from '../../../functions/src/commands/api.js';
 import { formatDateTime } from '../format.js';
+import { toDayString } from '../home/home-view.js';
 import type { LastScrape } from './credentials-view.js';
 
 /** True for a command still waiting for the NAS after its deadline: the NAS is off or down. */
@@ -52,17 +55,73 @@ export function describeRequestOutcome(response: RequestScrapeResponse): string 
 }
 
 /**
- * Question to confirm before retrying an account whose last scrape failed: a wrong password
- * tried again may lock the account at the bank. Undefined when no confirmation is needed.
+ * The warning beside an account in the Scrape… dialog when its last scrape failed: a wrong
+ * password tried again may lock the account at the bank. Undefined when it did not fail.
  */
-export function retryWarning(accountId: string, lastScrape: LastScrape | undefined): string | undefined {
+export function retryWarning(lastScrape: LastScrape | undefined): string | undefined {
   if (lastScrape?.result.status !== 'error') {
     return undefined;
   }
   return (
-    `The last scrape of ${accountId} failed at ${formatDateTime(lastScrape.atIso)}: "${lastScrape.result.message}".\n\n` +
-    'Retrying with the same login may lock the account at the bank. Did you update the login? Scrape anyway?'
+    `Last scrape failed at ${formatDateTime(lastScrape.atIso)}: "${lastScrape.result.message}". ` +
+    'Retrying with the same login may lock the account at the bank; update the login first.'
   );
+}
+
+/** What the Scrape… dialog holds: the accounts ticked, and where to start. */
+export interface ScrapeForm {
+  accountIds: string[];
+  /** `last`: from each account's last successful scrape; `date`: from `startDate`. */
+  from: 'last' | 'date';
+  /** YYYY-MM-DD, as the date input gives it; used only with `from: 'date'`. */
+  startDate: string;
+}
+
+/**
+ * The form the dialog opens with: every account ticked except those whose last scrape
+ * failed (see retryWarning), from the last scrape.
+ */
+export function initialScrapeForm(accounts: ReadonlyArray<{ id: string; lastScrape?: LastScrape }>): ScrapeForm {
+  return {
+    accountIds: accounts.filter((account) => retryWarning(account.lastScrape) === undefined).map((account) => account.id),
+    from: 'last',
+    startDate: ''
+  };
+}
+
+/** The days a start date can be picked from: MAX_START_DAYS_BACK before today up to today. */
+export function startDateBounds(now: Date): { min: string; max: string } {
+  const earliest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - MAX_START_DAYS_BACK);
+  return { min: toDayString(earliest), max: toDayString(now) };
+}
+
+/** Why the form cannot be sent yet, or undefined when it can. */
+export function scrapeFormProblem(form: ScrapeForm, now: Date): string | undefined {
+  if (form.accountIds.length === 0) {
+    return 'Tick at least one account.';
+  }
+  if (form.from === 'date') {
+    const { min, max } = startDateBounds(now);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.startDate)) {
+      return 'Pick the start date.';
+    }
+    if (form.startDate < min || form.startDate > max) {
+      return `Pick a start date from ${min} to ${max}.`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The request for a sendable form. With every account ticked it names none, so it counts
+ * as a scrape of all, as the schedule's does (its summary shows above the table).
+ */
+export function scrapeRequest(form: ScrapeForm, allAccountIds: readonly string[]): RequestScrapeRequest {
+  const all = allAccountIds.every((id) => form.accountIds.includes(id));
+  return {
+    ...(!all && { accountIds: allAccountIds.filter((id) => form.accountIds.includes(id)) }),
+    ...(form.from === 'date' && { startDate: form.startDate })
+  };
 }
 
 /**
@@ -94,6 +153,11 @@ export function describeLastScrapeAll(commands: Command[] | undefined): string |
 /** True for a bank whose scrapes need a device trust renewed with an SMS code (ADR-017). */
 export function needsDeviceTrust(companyId: string): boolean {
   return DEVICE_TRUST_COMPANIES.includes(companyId);
+}
+
+/** The accounts the Trust device… dialog offers: those whose bank needs a device trust. */
+export function trustAccounts<T extends { companyId: string }>(accounts: readonly T[]): T[] {
+  return accounts.filter((account) => needsDeviceTrust(account.companyId));
 }
 
 /** The account's newest trust command, if the recent ones hold one. Commands are newest first. */

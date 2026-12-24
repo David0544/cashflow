@@ -61,6 +61,28 @@ export function resolveStartDate(
 }
 
 /**
+ * Where to start, when the admin may have chosen the start date: the chosen one, kept
+ * within the maximum lookback and not after now; otherwise the usual one (resolveStartDate).
+ * Success is recorded only when the scrape reaches back at least as far as the usual start:
+ * from a later date, the days in between were not scraped, and recording would make the
+ * next run skip them.
+ */
+export function chooseStartDate(
+  chosen: Date | undefined,
+  lastSuccessAtIso: string | undefined,
+  now: Date,
+  config: ScrapeWindowConfig
+): { startDate: Date; recordSuccess: boolean } {
+  const usual = resolveStartDate(lastSuccessAtIso, now, config);
+  if (!chosen || Number.isNaN(chosen.getTime())) {
+    return { startDate: usual, recordSuccess: true };
+  }
+  const nowMs = now.getTime();
+  const startMs = Math.max(Math.min(chosen.getTime(), nowMs), nowMs - config.maxLookbackDays * DAY_MS);
+  return { startDate: new Date(startMs), recordSuccess: startMs <= usual.getTime() };
+}
+
+/**
  * Earliest date for which a missing pending transaction counts as a miss. Sources filter
  * by whole local days, so a transaction just inside our start may not be returned; the
  * one-day margin keeps cleanup to dates the scrape definitely covered.

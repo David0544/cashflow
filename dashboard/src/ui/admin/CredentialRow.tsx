@@ -8,10 +8,9 @@ import {
   REVEAL_SECONDS,
   type LastScrape
 } from '../../admin/credentials-view.js';
-import { needsDeviceTrust, retryWarning } from '../../admin/commands-view.js';
+import { describeProgress, needsDeviceTrust } from '../../admin/commands-view.js';
 import { formatDateTime } from '../../format.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
-import { ScrapeButton } from './ScrapeButton.js';
 import { TrustDevice } from './TrustDevice.js';
 
 interface Props {
@@ -21,25 +20,23 @@ interface Props {
   onUpdateLogin: (credentials: Record<string, string>) => Promise<boolean>;
   onRemove: () => void;
   onReveal: () => Promise<Record<string, string> | undefined>;
+  /** The waiting or running scrape that covers this account, if any. */
   activeCommand?: ScrapeCommand;
   now: Date;
-  onScrape: () => Promise<string | undefined>;
   /** The newest trust command, for a bank that needs a device trust (ADR-017). */
   trustCommand?: TrustCommand;
-  onTrust: () => Promise<string | undefined>;
   onSubmitTrustCode: (commandId: string, code: string) => Promise<string | undefined>;
 }
 
 /**
- * One account: name, bank, masked login, last scrape result with Scrape now (and Trust
- * device for a bank that sends SMS codes to unknown devices), and
- * Change login / Remove. Scrape now asks first when the last scrape failed.
- * Show fetches the full login and hides it again after REVEAL_SECONDS. Change login opens
+ * One account: name, bank, masked login, last scrape result with the progress of a scrape
+ * that covers it (and of a device trust, with the box for its SMS code, for a bank that
+ * sends codes to unknown devices), and Change login / Remove. Show fetches the full login and hides it again after REVEAL_SECONDS. Change login opens
  * a form under the row; empty fields keep their stored values.
  */
 export function CredentialRow(props: Props) {
-  const { account, lastScrape, pending, onUpdateLogin, onRemove, onReveal, activeCommand, now, onScrape } = props;
-  const { trustCommand, onTrust, onSubmitTrustCode } = props;
+  const { account, lastScrape, pending, onUpdateLogin, onRemove, onReveal, activeCommand, now } = props;
+  const { trustCommand, onSubmitTrustCode } = props;
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, string>>();
@@ -100,18 +97,8 @@ export function CredentialRow(props: Props) {
               ✗ {formatDateTime(lastScrape.atIso)}
             </span>
           )}
-          <div>
-            <ScrapeButton
-              label="Scrape now"
-              active={activeCommand}
-              now={now}
-              confirmation={retryWarning(account.id, lastScrape)}
-              onRequest={onScrape}
-            />
-          </div>
-          {needsDeviceTrust(account.companyId) && (
-            <TrustDevice command={trustCommand} now={now} onRequest={onTrust} onSubmitCode={onSubmitTrustCode} />
-          )}
+          {activeCommand && <div className="muted">{describeProgress(activeCommand, now)}</div>}
+          {needsDeviceTrust(account.companyId) && <TrustDevice command={trustCommand} now={now} onSubmitCode={onSubmitTrustCode} />}
         </td>
         <td className="actions">
           {company && (

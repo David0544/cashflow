@@ -13,6 +13,12 @@ export const COMMANDS_COLLECTION = 'commands';
  */
 export const FRESH_MINUTES = 15;
 
+/**
+ * How far back a chosen start date may go. Israeli banks and card sites serve about a year
+ * of history; the scraper's SCRAPE_MAX_LOOKBACK_DAYS (default 365) clamps to it as well.
+ */
+export const MAX_START_DAYS_BACK = 365;
+
 /** A manual command the NAS has not picked up by then is dropped instead of running late. */
 export const MANUAL_EXPIRY_MINUTES = 10;
 
@@ -38,6 +44,11 @@ export interface ScrapeCommandDoc {
   skipped: string[] | null;
   /** Set when the whole command failed (e.g. credentials could not be read). */
   error: string | null;
+  /**
+   * Midnight UTC of the first day to scrape, when the admin chose it; absent: from the last
+   * successful scrape. A chosen date skips the freshness check (skipFreshWithinMs is 0).
+   */
+  startDateIso?: string;
 }
 
 /** Where a running trust command is (ADR-017). */
@@ -71,9 +82,17 @@ export type ScrapeCommand = ScrapeCommandDoc & { id: string };
 export type TrustCommand = TrustCommandDoc & { id: string };
 export type Command = CommandDoc & { id: string };
 
+/** The most accounts one scrape request may name. */
+export const MAX_SCRAPE_ACCOUNTS = 50;
+
 export interface RequestScrapeRequest {
-  /** The account to scrape; absent for Scrape all. */
-  accountId?: string;
+  /** The accounts to scrape; absent for all of them. */
+  accountIds?: string[];
+  /**
+   * The first day to scrape, YYYY-MM-DD, up to MAX_START_DAYS_BACK before today (Israel
+   * time); the scrape always runs up to today. Absent: from the last successful scrape.
+   */
+  startDate?: string;
 }
 
 export type RequestScrapeResponse =
@@ -81,7 +100,7 @@ export type RequestScrapeResponse =
   | { outcome: 'queued'; commandId: string }
   /** A command covering this request is already waiting or running. */
   | { outcome: 'busy'; commandId: string }
-  /** The account was scraped successfully within FRESH_MINUTES. */
+  /** The one account asked for was scraped successfully within FRESH_MINUTES. */
   | { outcome: 'fresh'; lastSuccessAtIso: string };
 
 /**

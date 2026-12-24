@@ -21,7 +21,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Show an account as stale when its last successful scrape is older than this. */
 export const STALE_ACCOUNT_DAYS = 5;
 
-function toDayString(date: Date): string {
+/** A local calendar day as YYYY-MM-DD, as date inputs take it. */
+export function toDayString(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

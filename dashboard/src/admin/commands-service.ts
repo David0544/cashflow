@@ -31,7 +31,7 @@ export function watchRecentCommands(
   );
 }
 
-/** Asks the NAS to scrape one account, or all accounts without `accountId`. */
+/** Asks the NAS to scrape the accounts listed, or all without `accountIds`. */
 export async function requestScrape(request: RequestScrapeRequest): Promise<RequestScrapeResponse> {
   const result = await httpsCallable<RequestScrapeRequest, RequestScrapeResponse>(
     functions,
