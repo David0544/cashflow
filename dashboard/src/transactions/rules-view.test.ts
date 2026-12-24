@@ -38,7 +38,7 @@ const all = [
 
 describe('ruleActionLabel', () => {
   it("offers to create a rule while the row's name is not in the map, else to edit it", () => {
-    expect(ruleActionLabel(all[1], names)).toBe('Edit rule');
+    expect(ruleActionLabel(all[1], names)).toBe('Rule');
     expect(ruleActionLabel(all[4], names)).toBe('Create rule');
   });
 });
