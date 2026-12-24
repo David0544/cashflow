@@ -529,9 +529,12 @@ tr.selected > td:first-child {
   width: 10rem;
 }
 
-/* A condition's amount bounds (ADR-022): short numbers, so the row stays on one line. */
+/* A condition's amount bounds (ADR-022): room for 6 digits (ch is one digit's width;
+   the padding comes on top), so the row stays on one line. */
 .memo-rule .amount-input {
-  width: 4.5rem;
+  width: 6ch;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
 }
 
 /* The app name with the build's commit and time under it. */
