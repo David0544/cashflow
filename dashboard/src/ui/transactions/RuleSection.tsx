@@ -7,8 +7,11 @@ import {
   type RuleChoice,
   type RuleDraft,
   type RuleLine,
+  type DraftProblem,
   type RuleScope
 } from '../../transactions/rules-view.js';
+import { en, type Messages } from '../../i18n/en.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 import { MAX_MEMO_TEXT, type Category, type CategoryDef } from '../../../../functions/src/categorization/api.js';
 import { subCategoriesOf } from '../../transactions/categories-view.js';
 
@@ -23,12 +26,12 @@ interface Props {
 }
 
 /** Who set a name's entry now: the AI, an admin, or nobody yet. */
-export function sourceOf(line: RuleLine): string {
-  return !line.entry ? 'Not in map' : line.entry.byUser ? 'You' : 'AI';
+export function sourceOf(line: RuleLine, m: Messages['rules'] = en.rules): string {
+  return m.sources[!line.entry ? 'none' : line.entry.byUser ? 'you' : 'ai'];
 }
 
 /** Why the draft cannot be saved as it is, or undefined (also when it is unchanged). */
-export function ruleProblem(line: RuleLine, draft: RuleDraft): string | undefined {
+export function ruleProblem(line: RuleLine, draft: RuleDraft): DraftProblem | undefined {
   return lineEdited(line, draft) ? draftProblem(draft) : undefined;
 }
 
@@ -42,6 +45,8 @@ export function ruleProblem(line: RuleLine, draft: RuleDraft): string | undefine
  * (ADR-018, ADR-022).
  */
 export function RuleSection({ line, draft, onChange, categories, allowSelected = true }: Props) {
+  const t = useT();
+  const m = t.rules;
   const update = (change: Partial<RuleDraft>) => onChange(updateDraft(draft, change));
   const isCategory = draft.choice !== '' && draft.choice !== 'remove' && draft.choice !== 'ask';
   const subs = isCategory ? subCategoriesOf(categories, draft.choice) : [];
@@ -55,17 +60,17 @@ export function RuleSection({ line, draft, onChange, categories, allowSelected =
     <div className="rule-section">
       <div className="rule-name">
         <strong dir="auto">{line.sample}</strong>
-        <span className="badge">{sourceOf(line)}</span>
+        <span className="badge">{sourceOf(line, m)}</span>
       </div>
-      <p className="muted small">The name's rule decides the category of its transactions. Changes apply to new transactions; "Apply to" also updates existing ones.</p>
+      <p className="muted small">{m.intro}</p>
 
       <div className="form-row">
         <label className="field">
-          Rule
+          {m.rule}
           <select value={draft.choice} onChange={(event) => update({ choice: event.target.value as RuleChoice, subCategory: '' })}>
-            {!line.entry && <option value="">— not in map —</option>}
-            <option value="remove">Remove from map (ask the AI again)</option>
-            <option value="ask">Ask each time</option>
+            {!line.entry && <option value="">{m.notInMap}</option>}
+            <option value="remove">{m.remove}</option>
+            <option value="ask">{m.ask}</option>
             <option disabled>──────────</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
@@ -75,34 +80,34 @@ export function RuleSection({ line, draft, onChange, categories, allowSelected =
           </select>
         </label>
         <label className="field">
-          Sub-category
+          {m.subCategory}
           <select value={isCategory ? draft.subCategory : ''} disabled={!isCategory} onChange={(event) => update({ subCategory: event.target.value })}>
-            <option value="">{isCategory ? 'None' : ''}</option>
+            <option value="">{isCategory ? t.common.none : ''}</option>
             {subs.map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.label}
               </option>
             ))}
-            {unlisted && <option value={draft.subCategory}>{draft.subCategory} (not in list)</option>}
+            {unlisted && <option value={draft.subCategory}>{t.common.notInList(draft.subCategory)}</option>}
           </select>
         </label>
         <label className="field">
-          Apply to
+          {m.applyTo}
           <select value={draft.scope} disabled={draft.choice === ''} onChange={(event) => update({ scope: event.target.value as RuleScope })}>
-            <option value="future">Future only</option>
-            {allowSelected && <option value="selected">+ this transaction</option>}
-            <option value="history">+ all history ({line.history})</option>
+            <option value="future">{m.future}</option>
+            {allowSelected && <option value="selected">{m.thisTransaction}</option>}
+            <option value="history">{m.history(line.history)}</option>
           </select>
         </label>
         {line.manualHistory > 0 && (
-          <label className="check" title="Also replace categories set by hand on this name's transactions">
+          <label className="check" title={m.overrideHint}>
             <input
               type="checkbox"
               checked={draft.overrideManual}
               disabled={draft.scope === 'future'}
               onChange={(event) => update({ overrideManual: event.target.checked })}
             />
-            Override manual ({draft.scope === 'selected' ? line.manualSelected : line.manualHistory})
+            {m.overrideManual(draft.scope === 'selected' ? line.manualSelected : line.manualHistory)}
           </label>
         )}
       </div>
@@ -119,11 +124,11 @@ export function RuleSection({ line, draft, onChange, categories, allowSelected =
             />
           ))}
           <button className="link small" onClick={() => setMemoRules([...memoRules, EMPTY_MEMO_RULE])}>
-            + condition
+            {m.addCondition}
           </button>
         </div>
       )}
-      {problem && <p className="error small">{problem}</p>}
+      {problem && <p className="error small">{m.problems[problem]}</p>}
     </div>
   );
 }
@@ -142,61 +147,63 @@ interface MemoRuleRowProps {
  * the order shown.
  */
 function MemoRuleRow({ rule, categories, onChange, onRemove }: MemoRuleRowProps) {
+  const t = useT();
+  const m = t.rules;
   const subs = rule.category ? subCategoriesOf(categories, rule.category) : [];
   // A value the list lacks (set before it existed) stays choosable until changed.
   const unlisted = rule.subCategory !== '' && !subs.some((sub) => sub.id === rule.subCategory);
   return (
     <div className="memo-rule">
       <label>
-        Memo contains{' '}
+        {m.memoContains}{' '}
         <input
           dir="auto"
           value={rule.contains}
           maxLength={MAX_MEMO_TEXT}
-          placeholder="text, or several: a, b"
-          title="Comma-separated: the condition holds when the memo contains any of them"
+          placeholder={m.memoPlaceholder}
+          title={m.memoHint}
           onChange={(event) => onChange({ ...rule, contains: event.target.value })}
         />
       </label>
-      <label title="As the Amount filter: 1000 matches 1,000 in or out; a negative bound (-1000) compares signed amounts. Same from and to: exactly that amount.">
-        Amount{' '}
+      <label title={m.amountHint}>
+        {m.amount}{' '}
         <input
           className="amount-input"
           inputMode="decimal"
           value={rule.minAmount ?? ''}
-          placeholder="from"
-          aria-label="Amount from"
+          placeholder={m.from}
+          aria-label={m.amountFrom}
           onChange={(event) => onChange({ ...rule, minAmount: event.target.value })}
         />{' '}
-        to{' '}
+        {m.to}{' '}
         <input
           className="amount-input"
           inputMode="decimal"
           value={rule.maxAmount ?? ''}
-          placeholder="to"
-          aria-label="Amount to"
+          placeholder={m.to}
+          aria-label={m.amountTo}
           onChange={(event) => onChange({ ...rule, maxAmount: event.target.value })}
         />
       </label>
-      <span aria-hidden="true">→</span>
-      <select value={rule.category} aria-label="Category" onChange={(event) => onChange({ ...rule, category: event.target.value as Category | '', subCategory: '' })}>
-        <option value="">Category…</option>
+      <span aria-hidden="true">{m.arrow}</span>
+      <select value={rule.category} aria-label={m.category} onChange={(event) => onChange({ ...rule, category: event.target.value as Category | '', subCategory: '' })}>
+        <option value="">{m.categoryPick}</option>
         {categories.map((category) => (
           <option key={category.id} value={category.id}>
             {category.label}
           </option>
         ))}
       </select>
-      <select value={rule.subCategory} aria-label="Sub-category" disabled={!rule.category} onChange={(event) => onChange({ ...rule, subCategory: event.target.value })}>
-        <option value="">{rule.category ? 'None' : ''}</option>
+      <select value={rule.subCategory} aria-label={m.subCategory} disabled={!rule.category} onChange={(event) => onChange({ ...rule, subCategory: event.target.value })}>
+        <option value="">{rule.category ? t.common.none : ''}</option>
         {subs.map((sub) => (
           <option key={sub.id} value={sub.id}>
             {sub.label}
           </option>
         ))}
-        {unlisted && <option value={rule.subCategory}>{rule.subCategory} (not in list)</option>}
+        {unlisted && <option value={rule.subCategory}>{t.common.notInList(rule.subCategory)}</option>}
       </select>
-      <button className="link" aria-label="Remove this condition" onClick={onRemove}>
+      <button className="link" aria-label={m.removeCondition} onClick={onRemove}>
         ✕
       </button>
     </div>

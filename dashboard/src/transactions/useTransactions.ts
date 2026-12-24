@@ -4,6 +4,7 @@ import { currentClassification } from '../../../functions/src/categorization/nam
 import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
 import { categoryLabel, isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
+import { useT } from '../i18n/LanguageProvider.js';
 import { subCategoryLabel } from './categories-view.js';
 import { useCategoryList } from './CategoriesProvider.js';
 import * as service from './transactions-service.js';
@@ -24,6 +25,7 @@ export type SelectionAction = 'setCategory' | 'reset' | 'categorize' | 'saveTran
  */
 export function useTransactions(isAdmin: boolean) {
   const { categories } = useCategoryList();
+  const m = useT().transactions;
   const [range, setRange] = useState<DateRange>(() => monthRange(new Date()));
   const [all, setAll] = useState<HomeTransaction[]>();
   const [accounts, setAccounts] = useState<HomeAccount[]>([]);
@@ -70,7 +72,7 @@ export function useTransactions(isAdmin: boolean) {
     runAction('setCategory', async (transactionIds) => {
       const { updated } = await service.setCategory({ transactionIds, category, subCategory });
       const label = categoryLabel(category, categories);
-      return describeSetCategory(updated, subCategory ? `${label} · ${subCategoryLabel(categories, category, subCategory)}` : label);
+      return describeSetCategory(updated, subCategory ? `${label} · ${subCategoryLabel(categories, category, subCategory)}` : label, m);
     });
 
   /**
@@ -88,30 +90,30 @@ export function useTransactions(isAdmin: boolean) {
     const steps: { part: string; run: () => Promise<string> }[] = [];
     if (ruleEdits.length > 0) {
       steps.push({
-        part: 'rule',
+        part: m.parts.rule,
         run: async () => {
           const { updated } = await service.editRules({ edits: ruleEdits, transactionIds: [txId] });
-          return `rule (${updated} ${updated === 1 ? 'transaction' : 'transactions'})`;
+          return m.savedRule(updated);
         }
       });
     }
     const category = changes.category;
     if (category) {
       steps.push({
-        part: 'category',
+        part: m.parts.category,
         run: async () => {
           await service.setCategory({ transactionIds: [txId], ...category });
-          return 'category';
+          return m.savedCategory;
         }
       });
     }
     const note = changes.note;
     if (note !== undefined) {
       steps.push({
-        part: 'note',
+        part: m.parts.note,
         run: async () => {
           await service.setNote({ transactionIds: [txId], note });
-          return note.trim() === '' ? 'note removed' : 'note';
+          return note.trim() === '' ? m.removedNote : m.savedNote;
         }
       });
     }
@@ -123,19 +125,19 @@ export function useTransactions(isAdmin: boolean) {
           try {
             saved.push(await step.run());
           } catch (caught) {
-            throw new PartialSaveError(describePartialSave(saved, step.part, describeCallError(caught)));
+            throw new PartialSaveError(describePartialSave(saved, step.part, describeCallError(caught), m));
           }
         }
-        return describeSaved(saved);
+        return describeSaved(saved, m);
       },
       [txId]
     );
   };
 
-  const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated));
+  const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated, m));
 
   const categorizeSelected = (resetManual: boolean) =>
-    runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual })));
+    runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual }), m));
 
   return {
     range,

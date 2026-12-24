@@ -5,6 +5,7 @@ import { categoryLabel, formatAmount, formatDay, type HomeTransaction } from '..
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
 import { countWrites, editsFrom, initialDraft, type RuleDraft, type RuleEdit, type RuleLine } from '../../transactions/rules-view.js';
 import { formChanges, initialForm, showsOriginal, sourceLabel, type FormChanges, type TransactionForm } from '../../transactions/transaction-edit.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 import { CategorySelect } from './CategorySelect.js';
 import { RuleSection, ruleProblem } from './RuleSection.js';
 
@@ -36,6 +37,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
  * the note. A click outside cancels.
  */
 export function TransactionDialog({ tx, line, all, categories, accountLabel, onSave, onCancel }: Props) {
+  const t = useT();
+  const m = t.transactions;
   const [form, setForm] = useState<TransactionForm>(() => initialForm(tx));
   const [draft, setDraft] = useState<RuleDraft>(() => initialDraft(line?.entry));
   const ruleEdits = line ? editsFrom([line], new Map([[line.name, draft]])) : [];
@@ -49,72 +52,72 @@ export function TransactionDialog({ tx, line, all, categories, accountLabel, onS
 
   return (
     <div className="dialog-backdrop" onClick={onCancel}>
-      <div className="dialog wide" role="dialog" aria-modal="true" aria-label="Transaction" onClick={(event) => event.stopPropagation()}>
-        <h2 dir="auto">{tx.description || 'Transaction'}</h2>
+      <div className="dialog wide" role="dialog" aria-modal="true" aria-label={m.transaction} onClick={(event) => event.stopPropagation()}>
+        <h2 dir="auto">{tx.description || m.transaction}</h2>
 
         <dl className="details">
-          <Detail label="Date">{formatDay(tx.date)}</Detail>
-          {tx.processedDate && <Detail label="Charge date">{formatDay(tx.processedDate)}</Detail>}
-          <Detail label="Amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</Detail>
-          {showsOriginal(tx) && <Detail label="Original amount">{formatAmount(tx.originalAmount, tx.originalCurrency)}</Detail>}
-          <Detail label="Account">{accountLabel}</Detail>
-          {tx.memo && <Detail label="Memo">{tx.memo}</Detail>}
-          <Detail label="Status">{tx.status === 'pending' ? 'Pending (amount may change)' : 'Completed'}</Detail>
-          {tx.type && <Detail label="Type">{tx.type}</Detail>}
-          <Detail label="Category">
+          <Detail label={m.date}>{formatDay(tx.date)}</Detail>
+          {tx.processedDate && <Detail label={m.chargeDate}>{formatDay(tx.processedDate)}</Detail>}
+          <Detail label={m.amount}>{formatAmount(tx.signedAmount, tx.chargedCurrency)}</Detail>
+          {showsOriginal(tx) && <Detail label={m.originalAmount}>{formatAmount(tx.originalAmount, tx.originalCurrency)}</Detail>}
+          <Detail label={m.account}>{accountLabel}</Detail>
+          {tx.memo && <Detail label={m.memo}>{tx.memo}</Detail>}
+          <Detail label={m.status}>{tx.status === 'pending' ? m.pending : m.completed}</Detail>
+          {tx.type && <Detail label={m.type}>{tx.type}</Detail>}
+          <Detail label={m.category}>
             {shown?.category ? (
               <>
-                {categoryLabel(shown.category, categories)}
+                {categoryLabel(shown.category, categories, t.common.uncategorized)}
                 {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
               </>
             ) : (
-              <span className="muted">{shown ? 'Needs category' : 'Not categorized'}</span>
+              <span className="muted">{shown ? m.needsCategory : m.notCategorized}</span>
             )}
-            {source && <span className="badge">{source}</span>}
+            {source && <span className="badge">{m.sources[source]}</span>}
           </Detail>
         </dl>
 
-        <h3>Note</h3>
+        <h3>{m.note}</h3>
         <label className="field">
-          <span className="muted">For this transaction only; leave empty for none.</span>
+          <span className="muted">{m.noteHint}</span>
           <textarea dir="auto" rows={3} value={form.note} maxLength={MAX_NOTE} onChange={(event) => setField({ note: event.target.value })} />
         </label>
 
-        <h3>Category of this transaction</h3>
-        <p className="muted small">Set by hand on this transaction only (shown as Manual); categorizing skips it unless it is reset.</p>
+        <h3>{m.ownCategory}</h3>
+        <p className="muted small">{m.ownCategoryHint}</p>
         <div className="form-row">
           <label className="field">
-            Category
-            <CategorySelect value={form.category || undefined} placeholder="Choose…" onChange={(category) => setField({ category, subCategory: '' })} />
+            {m.category}
+            <CategorySelect value={form.category || undefined} placeholder={m.choose} onChange={(category) => setField({ category, subCategory: '' })} />
           </label>
           <label className="field">
-            Sub-category
+            {m.subCategory}
             <select value={form.subCategory} disabled={!form.category} onChange={(event) => setField({ subCategory: event.target.value })}>
-              <option value="">{form.category ? 'None' : ''}</option>
+              <option value="">{form.category ? t.common.none : ''}</option>
               {subCategoriesOf(categories, form.category).map((sub) => (
                 <option key={sub.id} value={sub.id}>
                   {sub.label}
                 </option>
               ))}
               {form.subCategory !== '' && !subCategoriesOf(categories, form.category).some((sub) => sub.id === form.subCategory) && (
-                <option value={form.subCategory}>{form.subCategory} (not in list)</option>
+                <option value={form.subCategory}>{t.common.notInList(form.subCategory)}</option>
               )}
             </select>
           </label>
         </div>
 
-        <h3>Rule for this name</h3>
+        <h3>{m.ruleForName}</h3>
         {line ? (
           <RuleSection line={line} draft={draft} onChange={setDraft} categories={categories} />
         ) : (
-          <p className="muted">This transaction has no description, so it has no rule.</p>
+          <p className="muted">{m.noRule}</p>
         )}
 
         <div className="actions">
           <button disabled={!changed || blocked} onClick={() => onSave({ ruleEdits, changes })}>
-            Save{ruleEdits.length > 0 && ` (rule: ${ruleWrites} ${ruleWrites === 1 ? 'transaction' : 'transactions'})`}
+            {ruleEdits.length > 0 ? m.saveWithRule(ruleWrites) : m.save}
           </button>
-          <button onClick={onCancel}>Cancel</button>
+          <button onClick={onCancel}>{t.common.cancel}</button>
         </div>
       </div>
     </div>

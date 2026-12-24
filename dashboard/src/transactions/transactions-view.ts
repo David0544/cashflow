@@ -2,12 +2,15 @@
 // what "Categorize selected" asks. No Firebase or React imports; tested in Node.
 import { type Category } from '../../../functions/src/categorization/api.js';
 import { amountInRange, isByUser } from '../../../functions/src/categorization/names.js';
-import { plural } from '../format.js';
 import type { HomeTransaction } from '../home/home-view.js';
+import { en, type Messages } from '../i18n/en.js';
 import { NO_SUB_CATEGORY } from './categories-view.js';
 
 export { isByUser, NO_SUB_CATEGORY };
 export type { Category };
+
+/** The sentences these rules build, in the screen's language (English by default). */
+type TransactionMessages = Messages['transactions'];
 
 
 /** Rows of an ask-each-time name still waiting for a category set manually. */
@@ -133,15 +136,9 @@ export function shownSelection(selected: ReadonlySet<string>, rowIds: readonly s
  * What "Categorize selected" asks before running: nothing when no selected row was set
  * manually; otherwise whether to reset those too.
  */
-export function resetManualQuestion(selected: readonly HomeTransaction[]): string | undefined {
+export function resetManualQuestion(selected: readonly HomeTransaction[], m: TransactionMessages = en.transactions): string | undefined {
   const manual = selected.filter(isByUser).length;
-  if (manual === 0) {
-    return undefined;
-  }
-  const which =
-    manual < selected.length ? `${manual} of the ${plural(selected.length, 'selected transaction')}` : manual === 1 ? 'The selected transaction' : `All ${manual} selected transactions`;
-  const [have, them] = manual === 1 ? ['has', 'it'] : ['have', 'them'];
-  return `${which} ${have} a category set manually. Reset ${them} too?`;
+  return manual === 0 ? undefined : m.resetManualQuestion(manual, selected.length);
 }
 
 /** What a categorization run reports; the counts are absent on runs recorded before they were kept. */
@@ -159,16 +156,16 @@ export interface RunCounts {
  * ["15 from the name map, 3 by gemini (2 new names)", "2 need a category", "11 changed"].
  * Shared by the result line and the System tab.
  */
-export function runParts(run: RunCounts): string[] {
+export function runParts(run: RunCounts, m: TransactionMessages = en.transactions): string[] {
   if (run.fromMap === undefined) {
-    return [`${run.categorized} categorized`, ...(run.model ? [`${plural(run.newNames, 'new name')} from ${run.model}`] : [])];
+    return [m.runCategorized(run.categorized), ...(run.model ? [m.runNewNamesFrom(run.newNames, run.model)] : [])];
   }
-  const ai = run.model ? `, ${run.fromAi ?? 0} by ${run.model} (${plural(run.newNames, 'new name')})` : '';
-  const parts = [`${run.fromMap} from the name map${ai}`];
+  const ai = run.model ? m.runByModel(run.fromAi ?? 0, run.model, run.newNames) : '';
+  const parts = [`${m.runFromMap(run.fromMap)}${ai}`];
   if (run.needCategory) {
-    parts.push(`${run.needCategory} ${run.needCategory === 1 ? 'needs' : 'need'} a category`);
+    parts.push(m.runNeedCategory(run.needCategory));
   }
-  parts.push(`${run.categorized} changed`);
+  parts.push(m.runChanged(run.categorized));
   return parts;
 }
 
@@ -176,29 +173,29 @@ export function runParts(run: RunCounts): string[] {
  * What "Reset" asks before removing the selected rows' categories: how many, how many of
  * those were set manually (lost too), and that the next scrape categorizes them again.
  */
-export function resetQuestion(selected: readonly HomeTransaction[]): string {
-  const manual = selected.filter(isByUser).length;
-  const who = manual === selected.length && manual > 1 ? 'All of them' : String(manual);
-  const lost = manual === 0 ? '' : ` ${who} ${manual === 1 ? 'has' : 'have'} a category set manually.`;
-  return `Reset ${plural(selected.length, 'transaction')} to not categorized?${lost} The next scrape categorizes them again from the name map.`;
+export function resetQuestion(selected: readonly HomeTransaction[], m: TransactionMessages = en.transactions): string {
+  return m.resetQuestion(selected.length, selected.filter(isByUser).length);
 }
 
 /** The result line after "Reset". */
-export function describeReset(updated: number): string {
-  return `${plural(updated, 'transaction')} reset to not categorized.`;
+export function describeReset(updated: number, m: TransactionMessages = en.transactions): string {
+  return m.resetDone(updated);
 }
 
 /** The result line after "Set category". */
-export function describeSetCategory(updated: number, label: string): string {
-  return `${plural(updated, 'transaction')} set to ${label}.`;
+export function describeSetCategory(updated: number, label: string, m: TransactionMessages = en.transactions): string {
+  return m.setDone(updated, label);
 }
 
 /** The result line after "Categorize selected". */
-export function describeRun(result: RunCounts & { fromMap: number; fromAi: number; failedNames: number }): string {
-  const [sources, ...rest] = runParts(result);
-  const parts = [`${plural(result.fromMap + result.fromAi, 'transaction')} categorized: ${sources}`, ...rest];
+export function describeRun(
+  result: RunCounts & { fromMap: number; fromAi: number; failedNames: number },
+  m: TransactionMessages = en.transactions
+): string {
+  const [sources, ...rest] = runParts(result, m);
+  const parts = [m.runSummary(result.fromMap + result.fromAi, sources!), ...rest];
   if (result.failedNames > 0) {
-    parts.push(`${plural(result.failedNames, 'name')} failed; run again to retry`);
+    parts.push(m.runFailed(result.failedNames));
   }
   return `${parts.join('; ')}.`;
 }

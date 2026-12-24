@@ -267,34 +267,37 @@ export function ruleChanged(line: RuleLine, draft: RuleDraft): boolean {
   );
 }
 
+export type DraftProblem = 'amountNotNumber' | 'incomplete' | 'rangeReversed' | 'needsNameRule';
+
 /**
  * Why a line cannot be applied as it is, or undefined: a condition half filled in, an
  * amount that is not a number or a range that starts above its end, or conditions on a
- * name that has no rule of its own yet (it needs one for the other transactions).
+ * name that has no rule of its own yet (it needs one for the other transactions). A code:
+ * the screen shows it in its language (Messages['rules']['problems']).
  */
-export function draftProblem(draft: RuleDraft): string | undefined {
+export function draftProblem(draft: RuleDraft): DraftProblem | undefined {
   if (draft.choice === 'remove') {
     return undefined;
   }
   const rules = draft.memoRules ?? [];
   const typed = (value: string | undefined) => (value ?? '').trim() !== '';
   if (rules.some((rule) => (typed(rule.minAmount) && partsOf(rule).min === undefined) || (typed(rule.maxAmount) && partsOf(rule).max === undefined))) {
-    return "A condition's amount must be a number.";
+    return 'amountNotNumber';
   }
   if (rules.some((rule) => {
     const { contains, min, max } = partsOf(rule);
     return (contains === '' && min === undefined && max === undefined) !== (rule.category === '');
   })) {
-    return 'Each condition needs a category and memo text, an amount, or both.';
+    return 'incomplete';
   }
   if (rules.some((rule) => {
     const { min, max } = partsOf(rule);
     return min !== undefined && max !== undefined && min > max;
   })) {
-    return "A condition's amount range starts above its end.";
+    return 'rangeReversed';
   }
   if (draft.choice === '' && memoRulesOf(draft).length > 0) {
-    return 'Pick a rule for the name too: it applies when no condition matches.';
+    return 'needsNameRule';
   }
   return undefined;
 }

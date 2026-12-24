@@ -14,6 +14,8 @@ import {
 } from '../../transactions/transactions-view.js';
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
 import { ruleLines } from '../../transactions/rules-view.js';
+import { sourceLabel } from '../../transactions/transaction-edit.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
@@ -36,6 +38,8 @@ import { SelectionActions } from './SelectionActions.js';
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions(isAdmin);
   const { categories } = useCategoryList();
+  const t = useT();
+  const m = t.transactions;
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [question, setQuestion] = useState<string>();
@@ -57,7 +61,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
 
   const categorize = () => {
-    const asked = resetManualQuestion((all ?? []).filter((tx) => selected.has(tx.id)));
+    const asked = resetManualQuestion((all ?? []).filter((tx) => selected.has(tx.id)), m);
     if (asked) {
       setQuestion(asked);
     } else {
@@ -68,19 +72,19 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   return (
     <main className="page wide">
       <div className="section-header">
-        <h1>Transactions</h1>
+        <h1>{m.title}</h1>
         <DateRangeFilter range={range} onChange={setRange} />
       </div>
 
       <div className="form-row">
         <label className="field">
-          Description
-          <input dir="auto" value={filters.text} placeholder="contains…" onChange={(event) => setFilter({ text: event.target.value })} />
+          {m.description}
+          <input dir="auto" value={filters.text} placeholder={m.contains} onChange={(event) => setFilter({ text: event.target.value })} />
         </label>
         <label className="field">
-          Account
+          {m.account}
           <select value={filters.accountId} onChange={(event) => setFilter({ accountId: event.target.value })}>
-            <option value="">All</option>
+            <option value="">{t.common.all}</option>
             {sortAccounts(accounts).map((account) => (
               <option key={account.id} value={account.id}>
                 {accountLabel(account)}
@@ -89,14 +93,14 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           </select>
         </label>
         <label className="field">
-          Category
+          {m.category}
           <select
             value={filters.category}
             onChange={(event) => setFilter({ category: event.target.value as TransactionFilters['category'], subCategory: '' })}
           >
-            <option value="">All</option>
-            <option value={NEEDS_CATEGORY}>Needs category</option>
-            <option value={NOT_CATEGORIZED}>Not categorized</option>
+            <option value="">{t.common.all}</option>
+            <option value={NEEDS_CATEGORY}>{m.needsCategory}</option>
+            <option value={NOT_CATEGORIZED}>{m.notCategorized}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.label}
@@ -105,15 +109,15 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           </select>
         </label>
         <label className="field">
-          Sub-category
+          {m.subCategory}
           <select
             value={filters.subCategory}
             disabled={!categories.some((category) => category.id === filters.category)}
-            title="Pick a category first"
+            title={m.pickCategoryFirst}
             onChange={(event) => setFilter({ subCategory: event.target.value })}
           >
-            <option value="">All</option>
-            <option value={NO_SUB_CATEGORY}>No sub-category</option>
+            <option value="">{t.common.all}</option>
+            <option value={NO_SUB_CATEGORY}>{m.noSubCategory}</option>
             {subCategoriesOf(categories, filters.category).map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.label}
@@ -122,32 +126,32 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           </select>
         </label>
         <label className="field">
-          Direction
+          {m.direction}
           <select value={filters.direction} onChange={(event) => setFilter({ direction: event.target.value as TransactionFilters['direction'] })}>
-            <option value="">All</option>
-            <option value="credit">Money in</option>
-            <option value="debit">Money out</option>
+            <option value="">{t.common.all}</option>
+            <option value="credit">{m.moneyIn}</option>
+            <option value="debit">{m.moneyOut}</option>
           </select>
         </label>
         <label className="field">
-          Amount from
+          {m.amountFrom}
           <input
             className="amount-input"
             inputMode="decimal"
             value={filters.minAmount}
-            placeholder="any"
-            title="Positive numbers match by size, charges and refunds alike; a negative number compares amounts with their sign (-500 to -100: charges of 100 to 500)"
+            placeholder={m.any}
+            title={m.amountHint}
             onChange={(event) => setFilter({ minAmount: event.target.value })}
           />
         </label>
         <label className="field">
-          Amount to
+          {m.amountTo}
           <input
             className="amount-input"
             inputMode="decimal"
             value={filters.maxAmount}
-            placeholder="any"
-            title="Positive numbers match by size, charges and refunds alike; a negative number compares amounts with their sign (-500 to -100: charges of 100 to 500)"
+            placeholder={m.any}
+            title={m.amountHint}
             onChange={(event) => setFilter({ maxAmount: event.target.value })}
           />
         </label>
@@ -159,33 +163,34 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           busy={busy}
           onSetCategory={(category, subCategory) => void data.setCategory(category, subCategory)}
           onCategorize={categorize}
-          onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
+          onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id)), m))}
           onSelectAll={() => data.select(rowIds, true)}
           onClear={() => data.select([...selected], false)}
         />
       )}
-      {selecting && <p className="muted small">Selection mode: tap rows to add or remove them; Clear to finish.</p>}
+      {selecting && <p className="muted small">{m.selectionMode}</p>}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
 
       {transactions === undefined ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t.common.loading}</p>
       ) : (
         <table className="table tx-table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Description</th>
-              <th className="amount">Amount</th>
-              <th>Account</th>
-              <th>Category</th>
-              <th>By</th>
+              <th>{m.date}</th>
+              <th>{m.description}</th>
+              <th className="amount">{m.amount}</th>
+              <th>{m.account}</th>
+              <th>{m.category}</th>
+              <th>{m.by}</th>
               {isAdmin && <th />}
             </tr>
           </thead>
           <tbody>
             {rows.map((tx) => {
               const shown = tx.classification;
+              const source = sourceLabel(shown);
               return (
                 <tr
                   key={tx.id}
@@ -218,38 +223,29 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                         {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
                       </>
                     ) : (
-                      <span className="muted">{shown ? 'Needs category' : '—'}</span>
+                      <span className="muted">{shown ? m.needsCategory : '—'}</span>
                     )}
                   </td>
                   <td className="tx-by">
-                    {shown &&
-                      (shown.byUser ? (
-                        <span className="badge" title="Set manually">
-                          Manual
-                        </span>
-                      ) : shown.byRule ? (
-                        <span className="badge" title="From a rule you set in Edit rules">
-                          Rule
-                        </span>
-                      ) : (
-                        <span className="badge" title="From the name map, filled by the AI">
-                          AI
-                        </span>
-                      ))}
+                    {source && (
+                      <span className="badge" title={m.sourceHints[source]}>
+                        {m.sources[source]}
+                      </span>
+                    )}
                   </td>
                   {isAdmin && (
                     <td className="tx-edit">
                       <button
                         className="link small"
                         disabled={!data.nameMap || data.busy !== undefined}
-                        title="Open this transaction: its details, note, category and rule (or double-click the row)"
+                        title={m.editHint}
                         // A click on the row changes the selection; this button only opens the dialog.
                         onClick={(event) => {
                           event.stopPropagation();
                           data.openTransaction(tx.id);
                         }}
                       >
-                        Edit
+                        {m.edit}
                       </button>
                     </td>
                   )}
@@ -260,7 +256,8 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         </table>
       )}
       <p className="muted">
-        {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
+        {m.shown(rows.length, transactions?.length ?? 0)}
+        {isAdmin && m.selectedSuffix(selected.size)}
       </p>
 
       {data.openTx && data.nameMap && (
@@ -278,7 +275,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
       {resetAsk && (
         <ConfirmDialog
           question={resetAsk}
-          confirmLabel="Reset"
+          confirmLabel={m.reset}
           onCancel={() => setResetAsk(undefined)}
           onConfirm={() => {
             setResetAsk(undefined);

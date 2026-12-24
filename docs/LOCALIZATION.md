@@ -45,10 +45,11 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
   - [x] Shell, sign-in, no-access, tabs
   - [x] Home (`categoryLabel` takes the "not categorized" text; its English default
         keeps untranslated screens working)
-  - [ ] Transactions (and its dialogs)
-  - [ ] Categorization
+  - [x] Transactions (and its dialogs, and the rule editor `RuleSection`, shared with
+        Categorization; `draftProblem` returns a code the screen translates)
+  - [ ] Categorization (`RulesDialog`, `describeRule`, `describeMemoRules` still English)
+  - [ ] System (`runParts` already takes messages: pass `t.transactions`)
   - [ ] Settings
-  - [ ] System
 - [x] Docs: DATA_MODEL (`labelHe`, `user_settings`), ADR-023
 - [ ] Docs: ARCHITECTURE (i18n) once the screens are done
 - [ ] Deploy: functions + rules + hosting (backend changed)
@@ -60,3 +61,6 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
 2. In components: `const t = useT();` then `t.home.title`.
 3. Pure view modules (`*-view.ts`) that build text take the messages as a parameter
    (`messages: Messages`), so they stay React-free and their tests pass `en`.
+   Give it English as the default (`m = en.transactions`) so callers not translated yet
+   keep working; keep the counting in the module and the sentence in the dictionary.
+   Hebrew counts: `count(n, 'תנועה אחת', 'תנועות')` in `he.ts`.

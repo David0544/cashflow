@@ -84,25 +84,23 @@ describe('drafts with memo conditions', () => {
 
 describe('draftProblem', () => {
   it('asks for a category and text or an amount in each condition', () => {
-    const needs = 'needs a category and memo text, an amount, or both';
-    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, contains: 'spotify' }] })).toContain(needs);
-    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, category: 'shopping' }] })).toContain(needs);
+    const needs = 'incomplete';
+    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, contains: 'spotify' }] })).toBe(needs);
+    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, category: 'shopping' }] })).toBe(needs);
     expect(draftProblem(initialDraft(PAYPAL))).toBeUndefined();
-    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, contains: ' , ', category: 'shopping' }] })).toContain(needs);
+    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, contains: ' , ', category: 'shopping' }] })).toBe(needs);
     expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...EMPTY_MEMO_RULE, minAmount: '1000', category: 'shopping' }] })).toBeUndefined();
   });
 
   it('asks for amounts that are numbers, in order', () => {
     const rule = { ...EMPTY_MEMO_RULE, category: 'shopping' as const };
-    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...rule, minAmount: '12a' }] })).toBe("A condition's amount must be a number.");
-    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...rule, minAmount: '800', maxAmount: '500' }] })).toBe(
-      "A condition's amount range starts above its end."
-    );
+    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...rule, minAmount: '12a' }] })).toBe('amountNotNumber');
+    expect(draftProblem({ ...initialDraft(PAYPAL), memoRules: [{ ...rule, minAmount: '800', maxAmount: '500' }] })).toBe('rangeReversed');
   });
 
   it('asks for the name own rule when it has none yet', () => {
     const draft: RuleDraft = { ...initialDraft(undefined), memoRules: [{ contains: 'x', category: 'shopping', subCategory: '' }] };
-    expect(draftProblem(draft)).toContain('Pick a rule for the name too');
+    expect(draftProblem(draft)).toBe('needsNameRule');
   });
 
   it('finds nothing to fix in a line being removed', () => {

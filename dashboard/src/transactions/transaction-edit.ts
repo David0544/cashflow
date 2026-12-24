@@ -2,6 +2,7 @@
 // result line. No Firebase or React imports; tested in Node.
 import type { Category, Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
+import { en, type Messages } from '../i18n/en.js';
 
 /** Where a transaction's category came from, as its badge says; undefined when it has none. */
 export function sourceLabel(classification: Classification | undefined): 'Manual' | 'Rule' | 'AI' | undefined {
@@ -49,11 +50,11 @@ export function formChanges(tx: HomeTransaction, form: TransactionForm): FormCha
 }
 
 /** The parts Save wrote, for its result line, e.g. "rule (3 transactions)". */
-export function describeSaved(parts: readonly string[]): string {
-  return parts.length === 0 ? 'Nothing to save.' : `Saved: ${parts.join(', ')}.`;
+export function describeSaved(parts: readonly string[], m: Messages['transactions'] = en.transactions): string {
+  return parts.length === 0 ? m.nothingToSave : m.saved(parts.join(', '));
 }
 
 /** The result line when one part failed after others were saved; the failure's own message follows it. */
-export function describePartialSave(saved: readonly string[], failed: string, reason: string): string {
-  return saved.length > 0 ? `Saved ${saved.join(', ')}, but saving the ${failed} failed: ${reason}` : `Saving the ${failed} failed: ${reason}`;
+export function describePartialSave(saved: readonly string[], failed: string, reason: string, m: Messages['transactions'] = en.transactions): string {
+  return m.partialSave(saved.join(', '), failed, reason);
 }

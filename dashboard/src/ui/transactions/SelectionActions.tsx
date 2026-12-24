@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '../../i18n/LanguageProvider.js';
 import { subCategoriesOf } from '../../transactions/categories-view.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import type { Category } from '../../transactions/transactions-view.js';
@@ -28,15 +29,16 @@ export function SelectionActions({ selectedCount, shownCount, busy, onSetCategor
   const [category, setCategory] = useState<Category>();
   const [subCategory, setSubCategory] = useState('');
   const { categories } = useCategoryList();
+  const m = useT().transactions;
   const blocked = selectedCount === 0 || busy !== undefined;
 
   return (
     <div className="selection-actions">
-      <strong>{selectedCount} selected</strong>
+      <strong>{m.selected(selectedCount)}</strong>
       <span className="action-group category-pick">
         <CategorySelect
           value={category}
-          placeholder="Set category…"
+          placeholder={m.setCategoryPick}
           disabled={busy !== undefined}
           onChange={(next) => {
             setCategory(next);
@@ -46,10 +48,10 @@ export function SelectionActions({ selectedCount, shownCount, busy, onSetCategor
         <select
           value={subCategory}
           disabled={!category || busy !== undefined}
-          title="The sub-category to set with the category"
+          title={m.subCategoryHint}
           onChange={(event) => setSubCategory(event.target.value)}
         >
-          <option value="">{category ? 'No sub-category' : 'Sub-category…'}</option>
+          <option value="">{category ? m.noSubCategory : m.subCategoryPick}</option>
           {category &&
             subCategoriesOf(categories, category).map((sub) => (
               <option key={sub.id} value={sub.id}>
@@ -59,24 +61,24 @@ export function SelectionActions({ selectedCount, shownCount, busy, onSetCategor
         </select>
         <button
           disabled={blocked || !category}
-          title="Set the selected rows to this category and sub-category manually; categorizing skips them unless reset"
+          title={m.applyHint}
           onClick={() => category && onSetCategory(category, subCategory || null)}
         >
-          {busy === 'setCategory' ? 'Setting…' : 'Apply'}
+          {busy === 'setCategory' ? m.applying : m.apply}
         </button>
       </span>
-      <button disabled={blocked} title="Categorize the selected rows as if new, from the name map; names not in it go to the AI" onClick={onCategorize}>
-        {busy === 'categorize' ? 'Categorizing…' : 'Categorize'}
+      <button disabled={blocked} title={m.categorizeHint} onClick={onCategorize}>
+        {busy === 'categorize' ? m.categorizing : m.categorize}
       </button>
-      <button disabled={blocked} title="Remove the selected rows' categories, as if never categorized" onClick={onReset}>
-        {busy === 'reset' ? 'Resetting…' : 'Reset'}
+      <button disabled={blocked} title={m.resetHint} onClick={onReset}>
+        {busy === 'reset' ? m.resetting : m.reset}
       </button>
       <span className="action-group">
-        <button disabled={shownCount === 0} title="Select every row shown" onClick={onSelectAll}>
-          Select all
+        <button disabled={shownCount === 0} title={m.selectAllHint} onClick={onSelectAll}>
+          {m.selectAll}
         </button>
-        <button disabled={selectedCount === 0} title="Clear the selection, including rows not shown now" onClick={onClear}>
-          Clear
+        <button disabled={selectedCount === 0} title={m.clearHint} onClick={onClear}>
+          {m.clear}
         </button>
       </span>
     </div>
