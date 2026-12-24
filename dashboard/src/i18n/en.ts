@@ -16,7 +16,7 @@ export const en = {
   tabs: {
     home: 'Home',
     transactions: 'Transactions',
-    categorization: 'Categorization',
+    categorization: 'Categories',
     settings: 'Settings',
     system: 'System'
   },

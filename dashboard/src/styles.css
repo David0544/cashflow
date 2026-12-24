@@ -135,8 +135,17 @@ textarea {
 }
 
 .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   border-color: transparent;
   background: transparent;
+}
+
+.tab-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
 }
 
 .tab.active {
@@ -627,11 +636,33 @@ tr.selected > td:first-child {
   }
 
 
+  /* Every tab in one row: an equal share each, the icon over a small name. */
   .tabs {
     order: 1;
     width: 100%;
     margin-inline-start: 0;
-    overflow-x: auto;
+    gap: 0;
+  }
+
+  .tab {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.35rem 0.1rem;
+  }
+
+  .tab-icon {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.7rem;
   }
 
   .page {

@@ -10,6 +10,7 @@ import { CategoriesProvider } from '../transactions/CategoriesProvider.js';
 import { CategorizationScreen } from './categorization/CategorizationScreen.js';
 import { SystemScreen } from './system/SystemScreen.js';
 import { TransactionsScreen } from './transactions/TransactionsScreen.js';
+import { TabIcon } from './TabIcon.js';
 import { UserMenu } from './UserMenu.js';
 
 interface Props {
@@ -37,8 +38,14 @@ export function Shell({ user, onSignOut }: Props) {
         </div>
         <nav className="tabs">
           {tabsFor(user.role).map((name) => (
-            <button key={name} className={name === tab ? 'tab active' : 'tab'} onClick={() => setTab(name)}>
-              {t.tabs[name]}
+            <button
+              key={name}
+              className={name === tab ? 'tab active' : 'tab'}
+              aria-current={name === tab ? 'page' : undefined}
+              onClick={() => setTab(name)}
+            >
+              <TabIcon tab={name} />
+              <span className="tab-label">{t.tabs[name]}</span>
             </button>
           ))}
         </nav>
