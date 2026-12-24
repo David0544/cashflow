@@ -24,8 +24,10 @@ export interface TransactionFilters {
   /** With a category: a sub-category id, NO_SUB_CATEGORY, or '' for all of the category. */
   subCategory: string;
   /**
-   * Inclusive bounds on the amount without its sign (a charge and a refund of 200 both
-   * match 200), as typed; '' or anything not a number means no bound. Currencies are not converted.
+   * Inclusive bounds on the amount, as typed; '' or anything not a number means no bound.
+   * With no negative bound they apply to the amount without its sign (a charge and a refund
+   * of 200 both match 200); a negative bound compares signed amounts, as the table shows
+   * them (-500 to -100: charges of 100 to 500). Currencies are not converted.
    */
   minAmount: string;
   maxAmount: string;
@@ -34,14 +36,14 @@ export interface TransactionFilters {
 
 export const EMPTY_FILTERS: TransactionFilters = { text: '', accountId: '', category: '', subCategory: '', minAmount: '', maxAmount: '' };
 
-/** A typed bound as a number; undefined for none. Accepts "1,200" and spaces. */
+/** A typed bound as a number; undefined for none. Accepts "1,200", spaces and a Unicode minus. */
 export function parseAmountBound(value: string): number | undefined {
-  const cleaned = value.replace(/[,\s]/g, '');
-  if (cleaned === '') {
+  const cleaned = value.replace(/[,\s]/g, '').replace(/\u2212/g, '-');
+  if (cleaned === '' || cleaned === '-') {
     return undefined;
   }
   const amount = Number(cleaned);
-  return Number.isFinite(amount) ? Math.abs(amount) : undefined;
+  return Number.isFinite(amount) ? amount : undefined;
 }
 
 export const needsCategory = (tx: HomeTransaction): boolean => tx.classification?.category === null;
@@ -50,9 +52,10 @@ export function filterTransactions(transactions: readonly HomeTransaction[], fil
   const text = filters.text.trim().toLowerCase();
   const min = parseAmountBound(filters.minAmount);
   const max = parseAmountBound(filters.maxAmount);
+  const signed = (min ?? 0) < 0 || (max ?? 0) < 0;
   return transactions.filter((tx) => {
     const category = tx.classification?.category;
-    const amount = Math.abs(tx.signedAmount);
+    const amount = signed ? tx.signedAmount : Math.abs(tx.signedAmount);
     return (
       (min === undefined || amount >= min) &&
       (max === undefined || amount <= max) &&

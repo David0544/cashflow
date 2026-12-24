@@ -59,12 +59,26 @@ describe('filterTransactions', () => {
     expect(ids('', '1,200')).toEqual(['a', 'b', 'c']);
     expect(ids('abc', '')).toEqual(['a', 'b', 'c']);
   });
+
+  it('compares signed amounts once a bound is negative', () => {
+    const priced = [
+      { ...tx('a', 'Shop'), signedAmount: -50 },
+      { ...tx('b', 'Refund'), signedAmount: 200 },
+      { ...tx('c', 'Rent'), signedAmount: -1200 }
+    ];
+    const ids = (minAmount: string, maxAmount: string) => filterTransactions(priced, { ...EMPTY_FILTERS, minAmount, maxAmount }).map((t) => t.id);
+    expect(ids('-1,500', '-100')).toEqual(['c']);
+    expect(ids('-100', '')).toEqual(['a', 'b']);
+    expect(ids('', '\u221210')).toEqual(['a', 'c']);
+    expect(ids('-', '')).toEqual(['a', 'b', 'c']);
+  });
 });
 
 describe('parseAmountBound', () => {
   it('reads plain, comma-grouped and negative numbers; nothing else is a bound', () => {
     expect(parseAmountBound('1,200.5')).toBe(1200.5);
-    expect(parseAmountBound(' -30 ')).toBe(30);
+    expect(parseAmountBound(' -30 ')).toBe(-30);
+    expect(parseAmountBound('-')).toBeUndefined();
     expect(parseAmountBound('')).toBeUndefined();
     expect(parseAmountBound('12a')).toBeUndefined();
   });

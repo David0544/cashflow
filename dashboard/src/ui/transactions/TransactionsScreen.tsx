@@ -115,7 +115,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
             inputMode="decimal"
             value={filters.minAmount}
             placeholder="any"
-            title="Without its sign: a charge and a refund of the same size both match"
+            title="Positive numbers match by size, charges and refunds alike; a negative number compares amounts with their sign (-500 to -100: charges of 100 to 500)"
             onChange={(event) => setFilter({ minAmount: event.target.value })}
           />
         </label>
@@ -126,7 +126,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
             inputMode="decimal"
             value={filters.maxAmount}
             placeholder="any"
-            title="Without its sign: a charge and a refund of the same size both match"
+            title="Positive numbers match by size, charges and refunds alike; a negative number compares amounts with their sign (-500 to -100: charges of 100 to 500)"
             onChange={(event) => setFilter({ maxAmount: event.target.value })}
           />
         </label>
