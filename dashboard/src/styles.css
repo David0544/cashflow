@@ -491,8 +491,16 @@ tr.needs-category {
 
 .selection-actions .action-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+  max-width: 100%;
+}
+
+/* A select is as wide as its longest option; let it shrink so the bar never widens the page. */
+.selection-actions select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Transactions tab, admins: a click on a row selects it. */
@@ -794,6 +802,15 @@ tr.selected > td:first-child {
   .tx-table .tx-by {
     grid-area: by;
     justify-self: end;
+  }
+
+  /* The category pickers share a row of their own, Apply after them. */
+  .selection-actions .category-pick {
+    width: 100%;
+  }
+
+  .selection-actions .category-pick select {
+    flex: 1 1 7rem;
   }
 
   .tx-table td .badge {

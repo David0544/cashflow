@@ -33,7 +33,7 @@ export function SelectionActions({ selectedCount, shownCount, busy, onSetCategor
   return (
     <div className="selection-actions">
       <strong>{selectedCount} selected</strong>
-      <span className="action-group">
+      <span className="action-group category-pick">
         <CategorySelect
           value={category}
           placeholder="Set category…"
