@@ -3,7 +3,7 @@
 import * as logger from 'firebase-functions/logger';
 import type { ClassifyResult, NameClassifier, NameSample } from '../classifier.js';
 import type { CategoryDef } from '../api.js';
-import { resolveSubCategory } from '../categories.js';
+import { aiCategories, resolveSubCategory } from '../categories.js';
 import type { NameAnswer } from '../names.js';
 import { categorizeInBatches } from './batches.js';
 import type { PromptCategory } from './prompt.js';
@@ -48,7 +48,10 @@ export function createAiClassifier(
     model,
     async classify(samples: readonly NameSample[], categories: readonly CategoryDef[]): Promise<ClassifyResult> {
       const inputs = samples.map(({ name: _name, ...sample }, index) => ({ id: String(index + 1), ...sample }));
-      const listed = promptCategories(categories);
+      // Categories left out of totals are the admin's call only (ADR-020): the AI neither
+      // sees them nor may answer with one.
+      const pickable = aiCategories(categories);
+      const listed = promptCategories(pickable);
       const outcome = await categorizeInBatches(inputs, (names, signal) => categorizeBatch({ names, categories: listed }, signal), {
         batchSize: BATCH_SIZE,
         concurrency: CONCURRENCY,
@@ -62,7 +65,7 @@ export function createAiClassifier(
       }
       const answers = new Map<string, NameAnswer>();
       for (const output of outcome.answers) {
-        const answer = answerFrom(output, categories);
+        const answer = answerFrom(output, pickable);
         if (answer) {
           answers.set(samples[Number(output.id) - 1].name, answer);
         } else {

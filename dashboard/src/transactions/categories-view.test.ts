@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { CategoriesDoc } from '../../../functions/src/categorization/api.js';
-import { categoryRemovalBlocker, categoryRows, describeEditCategories, subCategoriesOf, subCategoryLabel, type CategoryRow } from './categories-view.js';
+import {
+  categoryRemovalBlocker,
+  categoryRows,
+  describeEditCategories,
+  descriptionHint,
+  subCategoriesOf,
+  subCategoryLabel,
+  type CategoryRow
+} from './categories-view.js';
 
 const doc: CategoriesDoc = {
   categories: [
     { id: 'restaurants', label: 'Eating out', description: 'Cafes and more', subCategories: [{ id: 'Cafe', label: 'Coffee' }] },
-    { id: 'groceries', label: 'Groceries', description: 'Food shopping', subCategories: [{ id: 'Bakery', label: 'Bakery' }] }
+    { id: 'groceries', label: 'Groceries', description: 'Food shopping', subCategories: [{ id: 'Bakery', label: 'Bakery' }] },
+    { id: 'own_transfers', label: 'Own transfers', description: 'Between my accounts', subCategories: [], excludeFromTotals: true }
   ]
 };
 
@@ -28,8 +37,10 @@ describe('categoryRows', () => {
     );
     expect(rows.map((row) => [row.label, row.rules, row.transactions])).toEqual([
       ['Eating out', 2, 2],
-      ['Groceries', 0, 1]
+      ['Groceries', 0, 1],
+      ['Own transfers', 0, 0]
     ]);
+    expect(rows.map((row) => row.excludeFromTotals)).toEqual([false, false, true]);
     expect(rows[0]!.subCategories).toEqual([{ id: 'Cafe', label: 'Coffee', listed: true, rules: 1, transactions: 2 }]);
     expect(rows[1]!.subCategories).toEqual([{ id: 'Bakery', label: 'Bakery', listed: true, rules: 0, transactions: 0 }]);
   });
@@ -40,6 +51,11 @@ describe('categoryRows', () => {
       ['Coffee', true, 0],
       ['Fast food', false, 1]
     ]);
+  });
+
+  it('says the AI ignores the description of a category left out of totals (ADR-020)', () => {
+    expect(descriptionHint(true)).toContain('never picks');
+    expect(descriptionHint(false)).toContain('AI reads it');
   });
 
   it('shows the built-in categories while there is no list', () => {
@@ -80,7 +96,7 @@ describe('describeEditCategories', () => {
 
 
 describe('categoryRemovalBlocker (ADR-019)', () => {
-  const row = (id: string, rules: number, transactions: number): CategoryRow => ({ id, label: id, description: 'd', subCategories: [], rules, transactions });
+  const row = (id: string, rules: number, transactions: number): CategoryRow => ({ id, label: id, description: 'd', excludeFromTotals: false, subCategories: [], rules, transactions });
 
   it('allows removing an unused category', () => {
     expect(categoryRemovalBlocker(row('pets', 0, 0))).toBeUndefined();

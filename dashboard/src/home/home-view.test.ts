@@ -4,6 +4,7 @@ import {
   accountLabels,
   categoryLabel,
   chargesByAccount,
+  excludedCategoryIds,
   formatMoney,
   isStale,
   isValidRange,
@@ -40,7 +41,7 @@ function tx(overrides: Partial<HomeTransaction>): HomeTransaction {
   };
 }
 
-function classified(category: 'groceries' | 'restaurants') {
+function classified(category: 'groceries' | 'restaurants' | 'own_transfers') {
   return { category, subCategory: null, byUser: false };
 }
 
@@ -131,6 +132,33 @@ describe('splitByDirection', () => {
     const result = splitByDirection([older, income, newer, neutral]);
     expect(result.outgoing.map((row) => row.id)).toEqual(['b', 'a']);
     expect(result.income.map((row) => row.id)).toEqual(['c']);
+    expect(result.leftOut).toEqual([]);
+  });
+});
+
+describe('categories left out of totals (ADR-020)', () => {
+  const excluded = excludedCategoryIds([
+    { id: 'groceries', label: 'Groceries', description: 'd', subCategories: [] },
+    { id: 'own_transfers', label: 'Own transfers', description: 'd', subCategories: [], excludeFromTotals: true }
+  ]);
+  const out = tx({ id: 'out', signedAmount: -1000, classification: classified('own_transfers') });
+  const back = tx({ id: 'back', direction: 'credit', signedAmount: 1000, classification: classified('own_transfers') });
+  const food = tx({ id: 'food', signedAmount: -50, classification: classified('groceries') });
+
+  it('lists only the flagged categories', () => {
+    expect([...excluded]).toEqual(['own_transfers']);
+  });
+
+  it('counts their rows in no total and no spending row', () => {
+    expect(totals([out, back, food], excluded)).toEqual({ out: { ILS: 50 }, in: {}, net: { ILS: -50 }, pendingCount: 0 });
+    expect(spendingByCategory([out, food], excluded).map((row) => row.category)).toEqual(['groceries']);
+  });
+
+  it('moves their rows from income and outgoing to left out', () => {
+    const result = splitByDirection([out, back, food], excluded);
+    expect(result.outgoing.map((row) => row.id)).toEqual(['food']);
+    expect(result.income).toEqual([]);
+    expect(result.leftOut.map((row) => row.id).sort()).toEqual(['back', 'out']);
   });
 });
 

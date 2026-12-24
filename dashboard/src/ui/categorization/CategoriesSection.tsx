@@ -73,7 +73,14 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                   >
                     <td>
                       <div className="section-header">
-                        <strong>{row.label}</strong>
+                        <strong>
+                          {row.label}
+                          {row.excludeFromTotals && (
+                            <span className="badge" title="Home counts it in no total, and the AI never picks it">
+                              not in totals
+                            </span>
+                          )}
+                        </strong>
                         <button
                           type="button"
                           title={`Rename ${row.label}, change its description, add a sub-category, or remove it`}

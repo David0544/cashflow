@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { MAX_CATEGORY_DESCRIPTION, MAX_CATEGORY_LABEL, type EditCategoriesRequest } from '../../../../functions/src/categorization/api.js';
+import { descriptionHint } from '../../transactions/categories-view.js';
+import { ExcludeFromTotalsField } from './ExcludeFromTotalsField.js';
 
 interface Props {
   onEdit: (request: EditCategoriesRequest) => void;
@@ -8,11 +10,13 @@ interface Props {
 
 /**
  * Add a category to the end of the list (ADR-019). The server makes its id from the name;
- * the AI picks it from the next run on, by its description. A click outside closes it.
+ * the AI picks it from the next run on, by its description, unless it is left out of
+ * totals (ADR-020). A click outside closes it.
  */
 export function NewCategoryDialog({ onEdit, onClose }: Props) {
   const [label, setLabel] = useState('');
   const [description, setDescription] = useState('');
+  const [excludeFromTotals, setExcludeFromTotals] = useState(false);
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
@@ -24,7 +28,7 @@ export function NewCategoryDialog({ onEdit, onClose }: Props) {
         onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => {
           event.preventDefault();
-          onEdit({ action: 'addCategory', label, description });
+          onEdit({ action: 'addCategory', label, description, excludeFromTotals });
           onClose();
         }}
       >
@@ -34,7 +38,7 @@ export function NewCategoryDialog({ onEdit, onClose }: Props) {
           <input value={label} maxLength={MAX_CATEGORY_LABEL} placeholder="e.g. Pets" autoFocus onChange={(event) => setLabel(event.target.value)} />
         </label>
         <label className="field">
-          Description <span className="muted">(the AI reads it to decide what belongs here)</span>
+          Description <span className="muted">{descriptionHint(excludeFromTotals)}</span>
           <textarea
             rows={3}
             value={description}
@@ -43,6 +47,7 @@ export function NewCategoryDialog({ onEdit, onClose }: Props) {
             onChange={(event) => setDescription(event.target.value)}
           />
         </label>
+        <ExcludeFromTotalsField checked={excludeFromTotals} onChange={setExcludeFromTotals} />
         <div className="actions">
           <button type="submit" disabled={!label.trim() || !description.trim()}>
             Add

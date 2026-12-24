@@ -67,10 +67,20 @@ export interface Totals {
   pendingCount: number;
 }
 
-/** Money in and out over the range. Neutral (zero) rows count for neither. */
-export function totals(transactions: readonly HomeTransaction[]): Totals {
+/** Ids of the categories whose transactions Home leaves out of its totals (ADR-020). */
+export function excludedCategoryIds(categories: readonly CategoryDef[]): ReadonlySet<string> {
+  return new Set(categories.filter((category) => category.excludeFromTotals).map((category) => category.id));
+}
+
+const isExcluded = (tx: HomeTransaction, excluded: ReadonlySet<string>) => !!tx.classification?.category && excluded.has(tx.classification.category);
+
+/** Money in and out over the range. Neutral (zero) rows count for neither, nor do rows of an excluded category. */
+export function totals(transactions: readonly HomeTransaction[], excluded: ReadonlySet<string> = new Set()): Totals {
   const result: Totals = { out: {}, in: {}, net: {}, pendingCount: 0 };
   for (const tx of transactions) {
+    if (isExcluded(tx, excluded)) {
+      continue;
+    }
     if (tx.direction === 'debit') {
       add(result.out, tx.chargedCurrency, -tx.signedAmount);
     } else if (tx.direction === 'credit') {
@@ -107,12 +117,12 @@ export interface CategoryRow {
 
 /**
  * Money out per category (the shown one), largest ILS amount first.
- * Rows without a category form their own row, so the rows always add up.
+ * Rows without a category form their own row, so the rows always add up to Money out.
  */
-export function spendingByCategory(transactions: readonly HomeTransaction[]): CategoryRow[] {
+export function spendingByCategory(transactions: readonly HomeTransaction[], excluded: ReadonlySet<string> = new Set()): CategoryRow[] {
   const rows = new Map<CategoryKey, CategoryRow>();
   for (const tx of transactions) {
-    if (tx.direction !== 'debit') {
+    if (tx.direction !== 'debit' || isExcluded(tx, excluded)) {
       continue;
     }
     const key: CategoryKey = tx.classification?.category ?? UNCATEGORIZED;
@@ -127,15 +137,24 @@ export function spendingByCategory(transactions: readonly HomeTransaction[]): Ca
     .sort((a, b) => (b.amount.ILS ?? 0) - (a.amount.ILS ?? 0) || b.count - a.count);
 }
 
-/** Income (credit) and outgoing (debit) rows, newest first. */
-export function splitByDirection(transactions: readonly HomeTransaction[]): {
+/**
+ * Income (credit) and outgoing (debit) rows, newest first; rows of an excluded category go
+ * to `leftOut` instead, both directions together, so they stay in sight.
+ */
+export function splitByDirection(
+  transactions: readonly HomeTransaction[],
+  excluded: ReadonlySet<string> = new Set()
+): {
   income: HomeTransaction[];
   outgoing: HomeTransaction[];
+  leftOut: HomeTransaction[];
 } {
   const newestFirst = [...transactions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const counted = newestFirst.filter((tx) => !isExcluded(tx, excluded));
   return {
-    income: newestFirst.filter((tx) => tx.direction === 'credit'),
-    outgoing: newestFirst.filter((tx) => tx.direction === 'debit')
+    income: counted.filter((tx) => tx.direction === 'credit'),
+    outgoing: counted.filter((tx) => tx.direction === 'debit'),
+    leftOut: newestFirst.filter((tx) => isExcluded(tx, excluded) && tx.direction !== 'neutral')
   };
 }
 

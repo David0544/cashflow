@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
+  FALLBACK_CATEGORY,
   MAX_CATEGORY_DESCRIPTION,
   MAX_CATEGORY_LABEL,
   MAX_SUB_CATEGORY_LABEL,
   type Category,
   type EditCategoriesRequest
 } from '../../../../functions/src/categorization/api.js';
-import { categoryRemovalBlocker, type CategoryRow } from '../../transactions/categories-view.js';
+import { categoryRemovalBlocker, descriptionHint, type CategoryRow } from '../../transactions/categories-view.js';
+import { ExcludeFromTotalsField } from './ExcludeFromTotalsField.js';
 
 interface Props {
   category: CategoryRow;
@@ -15,17 +17,19 @@ interface Props {
 }
 
 /**
- * Edit a category (ADR-016): its name and description, saved together, and adding a
+ * Edit a category (ADR-016): its name, description and whether it is left out of totals
+ * (ADR-020), saved together, and adding a
  * sub-category. The id never changes, so no rule or transaction does. Remove is offered
  * once nothing uses it (ADR-019). A click outside closes it.
  */
 export function CategoryDialog({ category, onEdit, onClose }: Props) {
   const [label, setLabel] = useState(category.label);
   const [description, setDescription] = useState(category.description);
+  const [excludeFromTotals, setExcludeFromTotals] = useState(category.excludeFromTotals);
   const [newSub, setNewSub] = useState('');
   const id: Category = category.id;
   const removalBlocker = categoryRemovalBlocker(category);
-  const changed = label.trim() !== category.label || description.trim() !== category.description;
+  const changed = label.trim() !== category.label || description.trim() !== category.description || excludeFromTotals !== category.excludeFromTotals;
   const act = (request: EditCategoriesRequest) => {
     onEdit(request);
     onClose();
@@ -40,13 +44,14 @@ export function CategoryDialog({ category, onEdit, onClose }: Props) {
           <input value={label} maxLength={MAX_CATEGORY_LABEL} onChange={(event) => setLabel(event.target.value)} />
         </label>
         <label className="field">
-          Description <span className="muted">(the AI reads it to decide what belongs here)</span>
+          Description <span className="muted">{descriptionHint(excludeFromTotals)}</span>
           <textarea rows={3} value={description} maxLength={MAX_CATEGORY_DESCRIPTION} onChange={(event) => setDescription(event.target.value)} />
         </label>
+        <ExcludeFromTotalsField checked={excludeFromTotals} disabled={id === FALLBACK_CATEGORY} onChange={setExcludeFromTotals} />
         <div className="actions">
           <button
             disabled={!changed || !label.trim() || !description.trim()}
-            onClick={() => act({ action: 'updateCategory', category: id, label, description })}
+            onClick={() => act({ action: 'updateCategory', category: id, label, description, excludeFromTotals })}
           >
             Save
           </button>

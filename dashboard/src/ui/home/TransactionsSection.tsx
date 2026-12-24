@@ -5,10 +5,12 @@ interface Props {
   title: string;
   transactions: HomeTransaction[];
   labelOf: (accountId: string) => string;
+  /** Show amounts with their sign, for a list mixing money in and out. */
+  signed?: boolean;
 }
 
-/** One direction's transactions (income or outgoing), newest first. */
-export function TransactionsSection({ title, transactions, labelOf }: Props) {
+/** A list of transactions (income, outgoing, or left out of totals), newest first. */
+export function TransactionsSection({ title, transactions, labelOf, signed = false }: Props) {
   const { categories } = useCategoryList();
   return (
     <section>
@@ -40,7 +42,7 @@ export function TransactionsSection({ title, transactions, labelOf }: Props) {
                   </td>
                   <td>{categoryLabel(tx.classification?.category ?? UNCATEGORIZED, categories)}</td>
                   <td className="muted">{labelOf(tx.accountId)}</td>
-                  <td className="amount">{formatAmount(Math.abs(tx.signedAmount), tx.chargedCurrency)}</td>
+                  <td className="amount">{formatAmount(signed ? tx.signedAmount : Math.abs(tx.signedAmount), tx.chargedCurrency)}</td>
                 </tr>
               ))}
             </tbody>

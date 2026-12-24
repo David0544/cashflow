@@ -29,6 +29,8 @@ export interface CategoryRow extends Usage {
   id: string;
   label: string;
   description: string;
+  /** Home leaves it out of totals, and the AI never picks it (ADR-020). */
+  excludeFromTotals: boolean;
   subCategories: SubCategoryRow[];
 }
 
@@ -46,6 +48,7 @@ export function categoryRows(
     id: category.id,
     label: category.label,
     description: category.description,
+    excludeFromTotals: category.excludeFromTotals === true,
     rules: 0,
     transactions: 0,
     subCategories: category.subCategories.map((sub) => ({ ...sub, listed: true, rules: 0, transactions: 0 }))
@@ -134,6 +137,11 @@ export function categoryRemovalBlocker(row: CategoryRow): string | undefined {
     return `Used by ${plural(row.rules, 'rule')} and ${plural(row.transactions, 'transaction')}: move them to another category first.`;
   }
   return undefined;
+}
+
+/** The description field's hint: the AI reads it, unless the category is left out of totals (ADR-020). */
+export function descriptionHint(excludeFromTotals: boolean): string {
+  return excludeFromTotals ? '(a note for you: the AI never picks this category)' : '(the AI reads it to decide what belongs here)';
 }
 
 /** The sub-category filters' "No sub-category"; no real sub-category is spelled like this. */

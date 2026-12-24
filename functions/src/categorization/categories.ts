@@ -162,14 +162,29 @@ const labelText = (value: unknown, what: string, max: number): string => {
   return text;
 };
 
+/** The optional excludeFromTotals of an add or update (ADR-020), as a spread: absent stays absent. */
+const excludeFlag = (value: unknown): { excludeFromTotals?: boolean } => {
+  if (value === undefined) {
+    return {};
+  }
+  if (typeof value !== 'boolean') {
+    invalid('Left out of totals is true or false.');
+  }
+  return { excludeFromTotals: value };
+};
+
+/** The categories the AI may answer with: every listed one but those left out of totals (ADR-020), which only an admin sets. */
+export const aiCategories = (categories: readonly CategoryDef[]): CategoryDef[] => categories.filter((category) => !category.excludeFromTotals);
+
 /** Validates an editCategories request's shape; whether its categories and sub-categories exist is checked against the list. */
 export function parseEditCategories(data: unknown): EditCategoriesRequest {
-  const { action, category, from, to, subCategory, label, description } = (data ?? {}) as Record<string, unknown>;
+  const { action, category, from, to, subCategory, label, description, excludeFromTotals } = (data ?? {}) as Record<string, unknown>;
   if (action === 'addCategory') {
     return {
       action,
       label: labelText(label, 'A category name', MAX_CATEGORY_LABEL),
-      description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION)
+      description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION),
+      ...excludeFlag(excludeFromTotals)
     };
   }
   if (!isCategoryId(category)) {
@@ -204,11 +219,16 @@ export function parseEditCategories(data: unknown): EditCategoriesRequest {
     };
   }
   if (action === 'updateCategory') {
+    const flag = excludeFlag(excludeFromTotals);
+    if (category === FALLBACK_CATEGORY && flag.excludeFromTotals) {
+      invalid('Other cannot be left out of totals: the AI uses it when nothing else fits.');
+    }
     return {
       action,
       category,
       label: labelText(label, 'A category name', MAX_CATEGORY_LABEL),
-      description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION)
+      description: labelText(description, 'A description', MAX_CATEGORY_DESCRIPTION),
+      ...flag
     };
   }
   invalid('Unknown action.');
@@ -274,7 +294,12 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
       request.label,
       doc.categories.map((category) => category.id)
     );
-    return { categories: [...doc.categories, { id, label: request.label, description: request.description, subCategories: [] }] };
+    return {
+      categories: [
+        ...doc.categories,
+        { id, label: request.label, description: request.description, subCategories: [], ...(request.excludeFromTotals ? { excludeFromTotals: true } : {}) }
+      ]
+    };
   }
   const target = doc.categories.find((candidate) => candidate.id === request.category);
   if (!target) {
@@ -291,7 +316,12 @@ export function applyListEdit(doc: CategoriesDoc, request: ListEdit): Categories
     if (doc.categories.some((other) => other !== target && loose(other.label) === loose(request.label))) {
       throw new RequestError('already-exists', `A category is already named "${request.label}".`);
     }
-    return replace({ ...target, label: request.label, description: request.description });
+    if (request.excludeFromTotals === undefined) {
+      return replace({ ...target, label: request.label, description: request.description });
+    }
+    // Firestore refuses undefined fields, so an unset flag is dropped rather than set to undefined.
+    const { excludeFromTotals: _previous, ...rest } = target;
+    return replace({ ...rest, label: request.label, description: request.description, ...(request.excludeFromTotals ? { excludeFromTotals: true } : {}) });
   }
   if (request.action === 'addSubCategory') {
     if (subNamed(request.label)) {

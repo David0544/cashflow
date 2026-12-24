@@ -74,6 +74,11 @@ export interface CategoryDef {
   description: string;
   /** Sorted by label. */
   subCategories: SubCategoryDef[];
+  /**
+   * True: money moved between the user's own pockets (ADR-020). Home's totals and spending
+   * leave its transactions out, and the AI never picks it: only an admin sets it.
+   */
+  excludeFromTotals?: true;
 }
 
 /**
@@ -219,9 +224,10 @@ export type EditCategoriesRequest =
   | { action: 'removeSubCategory'; category: Category; subCategory: string }
   | { action: 'addSubCategory'; category: Category; label: string }
   | { action: 'renameSubCategory'; category: Category; subCategory: string; label: string }
-  | { action: 'updateCategory'; category: Category; label: string; description: string }
+  /** `excludeFromTotals` (ADR-020): absent keeps the current value. */
+  | { action: 'updateCategory'; category: Category; label: string; description: string; excludeFromTotals?: boolean }
   /** ADR-019: a new category at the end of the list; its id is made from the label. */
-  | { action: 'addCategory'; label: string; description: string }
+  | { action: 'addCategory'; label: string; description: string; excludeFromTotals?: boolean }
   /** ADR-019: only a category no rule or transaction uses, and never FALLBACK_CATEGORY. */
   | { action: 'removeCategory'; category: Category };
 

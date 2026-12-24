@@ -3,11 +3,13 @@ import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 
 interface Props {
   transactions: HomeTransaction[];
+  /** Categories left out of totals (ADR-020). */
+  excluded: ReadonlySet<string>;
 }
 
 /** Money out per category with a bar for its share of ILS spending. */
-export function CategorySection({ transactions }: Props) {
-  const rows = spendingByCategory(transactions);
+export function CategorySection({ transactions, excluded }: Props) {
+  const rows = spendingByCategory(transactions, excluded);
   const { categories } = useCategoryList();
 
   return (

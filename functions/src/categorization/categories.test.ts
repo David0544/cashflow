@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RequestError } from '../admin-access.js';
 import type { CategoriesDoc, Classification } from './api.js';
 import {
+  aiCategories,
   applyListEdit,
   categoryIdFor,
   categoryUsage,
@@ -225,6 +226,13 @@ describe('adding and removing a category (ADR-019)', () => {
     expect(() => applyListEdit(list, { action: 'addCategory', label: ' groceries ', description: 'd' })).toThrow('already named');
   });
 
+  it('adds a category left out of totals (ADR-020)', () => {
+    expect(parseEditCategories({ action: 'addCategory', label: 'Own', description: 'd', excludeFromTotals: true })).toMatchObject({ excludeFromTotals: true });
+    const next = applyListEdit(list, { action: 'addCategory', label: 'Own', description: 'd', excludeFromTotals: true });
+    expect(next.categories.at(-1)).toEqual({ id: 'own', label: 'Own', description: 'd', subCategories: [], excludeFromTotals: true });
+    expect(applyListEdit(list, { action: 'addCategory', label: 'Own', description: 'd', excludeFromTotals: false }).categories.at(-1)).not.toHaveProperty('excludeFromTotals');
+  });
+
   it('refuses a category past the limit', () => {
     const full: CategoriesDoc = {
       categories: Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, label: `C${i}`, description: 'd', subCategories: [] }))
@@ -253,5 +261,30 @@ describe('adding and removing a category (ADR-019)', () => {
     expect(withoutCategory(list, 'pets')).toBeUndefined();
     const withOther: CategoriesDoc = { categories: [...list.categories, { id: 'other', label: 'Other', description: 'd', subCategories: [] }] };
     expect(withoutCategory(withOther, 'other')).toBeUndefined();
+  });
+});
+
+describe('categories left out of totals (ADR-020)', () => {
+  const update = (excludeFromTotals?: boolean) =>
+    ({ action: 'updateCategory', category: 'groceries', label: 'Groceries', description: 'd', ...(excludeFromTotals === undefined ? {} : { excludeFromTotals }) }) as const;
+
+  it('parses the flag as optional, refusing a non-boolean and leaving out the fallback', () => {
+    expect(parseEditCategories(update())).not.toHaveProperty('excludeFromTotals');
+    expect(parseEditCategories(update(true))).toMatchObject({ excludeFromTotals: true });
+    expect(() => parseEditCategories({ ...update(), excludeFromTotals: 'yes' })).toThrow('true or false');
+    expect(() => parseEditCategories({ ...update(true), category: 'other' })).toThrow('Other cannot be left out');
+    expect(parseEditCategories({ ...update(false), category: 'other' })).toMatchObject({ excludeFromTotals: false });
+  });
+
+  it('sets the flag, drops it when unset, and keeps it when the update leaves it out', () => {
+    const on = applyListEdit(list, update(true));
+    expect(on.categories[1]!.excludeFromTotals).toBe(true);
+    expect(applyListEdit(on, update()).categories[1]!.excludeFromTotals).toBe(true);
+    expect(applyListEdit(on, update(false)).categories[1]).not.toHaveProperty('excludeFromTotals');
+  });
+
+  it('leaves such categories out of what the AI may pick', () => {
+    const on = applyListEdit(list, update(true));
+    expect(aiCategories(on.categories).map((category) => category.id)).toEqual(['restaurants']);
   });
 });

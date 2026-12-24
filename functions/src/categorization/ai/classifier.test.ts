@@ -60,4 +60,16 @@ describe('createAiClassifier', () => {
     expect(result.answers.size).toBe(0);
     expect(result.failed).toEqual(['vet']);
   });
+
+  it('never offers or accepts a category left out of totals (ADR-020)', async () => {
+    const withTransfers: CategoryDef[] = [...categories, { id: 'own_transfers', label: 'Own transfers', description: 'd', subCategories: [], excludeFromTotals: true }];
+    const lists: unknown[] = [];
+    const classifier = createAiClassifier('fake', async ({ categories: listed }) => {
+      lists.push(listed);
+      return { answers: [{ id: '1', askEachTime: false, category: 'own_transfers', subCategory: null }], missingIds: [], unexpectedIds: [] };
+    });
+    const result = await classifier.classify([sample('bank')], withTransfers);
+    expect(lists).toEqual([[{ id: 'health', description: 'd', subCategories: ['Pharmacy'] }]]);
+    expect(result.failed).toEqual(['bank']);
+  });
 });
