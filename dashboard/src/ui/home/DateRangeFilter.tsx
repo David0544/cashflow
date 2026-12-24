@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { DAY_PRESETS, isValidRange, lastDaysRange, MAX_DAYS_BACK, monthRange, parseDaysBack, type DateRange } from '../../home/home-view.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   range: DateRange;
@@ -11,6 +12,7 @@ interface Props {
  * month shortcuts. Only a valid range is applied.
  */
 export function DateRangeFilter({ range, onChange }: Props) {
+  const t = useT();
   // The inputs keep half-edited values; the applied range changes once they make sense.
   const [draft, setDraft] = useState(range);
   // The day count as typed; cleared when the dates are set another way, as it no longer describes them.
@@ -38,15 +40,15 @@ export function DateRangeFilter({ range, onChange }: Props) {
   return (
     <div className="form-row">
       <label className="field">
-        From
+        {t.home.from}
         <input type="date" value={draft.from} max={draft.to} onChange={(event) => applyDates({ ...draft, from: event.target.value })} />
       </label>
       <label className="field">
-        To
+        {t.home.to}
         <input type="date" value={draft.to} min={draft.from} onChange={(event) => applyDates({ ...draft, to: event.target.value })} />
       </label>
       <label className="field">
-        Last … days
+        {t.home.lastDays}
         <input
           className="amount-input"
           type="number"
@@ -55,8 +57,8 @@ export function DateRangeFilter({ range, onChange }: Props) {
           step={1}
           list={presetsId}
           value={days}
-          placeholder="days"
-          title="From this many days ago through today: pick 30, 60 or 90, or type a number"
+          placeholder={t.home.days}
+          title={t.home.daysHint}
           onChange={(event) => applyDays(event.target.value)}
         />
         <datalist id={presetsId}>
@@ -65,8 +67,8 @@ export function DateRangeFilter({ range, onChange }: Props) {
           ))}
         </datalist>
       </label>
-      <button onClick={() => shortcut(0)}>This month</button>
-      <button onClick={() => shortcut(-1)}>Last month</button>
+      <button onClick={() => shortcut(0)}>{t.home.thisMonth}</button>
+      <button onClick={() => shortcut(-1)}>{t.home.lastMonth}</button>
     </div>
   );
 }

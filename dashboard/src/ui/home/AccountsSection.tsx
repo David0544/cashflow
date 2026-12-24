@@ -8,6 +8,7 @@ import {
   type AccountCharges,
   type HomeAccount
 } from '../../home/home-view.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   accounts: HomeAccount[];
@@ -19,24 +20,25 @@ interface Props {
  * and its balance when a bank reports one (cards never do, so the column hides until then).
  */
 export function AccountsSection({ accounts, charges }: Props) {
+  const t = useT();
   const now = new Date();
   const showBalance = accounts.some((account) => account.balance !== null);
 
   return (
     <section>
-      <h2>Accounts</h2>
+      <h2>{t.home.accounts}</h2>
       {accounts.length === 0 ? (
-        <p className="muted">No accounts scraped yet.</p>
+        <p className="muted">{t.home.noAccounts}</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Account</th>
-                <th className="amount">Next charge</th>
-                <th className="amount">Pending</th>
-                {showBalance && <th className="amount">Balance</th>}
-                <th>Last updated</th>
+                <th>{t.home.account}</th>
+                <th className="amount">{t.home.nextCharge}</th>
+                <th className="amount">{t.home.pendingAmount}</th>
+                {showBalance && <th className="amount">{t.home.balance}</th>}
+                <th>{t.home.lastUpdated}</th>
               </tr>
             </thead>
             <tbody>
@@ -49,7 +51,7 @@ export function AccountsSection({ accounts, charges }: Props) {
                       {next ? (
                         <>
                           {formatMoney(next.amount)}
-                          <div className="muted small">on {formatDay(next.dateIso)}</div>
+                          <div className="muted small">{t.home.chargeOn(formatDay(next.dateIso))}</div>
                         </>
                       ) : (
                         '—'
@@ -61,7 +63,7 @@ export function AccountsSection({ accounts, charges }: Props) {
                     )}
                     <td>
                       {formatDateTime(account.lastUpdatedIso)}
-                      {isStale(account.lastUpdatedIso, now) && <span className="badge invited">stale</span>}
+                      {isStale(account.lastUpdatedIso, now) && <span className="badge invited">{t.home.stale}</span>}
                     </td>
                   </tr>
                 );

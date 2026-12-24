@@ -253,6 +253,7 @@ describe('categoryLabel', () => {
     expect(categoryLabel('restaurants', categories)).toBe('Eating out');
     expect(categoryLabel('groceries', categories)).toBe('Groceries');
     expect(categoryLabel(UNCATEGORIZED, categories)).toBe('Not categorized yet');
+    expect(categoryLabel(UNCATEGORIZED, categories, 'טרם סווג')).toBe('טרם סווג');
   });
 });
 

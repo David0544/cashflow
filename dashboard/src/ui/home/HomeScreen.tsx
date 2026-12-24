@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { accountLabels, excludedCategoryIds, monthRange, sortAccounts, splitByDirection, type DateRange } from '../../home/home-view.js';
 import { useHomeData } from '../../home/useHomeData.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { AccountsSection } from './AccountsSection.js';
 import { CategorySection } from './CategorySection.js';
@@ -15,6 +16,7 @@ import { TransactionsSection } from './TransactionsSection.js';
  * apart. Everything is live: a scrape or categorization shows without a refresh.
  */
 export function HomeScreen() {
+  const t = useT();
   const [range, setRange] = useState<DateRange>(() => monthRange(new Date()));
   const { transactions, accounts, charges, error } = useHomeData(range);
   const labelOf = accountLabels(accounts ?? []);
@@ -24,19 +26,19 @@ export function HomeScreen() {
   return (
     <main className="page">
       <div className="section-header">
-        <h1>Home</h1>
+        <h1>{t.home.title}</h1>
         <DateRangeFilter range={range} onChange={setRange} />
       </div>
       {error && <p className="error">{error}</p>}
       {transactions === undefined ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t.common.loading}</p>
       ) : (
         <>
           <TotalsSection transactions={transactions} excluded={excluded} leftOutCount={leftOut.length} />
           <CategorySection transactions={transactions} excluded={excluded} />
-          <TransactionsSection title="Income" transactions={income} labelOf={labelOf} />
-          <TransactionsSection title="Outgoing" transactions={outgoing} labelOf={labelOf} />
-          {leftOut.length > 0 && <TransactionsSection title="Left out of totals" transactions={leftOut} labelOf={labelOf} signed />}
+          <TransactionsSection title={t.home.income} transactions={income} labelOf={labelOf} />
+          <TransactionsSection title={t.home.outgoing} transactions={outgoing} labelOf={labelOf} />
+          {leftOut.length > 0 && <TransactionsSection title={t.home.leftOut} transactions={leftOut} labelOf={labelOf} signed />}
         </>
       )}
       {accounts && <AccountsSection accounts={sortAccounts(accounts)} charges={charges} />}

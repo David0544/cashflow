@@ -122,10 +122,13 @@ export function totals(transactions: readonly HomeTransaction[], excluded: Reado
 export const UNCATEGORIZED = 'uncategorized';
 export type CategoryKey = TransactionCategory | typeof UNCATEGORIZED;
 
-/** A category's label from the list (ADR-016); the built-in label, or the id, when the list lacks it. */
-export function categoryLabel(key: CategoryKey, categories: readonly CategoryDef[]): string {
+/**
+ * A category's label from the list (ADR-016); the built-in label, or the id, when the list
+ * lacks it. `uncategorized` is the text for none, in the screen's language.
+ */
+export function categoryLabel(key: CategoryKey, categories: readonly CategoryDef[], uncategorized = 'Not categorized yet'): string {
   if (key === UNCATEGORIZED) {
-    return 'Not categorized yet';
+    return uncategorized;
   }
   return categories.find((category) => category.id === key)?.label ?? (CATEGORY_INFO as Partial<Record<string, { label: string }>>)[key]?.label ?? key;
 }
