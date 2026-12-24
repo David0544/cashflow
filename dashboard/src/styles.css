@@ -526,7 +526,12 @@ tr.selected > td:first-child {
 }
 
 .memo-rule input {
-  width: 12rem;
+  width: 10rem;
+}
+
+/* A condition's amount bounds (ADR-022): short numbers, so the row stays on one line. */
+.memo-rule .amount-input {
+  width: 4.5rem;
 }
 
 /* The app name with the build's commit and time under it. */
