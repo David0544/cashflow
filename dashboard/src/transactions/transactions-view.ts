@@ -174,17 +174,6 @@ export function describeReset(updated: number): string {
   return `${plural(updated, 'transaction')} reset to not categorized.`;
 }
 
-/** The note the selected rows share, to start the note dialog from; '' when they differ or have none. */
-export function sharedNote(selected: readonly HomeTransaction[]): string {
-  const notes = new Set(selected.map((tx) => tx.note ?? ''));
-  return notes.size === 1 ? [...notes][0]! : '';
-}
-
-/** The result line after saving a note; `note` null: it was cleared. */
-export function describeSetNote(updated: number, note: string | null): string {
-  return note === null ? `Note cleared on ${plural(updated, 'transaction')}.` : `Note saved on ${plural(updated, 'transaction')}.`;
-}
-
 /** The result line after "Set category". */
 export function describeSetCategory(updated: number, label: string): string {
   return `${plural(updated, 'transaction')} set to ${label}.`;

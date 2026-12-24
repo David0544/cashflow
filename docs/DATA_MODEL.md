@@ -54,7 +54,7 @@ Date is always included because some sources reuse identifiers across installmen
   * `subCategory` (string | null): short free-text English label, e.g. `Supermarket`, `Netflix`
   * `byUser` (boolean): true = set manually on this transaction (categorizing skips it unless the admin resets it); false = from the name map. A `classification` without `byUser` (earlier designs) reads as none.
   * `byRule` (true, optional): from a name map entry an admin set (shown as *Rule*); absent: from the AI's entry (*AI*), or set manually.
-* `note` (string, optional): free text an admin wrote, at most 500 characters, line breaks kept; written only by `setNote`, which removes it when saved empty. The scraper's merge writes never set it, so it survives re-scrapes (a pending row the scraper deletes takes its note with it). Shown under the memo, labeled *Note*; the Transactions tab's text filter matches it.
+* `note` (string, optional): free text an admin wrote, at most 500 characters, line breaks kept; written only by `setNote` (from the transaction dialog, one transaction at a time), which removes it when saved empty. The scraper's merge writes never set it, so it survives re-scrapes (a pending row the scraper deletes takes its note with it). Shown under the memo, labeled *Note*; the Transactions tab's text filter matches it.
 * `updatedAtIso` (string) / `updatedAt` (timestamp): last sync
 * `pendingMissedRuns` (number, optional): consecutive successful scrapes that omitted this pending doc
 

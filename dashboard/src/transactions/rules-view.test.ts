@@ -11,7 +11,6 @@ import {
   filterRuleLines,
   initialDraft,
   mapLines,
-  ruleActionLabel,
   ruleChanged,
   lineEdited,
   ruleLines,
@@ -35,13 +34,6 @@ const all = [
   tx('5', 'New shop'),
   tx('6', '  ')
 ];
-
-describe('ruleActionLabel', () => {
-  it("offers to create a rule while the row's name is not in the map, else to edit it", () => {
-    expect(ruleActionLabel(all[1], names)).toBe('Rule');
-    expect(ruleActionLabel(all[4], names)).toBe('Create rule');
-  });
-});
 
 describe('ruleLines', () => {
   it('groups the selected rows by name, with counts in the selection and in history', () => {

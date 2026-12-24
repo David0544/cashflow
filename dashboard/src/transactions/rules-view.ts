@@ -51,11 +51,6 @@ function countHistory(lines: Map<string, RuleLine>, all: readonly HomeTransactio
   return [...lines.values()].sort((a, b) => b.history - a.history || a.name.localeCompare(b.name));
 }
 
-/** A row's rule button: "Create rule" while its name is not in the map, else "Rule". */
-export function ruleActionLabel(tx: HomeTransaction, names: NameMap): 'Create rule' | 'Rule' {
-  return names[normalizeName(tx.description)] ? 'Rule' : 'Create rule';
-}
-
 /** The selected rows' names, most transactions first; rows with an empty description have none. */
 export function ruleLines(selected: readonly HomeTransaction[], all: readonly HomeTransaction[], names: NameMap): RuleLine[] {
   const lines = new Map<string, RuleLine>();

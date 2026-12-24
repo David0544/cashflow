@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { accountLabel, accountLabels, categoryLabel, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
 import {
   EMPTY_FILTERS,
@@ -9,21 +9,19 @@ import {
   NOT_CATEGORIZED,
   resetManualQuestion,
   resetQuestion,
-  sharedNote,
   shownSelection,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
-import { ruleActionLabel, ruleLines } from '../../transactions/rules-view.js';
+import { ruleLines } from '../../transactions/rules-view.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
 import { useRowSelection } from '../useRowSelection.js';
 import { TransactionNote } from '../TransactionNote.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
-import { NoteDialog } from './NoteDialog.js';
+import { TransactionDialog } from './TransactionDialog.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
-import { RulesDialog } from './RulesDialog.js';
 import { SelectionActions } from './SelectionActions.js';
 
 /**
@@ -31,9 +29,9 @@ import { SelectionActions } from './SelectionActions.js';
  * admins and viewers. Admins select rows as in a file manager (useRowSelection: a click
  * selects one, Ctrl-click adds one, Shift-click a range; on a phone a long press starts
  * selection mode), only among the rows shown, and act on them in SelectionActions: set one category
- * manually, categorize them from the name map, reset them, or write a note on them
- * (NoteDialog), shown under the memo. Each row's own button creates or edits its name's
- * rule (RulesDialog), one rule at a time.
+ * manually, categorize them from the name map, or reset them. Each row's Edit (or a
+ * double-click) opens TransactionDialog: its details, its note (shown under the memo), its
+ * own category, and its name's rule.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions(isAdmin);
@@ -43,8 +41,6 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const [question, setQuestion] = useState<string>();
   // Reset's confirmation question while it is open.
   const [resetAsk, setResetAsk] = useState<string>();
-  // The note dialog's starting text while it is open.
-  const [noteStart, setNoteStart] = useState<string>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const rowIds = rows.map((tx) => tx.id);
@@ -164,7 +160,6 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           onSetCategory={(category, subCategory) => void data.setCategory(category, subCategory)}
           onCategorize={categorize}
           onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id))))}
-          onNote={() => setNoteStart(sharedNote((all ?? []).filter((tx) => selected.has(tx.id))))}
           onSelectAll={() => data.select(rowIds, true)}
           onClear={() => data.select([...selected], false)}
         />
@@ -185,7 +180,7 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
               <th>Account</th>
               <th>Category</th>
               <th>By</th>
-              {isAdmin && <th>Rule</th>}
+              {isAdmin && <th />}
             </tr>
           </thead>
           <tbody>
@@ -195,7 +190,18 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                 <tr
                   key={tx.id}
                   className={[needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected'].filter(Boolean).join(' ') || undefined}
-                  {...(isAdmin ? rowProps(tx.id) : {})}
+                  {...(isAdmin
+                    ? {
+                        ...rowProps(tx.id),
+                        // Its two clicks leave the selection changed; the row ends selected, alone.
+                        onDoubleClick: (event: MouseEvent) => {
+                          if (!(event.target as HTMLElement).closest('select, button, a, input')) {
+                            data.setSelected(new Set([tx.id]));
+                            data.openTransaction(tx.id);
+                          }
+                        }
+                      }
+                    : {})}
                 >
                   <td className="tx-date muted">{formatDay(tx.date)}</td>
                   <td className="tx-desc" dir="auto">
@@ -232,18 +238,18 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
                       ))}
                   </td>
                   {isAdmin && (
-                    <td className="tx-rule">
+                    <td className="tx-edit">
                       <button
                         className="link small"
-                        disabled={!data.nameMap || tx.description.trim() === '' || data.busy !== undefined}
-                        title="Create or edit the rule for this transaction's name"
-                        // A click on the row toggles its selection; this button only opens the dialog.
+                        disabled={!data.nameMap || data.busy !== undefined}
+                        title="Open this transaction: its details, note, category and rule (or double-click the row)"
+                        // A click on the row changes the selection; this button only opens the dialog.
                         onClick={(event) => {
                           event.stopPropagation();
-                          data.openRule(tx.id);
+                          data.openTransaction(tx.id);
                         }}
                       >
-                        {data.nameMap ? ruleActionLabel(tx, data.nameMap) : 'Rule'}
+                        Edit
                       </button>
                     </td>
                   )}
@@ -257,17 +263,18 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {rows.length} of {transactions?.length ?? 0} transactions shown{isAdmin && ` · ${selected.size} selected`}
       </p>
 
-      {data.ruleTx && data.nameMap && ruleLines([data.ruleTx], all ?? [], data.nameMap).map((line) => (
-        <RulesDialog
-          key={line.name}
-          line={line}
+      {data.openTx && data.nameMap && (
+        <TransactionDialog
+          key={data.openTx.id}
+          tx={data.openTx}
+          line={ruleLines([data.openTx], all ?? [], data.nameMap)[0]}
           all={all ?? []}
-          selectedIds={new Set([data.ruleTx!.id])}
           categories={categories}
-          onCancel={data.closeRule}
-          onApply={(edits) => void data.editRule(edits)}
+          accountLabel={labelOf(data.openTx.accountId)}
+          onCancel={data.closeTransaction}
+          onSave={(save) => void data.saveTransaction(save)}
         />
-      ))}
+      )}
       {resetAsk && (
         <ConfirmDialog
           question={resetAsk}
@@ -276,17 +283,6 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
           onConfirm={() => {
             setResetAsk(undefined);
             void data.resetCategory();
-          }}
-        />
-      )}
-      {noteStart !== undefined && (
-        <NoteDialog
-          count={selected.size}
-          initial={noteStart}
-          onCancel={() => setNoteStart(undefined)}
-          onSave={(note) => {
-            setNoteStart(undefined);
-            void data.setNote(note);
           }}
         />
       )}

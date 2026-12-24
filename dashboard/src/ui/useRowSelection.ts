@@ -39,8 +39,8 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
   const rowProps = (id: string) => ({
     'aria-selected': selected.has(id),
     tabIndex: 0,
-    // Keeps a Shift-click from selecting the page's text.
-    onMouseDown: (event: MouseEvent) => event.shiftKey && event.preventDefault(),
+    // Keeps a Shift-click, or a double-click, from selecting the page's text.
+    onMouseDown: (event: MouseEvent) => (event.shiftKey || event.detail > 1) && event.preventDefault(),
     onPointerDown: (event: PointerEvent) => {
       if (event.pointerType !== 'touch' || onControl(event)) {
         return;

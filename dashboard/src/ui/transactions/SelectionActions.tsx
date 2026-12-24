@@ -14,18 +14,17 @@ interface Props {
   onSetCategory: (category: Category, subCategory: string | null) => void;
   onCategorize: () => void;
   onReset: () => void;
-  onNote: () => void;
   onSelectAll: () => void;
   onClear: () => void;
 }
 
 /**
  * The Transactions tab's actions on the selected rows (admins only): set them to one
- * category (and a sub-category from its list) manually, categorize them from the name map, reset
- * them to not categorized, or write a note on them (a name's rule is edited from its row);
+ * category (and a sub-category from its list) manually, categorize them from the name map, or
+ * reset them to not categorized (one transaction's note and rule are edited in its dialog);
  * then selecting all shown rows or clearing the selection. New actions on the selection go here.
  */
-export function SelectionActions({ selectedCount, shownCount, busy, onSetCategory, onCategorize, onReset, onNote, onSelectAll, onClear }: Props) {
+export function SelectionActions({ selectedCount, shownCount, busy, onSetCategory, onCategorize, onReset, onSelectAll, onClear }: Props) {
   const [category, setCategory] = useState<Category>();
   const [subCategory, setSubCategory] = useState('');
   const { categories } = useCategoryList();
@@ -71,9 +70,6 @@ export function SelectionActions({ selectedCount, shownCount, busy, onSetCategor
       </button>
       <button disabled={blocked} title="Remove the selected rows' categories, as if never categorized" onClick={onReset}>
         {busy === 'reset' ? 'Resetting…' : 'Reset'}
-      </button>
-      <button disabled={blocked} title="Write, change or remove a note on the selected rows" onClick={onNote}>
-        {busy === 'note' ? 'Saving note…' : 'Note…'}
       </button>
       <span className="action-group">
         <button disabled={shownCount === 0} title="Select every row shown" onClick={onSelectAll}>

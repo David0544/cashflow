@@ -7,11 +7,15 @@ import { categoryLabel, isValidRange, monthRange, rangeBounds, type DateRange, t
 import { subCategoryLabel } from './categories-view.js';
 import { useCategoryList } from './CategoriesProvider.js';
 import * as service from './transactions-service.js';
-import { describeEditRules, type NameMap, type RuleEdit } from './rules-view.js';
-import { describeReset, describeRun, describeSetCategory, describeSetNote } from './transactions-view.js';
+import type { NameMap, RuleEdit } from './rules-view.js';
+import { describePartialSave, describeSaved, type FormChanges } from './transaction-edit.js';
+import { describeReset, describeRun, describeSetCategory } from './transactions-view.js';
 
-/** The actions on the selected rows; more can be added here. */
-export type SelectionAction = 'setCategory' | 'editRules' | 'reset' | 'categorize' | 'note';
+/** A transaction dialog save that failed part-way; its message already says what was saved. */
+class PartialSaveError extends Error {}
+
+/** The actions running, on the selected rows or the open transaction; more can be added here. */
+export type SelectionAction = 'setCategory' | 'reset' | 'categorize' | 'saveTransaction';
 
 /**
  * The Transactions tab's state: every transaction (a selection can span date ranges),
@@ -29,8 +33,8 @@ export function useTransactions(isAdmin: boolean) {
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [nameMap, setNameMap] = useState<NameMap>();
-  // The transaction whose name's rule is being edited; undefined while the dialog is closed.
-  const [ruleTxId, setRuleTxId] = useState<string>();
+  // The transaction open in its dialog; undefined while it is closed.
+  const [openTxId, setOpenTxId] = useState<string>();
 
   useEffect(() => {
     const failed = (what: string) => (failure: Error) => {
@@ -56,7 +60,7 @@ export function useTransactions(isAdmin: boolean) {
     try {
       setMessage(await run(ids));
     } catch (caught) {
-      setError(describeCallError(caught));
+      setError(caught instanceof PartialSaveError ? caught.message : describeCallError(caught));
     } finally {
       setBusy(undefined);
     }
@@ -69,23 +73,66 @@ export function useTransactions(isAdmin: boolean) {
       return describeSetCategory(updated, subCategory ? `${label} · ${subCategoryLabel(categories, category, subCategory)}` : label);
     });
 
-  // One row's rule: "+ this transaction" in the dialog reaches that row only.
-  const editRule = (edits: RuleEdit[]) => {
-    const txId = ruleTxId;
-    setRuleTxId(undefined);
+  /**
+   * Saves the transaction dialog: the rule first ("+ this transaction" reaches that row
+   * only), then the row's own category, so it wins over the rule there, then its note.
+   * A failure after a saved part says what was saved.
+   */
+  const saveTransaction = (save: { ruleEdits: RuleEdit[]; changes: FormChanges }) => {
+    const txId = openTxId;
+    setOpenTxId(undefined);
     if (txId === undefined) {
       return Promise.resolve();
     }
-    return runAction('editRules', async (transactionIds) => describeEditRules(await service.editRules({ edits, transactionIds })), [txId]);
+    const { ruleEdits, changes } = save;
+    const steps: { part: string; run: () => Promise<string> }[] = [];
+    if (ruleEdits.length > 0) {
+      steps.push({
+        part: 'rule',
+        run: async () => {
+          const { updated } = await service.editRules({ edits: ruleEdits, transactionIds: [txId] });
+          return `rule (${updated} ${updated === 1 ? 'transaction' : 'transactions'})`;
+        }
+      });
+    }
+    const category = changes.category;
+    if (category) {
+      steps.push({
+        part: 'category',
+        run: async () => {
+          await service.setCategory({ transactionIds: [txId], ...category });
+          return 'category';
+        }
+      });
+    }
+    const note = changes.note;
+    if (note !== undefined) {
+      steps.push({
+        part: 'note',
+        run: async () => {
+          await service.setNote({ transactionIds: [txId], note });
+          return note.trim() === '' ? 'note removed' : 'note';
+        }
+      });
+    }
+    return runAction(
+      'saveTransaction',
+      async () => {
+        const saved: string[] = [];
+        for (const step of steps) {
+          try {
+            saved.push(await step.run());
+          } catch (caught) {
+            throw new PartialSaveError(describePartialSave(saved, step.part, describeCallError(caught)));
+          }
+        }
+        return describeSaved(saved);
+      },
+      [txId]
+    );
   };
 
   const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated));
-
-  const setNote = (note: string) =>
-    runAction('note', async (transactionIds) => {
-      const { updated } = await service.setNote({ transactionIds, note });
-      return describeSetNote(updated, note.trim() === '' ? null : note);
-    });
 
   const categorizeSelected = (resetManual: boolean) =>
     runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual })));
@@ -109,16 +156,15 @@ export function useTransactions(isAdmin: boolean) {
       }),
     setCategory,
     nameMap,
-    ruleTx: all?.find((tx) => tx.id === ruleTxId),
-    openRule: (txId: string) => {
+    openTx: all?.find((tx) => tx.id === openTxId),
+    openTransaction: (txId: string) => {
       setError(undefined);
       setMessage(undefined);
-      setRuleTxId(txId);
+      setOpenTxId(txId);
     },
-    closeRule: () => setRuleTxId(undefined),
-    editRule,
+    closeTransaction: () => setOpenTxId(undefined),
+    saveTransaction,
     resetCategory,
-    setNote,
     categorizeSelected
   };
 }

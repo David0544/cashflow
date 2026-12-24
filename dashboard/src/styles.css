@@ -452,6 +452,27 @@ tr.selected > td:first-child {
   overflow: auto;
 }
 
+/* The transaction dialog's read-only details: labels in one column, values in the next. */
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.details dd {
+  margin: 0;
+}
+
+.details dd .badge {
+  margin-left: 0.4rem;
+}
+
+/* The rule section, in the transaction dialog and the rules tab's dialog (ADR-015). */
+.rule-section {
+  margin-bottom: 0.5rem;
+}
+
 /* The rule dialog (ADR-015): the name it edits, then its fields. */
 .rule-name {
   display: flex;

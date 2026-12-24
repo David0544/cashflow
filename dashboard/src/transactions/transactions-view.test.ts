@@ -6,10 +6,8 @@ import {
   describeRun,
   describeSetCategory,
   EMPTY_FILTERS,
-  describeSetNote,
   filterTransactions,
   parseAmountBound,
-  sharedNote,
   NEEDS_CATEGORY,
   NO_SUB_CATEGORY,
   NOT_CATEGORIZED,
@@ -198,19 +196,5 @@ describe('resetQuestion', () => {
 describe('describeReset', () => {
   it('names how many were reset', () => {
     expect(describeReset(3)).toBe('3 transactions reset to not categorized.');
-  });
-});
-
-describe('notes', () => {
-  it('starts the dialog from the note the selected rows share, else empty', () => {
-    const noted = (id: string, note?: string) => ({ ...tx(id, 'Shop'), ...(note === undefined ? {} : { note }) });
-    expect(sharedNote([noted('a', 'Trip'), noted('b', 'Trip')])).toBe('Trip');
-    expect(sharedNote([noted('a', 'Trip'), noted('b')])).toBe('');
-    expect(sharedNote([noted('a')])).toBe('');
-  });
-
-  it('says whether the note was saved or cleared', () => {
-    expect(describeSetNote(2, 'Trip')).toBe('Note saved on 2 transactions.');
-    expect(describeSetNote(1, null)).toBe('Note cleared on 1 transaction.');
   });
 });

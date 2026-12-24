@@ -10,14 +10,15 @@ import {
 import { NO_SUB_CATEGORY, subCategoriesOf } from '../../transactions/categories-view.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useRules } from '../../transactions/useRules.js';
-import { RulesDialog, sourceOf } from '../transactions/RulesDialog.js';
+import { RulesDialog } from '../transactions/RulesDialog.js';
+import { sourceOf } from '../transactions/RuleSection.js';
 import { CategoriesSection } from './CategoriesSection.js';
 
 /**
  * Categorization tab (admins only): the categories (ADR-016), then the rules (ADR-015):
  * every name in the name map with its rule, who set it, and how many transactions it has,
- * all live. Each name's Edit opens the same one-rule dialog as a transaction's rule
- * button. Clicking a category filters the rules.
+ * all live. Each name's Edit opens its rule in a dialog (the same rule section as the
+ * transaction dialog's). Clicking a category filters the rules.
  */
 export function CategorizationScreen() {
   const data = useRules();
@@ -152,9 +153,7 @@ export function CategorizationScreen() {
           key={editingLine.name}
           line={editingLine}
           all={all}
-          selectedIds={new Set()}
           categories={list.categories}
-          allowSelected={false}
           onCancel={() => setEditing(undefined)}
           onApply={(edits) => {
             setEditing(undefined);
