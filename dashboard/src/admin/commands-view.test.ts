@@ -166,7 +166,7 @@ describe('describeLatestScrape', () => {
 
   it('speaks Hebrew with the Hebrew messages', () => {
     const waiting = command('s1', { accountIds: ['cal', 'leumi'], startDateIso: '2026-07-01T00:00:00.000Z' });
-    expect(describeLatestScrape([waiting], NOW, he.settings)).toMatch(/^איסוף של cal, leumi החל מ-01\/07\/2026 ב-.*: ממתין ל-NAS…$/);
+    expect(describeLatestScrape([waiting], NOW, he.settings)).toMatch(/^משיכת תנועות מ-cal, leumi החל מ-01\/07\/2026 ב-.*: ממתין ל-NAS…$/);
     const skipped = command('s2', { accountIds: ['cal'], status: 'done', results: {}, skipped: ['cal'] });
     expect(describeLatestScrape([skipped], NOW, he.settings)).toMatch(/: cal כבר מעודכנים$/);
   });

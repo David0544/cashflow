@@ -18,7 +18,7 @@ describe('Hebrew counted sentences', () => {
   });
 
   it('asks Reset, naming the rows set by hand', () => {
-    expect(m.resetQuestion(2, 0)).toBe('לאפס 2 תנועות למצב "לא סווג"? האיסוף הבא יסווג אותן שוב לפי מפת השמות.');
+    expect(m.resetQuestion(2, 0)).toBe('לאפס 2 תנועות למצב "לא סווג"? משיכת התנועות הבאה תסווג אותן שוב לפי מפת השמות.');
     expect(m.resetQuestion(1, 1)).toContain('תנועה אחת למצב "לא סווג"? יש לה קטגוריה שנקבעה ידנית.');
     expect(m.resetQuestion(3, 3)).toContain('לכולן יש');
     expect(m.resetQuestion(3, 1)).toContain('לאחת מהן יש');
