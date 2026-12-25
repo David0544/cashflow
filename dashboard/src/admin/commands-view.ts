@@ -40,7 +40,7 @@ export function describeProgress(command: ScrapeCommand, now: Date, m: Messages[
   if (command.status === 'running') {
     return m.scraping;
   }
-  return isOverdue(command, now) ? m.nasNoResponse : m.waitingForNas;
+  return isOverdue(command, now) ? m.scraperNoResponse : m.waitingForScraper;
 }
 
 /** Message after asking for a scrape; undefined when it was queued (progress shows instead). */
@@ -186,8 +186,8 @@ export function describeTrust(command: TrustCommand | undefined, now: Date, m: M
   switch (command.status) {
     case 'pending':
       return isOverdue(command, now)
-        ? { kind: 'idle', text: m.nasNoResponse }
-        : { kind: 'progress', text: m.waitingForNas };
+        ? { kind: 'idle', text: m.scraperNoResponse }
+        : { kind: 'progress', text: m.waitingForScraper };
     case 'running':
       if (command.step === 'waiting-for-code') {
         return {
@@ -201,7 +201,7 @@ export function describeTrust(command: TrustCommand | undefined, now: Date, m: M
     case 'failed':
       return { kind: 'idle', text: m.trustFailed(command.error ?? m.unknownError) };
     case 'expired':
-      return { kind: 'idle', text: m.nasTimedOut };
+      return { kind: 'idle', text: m.scraperTimedOut };
   }
 }
 

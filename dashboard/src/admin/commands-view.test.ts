@@ -61,12 +61,12 @@ describe('activeCommandFor', () => {
 });
 
 describe('describeProgress / isOverdue', () => {
-  it('says waiting, running, or that the NAS did not respond', () => {
-    expect(describeProgress(command('a'), NOW)).toBe('Waiting for the NAS…');
+  it('says waiting, running, or that the scraper did not respond', () => {
+    expect(describeProgress(command('a'), NOW)).toBe('Waiting for the scraper…');
     expect(describeProgress(command('a', { status: 'running' }), NOW)).toBe('Scraping…');
     const late = command('a', { expiresAtIso: '2026-12-21T09:59:00.000Z' });
     expect(isOverdue(late, NOW)).toBe(true);
-    expect(describeProgress(late, NOW)).toBe("The NAS didn't respond");
+    expect(describeProgress(late, NOW)).toBe("The scraper didn't respond");
   });
 });
 
@@ -152,7 +152,7 @@ describe('describeLatestScrape', () => {
 
   it('follows a scrape of some accounts while it waits and runs, with its start date', () => {
     const waiting = command('s1', { accountIds: ['cal', 'leumi'], startDateIso: '2026-07-01T00:00:00.000Z' });
-    expect(describeLatestScrape([waiting], NOW)).toMatch(/^Scrape of cal, leumi from 01\/07\/2026 at .*: Waiting for the NAS…$/);
+    expect(describeLatestScrape([waiting], NOW)).toMatch(/^Scrape of cal, leumi from 01\/07\/2026 at .*: Waiting for the scraper…$/);
     expect(describeLatestScrape([{ ...waiting, status: 'running' }], NOW)).toMatch(/: Scraping…$/);
   });
 
@@ -160,13 +160,13 @@ describe('describeLatestScrape', () => {
     const skipped = command('s1', { accountIds: ['cal'], status: 'done', results: {}, skipped: ['cal'] });
     expect(describeLatestScrape([skipped], NOW)).toMatch(/: cal already up to date$/);
     expect(describeLatestScrape([command('s2', { accountIds: null, source: 'schedule', status: 'expired' })], NOW)).toMatch(
-      /^Scheduled scrape at .*: the NAS didn't respond in time$/
+      /^Scheduled scrape at .*: the scraper didn't respond in time$/
     );
   });
 
   it('speaks Hebrew with the Hebrew messages', () => {
     const waiting = command('s1', { accountIds: ['cal', 'leumi'], startDateIso: '2026-07-01T00:00:00.000Z' });
-    expect(describeLatestScrape([waiting], NOW, he.settings)).toMatch(/^משיכת תנועות מ-cal, leumi החל מ-01\/07\/2026 ב-.*: ממתין ל-NAS…$/);
+    expect(describeLatestScrape([waiting], NOW, he.settings)).toMatch(/^משיכת תנועות מ-cal, leumi החל מ-01\/07\/2026 ב-.*: ממתין ל-Scraper…$/);
     const skipped = command('s2', { accountIds: ['cal'], status: 'done', results: {}, skipped: ['cal'] });
     expect(describeLatestScrape([skipped], NOW, he.settings)).toMatch(/: cal כבר מעודכנים$/);
   });
@@ -224,7 +224,7 @@ describe('describeTrust', () => {
   });
 
   it('follows the trust while it waits and runs', () => {
-    expect(describeTrust(trust('t', { status: 'pending', step: null }), NOW)).toEqual({ kind: 'progress', text: 'Waiting for the NAS…' });
+    expect(describeTrust(trust('t', { status: 'pending', step: null }), NOW)).toEqual({ kind: 'progress', text: 'Waiting for the scraper…' });
     expect(describeTrust(trust('t'), NOW)).toEqual({ kind: 'progress', text: 'Logging in to the bank…' });
     expect(describeTrust(trust('t', { step: 'checking-code' }), NOW)).toEqual({ kind: 'progress', text: 'Checking the code…' });
   });
@@ -237,7 +237,7 @@ describe('describeTrust', () => {
     });
   });
 
-  it('offers the button again with the outcome once it ends, or when the NAS is off', () => {
+  it('offers the button again with the outcome once it ends, or when the scraper is off', () => {
     expect(describeTrust(trust('t', { status: 'done', step: null, finishedAtIso: '2026-12-21T09:59:00.000Z' }), NOW)).toMatchObject({
       kind: 'idle',
       text: expect.stringContaining('Trusted at')
@@ -248,7 +248,7 @@ describe('describeTrust', () => {
     });
     expect(describeTrust(trust('t', { status: 'pending', step: null, expiresAtIso: '2026-12-21T09:59:00.000Z' }), NOW)).toEqual({
       kind: 'idle',
-      text: "The NAS didn't respond"
+      text: "The scraper didn't respond"
     });
   });
 });

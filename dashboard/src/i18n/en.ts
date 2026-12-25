@@ -349,9 +349,9 @@ export const en = {
       `Last scrape failed at ${at}: "${message}". Retrying with the same login may lock the account at the bank; update the login first.`,
     // Scrape progress.
     scraping: 'Scraping…',
-    waitingForNas: 'Waiting for the NAS…',
-    nasNoResponse: "The NAS didn't respond",
-    nasTimedOut: "The NAS didn't respond in time",
+    waitingForScraper: 'Waiting for the scraper…',
+    scraperNoResponse: "The scraper didn't respond",
+    scraperTimedOut: "The scraper didn't respond in time",
     alreadyUpdated: (at: string) => `Already updated at ${at}`,
     alreadyBusy: 'Already waiting or running',
     scheduledScrape: 'Scheduled scrape',
@@ -359,7 +359,7 @@ export const en = {
     scrapeOf: (ids: string) => `Scrape of ${ids}`,
     /** The latest scrape's heading: `from` is '' when it starts from each account's last scrape. */
     scrapeLabel: (what: string, from: string, at: string) => `${what}${from && ` from ${from}`} at ${at}`,
-    latestTimedOut: "the NAS didn't respond in time",
+    latestTimedOut: "the scraper didn't respond in time",
     latestFailed: (error: string) => `failed: ${error}`,
     scraped: (ids: string) => `${ids} scraped`,
     scrapeFailed: (ids: string) => `${ids} failed (see its row)`,
@@ -368,7 +368,7 @@ export const en = {
     // Device trust (ADR-017).
     trustTitle: 'Trust device',
     trustIntro:
-      "The NAS will log in to the bank, and the bank will send an SMS code to your phone. Keep this page open to type the code in the account's row.",
+      "The scraper will log in to the bank, and the bank will send an SMS code to your phone. Keep this page open to type the code in the account's row.",
     account: 'Account',
     trustInProgress: 'A trust is already in progress.',
     start: 'Start',
