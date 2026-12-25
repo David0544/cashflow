@@ -6,6 +6,7 @@ import {
   toAccountName
 } from '../../admin/credentials-view.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   /** Names already in use, so the suggested name does not collide. */
@@ -20,6 +21,7 @@ interface Props {
  * after a successful add, or when switching bank, so a password does not linger in the page.
  */
 export function AddCredentialForm({ existingIds, pending, onAdd }: Props) {
+  const m = useT().settings;
   const [companyId, setCompanyId] = useState('');
   const [id, setId] = useState('');
   // A name the user typed is kept when they switch bank; a suggested one is replaced.
@@ -48,9 +50,9 @@ export function AddCredentialForm({ existingIds, pending, onAdd }: Props) {
   return (
     <form className="form-row" onSubmit={submit} autoComplete="off">
       <label className="field">
-        <span>Bank or card</span>
+        <span>{m.bankOrCard}</span>
         <select value={companyId} required onChange={(event) => chooseCompany(event.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{m.choose}</option>
           {COMPANY_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
               {option.name}
@@ -59,12 +61,12 @@ export function AddCredentialForm({ existingIds, pending, onAdd }: Props) {
         </select>
       </label>
       <label className="field">
-        <span>Name (fixed once added)</span>
+        <span>{m.accountName}</span>
         <input
           value={id}
           required
           minLength={2}
-          placeholder="e.g. cal_david"
+          placeholder={m.accountNamePlaceholder}
           onChange={(event) => {
             setId(toAccountName(event.target.value));
             setNameTyped(event.target.value !== '');
@@ -73,7 +75,7 @@ export function AddCredentialForm({ existingIds, pending, onAdd }: Props) {
       </label>
       {company && <LoginFieldInputs company={company} values={credentials} onChange={setCredentials} />}
       <button type="submit" disabled={pending}>
-        Add account
+        {m.addAccount}
       </button>
     </form>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Command, RequestScrapeRequest } from '../../../functions/src/commands/api.js';
+import { useT } from '../i18n/LanguageProvider.js';
 import { describeRequestOutcome, describeTrustRequestOutcome } from './commands-view.js';
 import { requestScrape, requestTrust, submitTrustCode, watchRecentCommands } from './commands-service.js';
 import { describeCallError, describeListenError } from './users-view.js';
@@ -12,6 +13,7 @@ const CLOCK_TICK_MS = 30_000;
  * a message to show, or undefined when it went through (progress then shows from the live list).
  */
 export function useCommands() {
+  const m = useT().settings;
   const [commands, setCommands] = useState<Command[]>();
   const [error, setError] = useState<string>();
   const [now, setNow] = useState(() => new Date());
@@ -36,7 +38,7 @@ export function useCommands() {
 
   async function request(scrape: RequestScrapeRequest): Promise<string | undefined> {
     try {
-      return describeRequestOutcome(await requestScrape(scrape));
+      return describeRequestOutcome(await requestScrape(scrape), m);
     } catch (caught) {
       return describeCallError(caught);
     }
@@ -44,7 +46,7 @@ export function useCommands() {
 
   async function trust(accountId: string): Promise<string | undefined> {
     try {
-      return describeTrustRequestOutcome(await requestTrust({ accountId }));
+      return describeTrustRequestOutcome(await requestTrust({ accountId }), m);
     } catch (caught) {
       return describeCallError(caught);
     }

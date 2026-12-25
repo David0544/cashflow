@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   placeholder: string;
@@ -12,6 +13,7 @@ interface Props {
  * "new-password" keeps browsers from offering to save a bank password as a login for this site.
  */
 export function PasswordInput({ placeholder, required, value, onChange }: Props) {
+  const m = useT().settings;
   const [visible, setVisible] = useState(false);
   return (
     <span className="password-input">
@@ -24,7 +26,7 @@ export function PasswordInput({ placeholder, required, value, onChange }: Props)
         onChange={(event) => onChange(event.target.value)}
       />
       <button type="button" onClick={() => setVisible(!visible)}>
-        {visible ? 'Hide' : 'Show'}
+        {visible ? m.hide : m.show}
       </button>
     </span>
   );

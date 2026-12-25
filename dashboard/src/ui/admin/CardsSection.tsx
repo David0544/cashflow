@@ -1,5 +1,6 @@
 import type { useAccountNames } from '../../admin/useAccountNames.js';
 import { CardNameRow } from './CardNameRow.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 type Props = ReturnType<typeof useAccountNames>;
 
@@ -8,23 +9,25 @@ type Props = ReturnType<typeof useAccountNames>;
  * field. A name replaces "login ··digits" on the Home tab; clearing it brings that back.
  */
 export function CardsSection({ accounts, error, savingId, rename }: Props) {
+  const t = useT();
+  const m = t.settings;
   return (
     <section>
-      <h2>Cards</h2>
-      <p className="muted">Cards and accounts appear here after their first scrape. Names show on the Home tab.</p>
+      <h2>{m.cards}</h2>
+      <p className="muted">{m.cardsIntro}</p>
       {error && <p className="error">{error}</p>}
       {accounts === undefined ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t.common.loading}</p>
       ) : accounts.length === 0 ? (
-        <p className="muted">No accounts scraped yet.</p>
+        <p className="muted">{m.noAccounts}</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Login</th>
-                <th>Number</th>
-                <th>Name</th>
+                <th>{m.login}</th>
+                <th>{m.number}</th>
+                <th>{m.name}</th>
               </tr>
             </thead>
             <tbody>

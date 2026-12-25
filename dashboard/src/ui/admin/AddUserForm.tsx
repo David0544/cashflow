@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ROLES, type Role } from '../../../../functions/src/users/api.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   pending: boolean;
@@ -8,6 +9,7 @@ interface Props {
 
 /** Email and role inputs with an Add button; clears the email after a successful add. */
 export function AddUserForm({ pending, onAdd }: Props) {
+  const t = useT();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('viewer');
 
@@ -30,12 +32,12 @@ export function AddUserForm({ pending, onAdd }: Props) {
       <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
         {ROLES.map((name) => (
           <option key={name} value={name}>
-            {name}
+            {t.userMenu.roles[name]}
           </option>
         ))}
       </select>
       <button type="submit" disabled={pending}>
-        Add user
+        {t.settings.addUser}
       </button>
     </form>
   );

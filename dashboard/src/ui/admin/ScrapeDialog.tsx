@@ -11,6 +11,7 @@ import {
 } from '../../admin/commands-view.js';
 import type { LastScrape } from '../../admin/credentials-view.js';
 import { LinkedText } from '../LinkedText.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   accounts: CredentialSummary[];
@@ -26,6 +27,8 @@ interface Props {
  * unticked, with the error beside it.
  */
 export function ScrapeDialog({ accounts, lastScrapeOf, now, onScrape, onCancel }: Props) {
+  const t = useT();
+  const m = t.settings;
   const [form, setForm] = useState<ScrapeForm>(() =>
     initialScrapeForm(accounts.map((account) => ({ id: account.id, lastScrape: lastScrapeOf(account.id) })))
   );
@@ -33,25 +36,25 @@ export function ScrapeDialog({ accounts, lastScrapeOf, now, onScrape, onCancel }
   const toggle = (id: string, ticked: boolean) =>
     change({ accountIds: ticked ? [...form.accountIds, id] : form.accountIds.filter((other) => other !== id) });
   const bounds = startDateBounds(now);
-  const problem = scrapeFormProblem(form, now);
+  const problem = scrapeFormProblem(form, now, m);
   const allIds = accounts.map((account) => account.id);
 
   return (
     <div className="dialog-backdrop" onClick={onCancel}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label="Scrape" onClick={(event) => event.stopPropagation()}>
-        <h3>Scrape</h3>
+      <div className="dialog" role="dialog" aria-modal="true" aria-label={m.scrapeTitle} onClick={(event) => event.stopPropagation()}>
+        <h3>{m.scrapeTitle}</h3>
         <fieldset className="choices">
           <legend>
-            Accounts{' '}
+            {m.accounts}{' '}
             <button type="button" className="link small" onClick={() => change({ accountIds: allIds })}>
-              All
+              {t.common.all}
             </button>{' '}
             <button type="button" className="link small" onClick={() => change({ accountIds: [] })}>
-              None
+              {t.common.none}
             </button>
           </legend>
           {accounts.map((account) => {
-            const warning = retryWarning(lastScrapeOf(account.id));
+            const warning = retryWarning(lastScrapeOf(account.id), m);
             return (
               <label key={account.id} className="choice">
                 <input
@@ -72,17 +75,17 @@ export function ScrapeDialog({ accounts, lastScrapeOf, now, onScrape, onCancel }
           })}
         </fieldset>
         <fieldset className="choices">
-          <legend>From</legend>
+          <legend>{m.from}</legend>
           <label className="choice">
             <input type="radio" name="scrape-from" checked={form.from === 'last'} onChange={() => change({ from: 'last' })} />
             <span>
-              The last scrape <span className="muted small choice-note">Each account from its last successful scrape, with a week of overlap.</span>
+              {m.fromLast} <span className="muted small choice-note">{m.fromLastHint}</span>
             </span>
           </label>
           <label className="choice">
             <input type="radio" name="scrape-from" checked={form.from === 'date'} onChange={() => change({ from: 'date' })} />
             <span>
-              A date{' '}
+              {m.fromDate}{' '}
               <input
                 type="date"
                 min={bounds.min}
@@ -90,16 +93,16 @@ export function ScrapeDialog({ accounts, lastScrapeOf, now, onScrape, onCancel }
                 value={form.startDate}
                 onChange={(event) => change({ from: 'date', startDate: event.target.value })}
               />
-              <span className="muted small choice-note">Up to today. Banks keep about a year of history.</span>
+              <span className="muted small choice-note">{m.fromDateHint}</span>
             </span>
           </label>
         </fieldset>
         {problem && <p className="muted small">{problem}</p>}
         <div className="actions">
           <button disabled={problem !== undefined} onClick={() => onScrape(scrapeRequest(form, allIds))}>
-            Scrape
+            {m.scrape}
           </button>
-          <button onClick={onCancel}>Cancel</button>
+          <button onClick={onCancel}>{t.common.cancel}</button>
         </div>
       </div>
     </div>

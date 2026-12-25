@@ -11,6 +11,7 @@ import {
   type TrustCommand
 } from '../../../functions/src/commands/api.js';
 import { formatDateTime } from '../format.js';
+import { en, type Messages } from '../i18n/en.js';
 import { toDayString } from '../home/home-view.js';
 import type { LastScrape } from './credentials-view.js';
 
@@ -35,20 +36,20 @@ export function activeCommandFor(commands: Command[] | undefined, accountId: str
 }
 
 /** Progress text for an active command. */
-export function describeProgress(command: ScrapeCommand, now: Date): string {
+export function describeProgress(command: ScrapeCommand, now: Date, m: Messages['settings'] = en.settings): string {
   if (command.status === 'running') {
-    return 'Scraping…';
+    return m.scraping;
   }
-  return isOverdue(command, now) ? "The NAS didn't respond" : 'Waiting for the NAS…';
+  return isOverdue(command, now) ? m.nasNoResponse : m.waitingForNas;
 }
 
 /** Message after asking for a scrape; undefined when it was queued (progress shows instead). */
-export function describeRequestOutcome(response: RequestScrapeResponse): string | undefined {
+export function describeRequestOutcome(response: RequestScrapeResponse, m: Messages['settings'] = en.settings): string | undefined {
   switch (response.outcome) {
     case 'fresh':
-      return `Already updated at ${formatDateTime(response.lastSuccessAtIso)}`;
+      return m.alreadyUpdated(formatDateTime(response.lastSuccessAtIso));
     case 'busy':
-      return 'Already waiting or running';
+      return m.alreadyBusy;
     case 'queued':
       return undefined;
   }
@@ -58,14 +59,11 @@ export function describeRequestOutcome(response: RequestScrapeResponse): string 
  * The warning beside an account in the Scrape… dialog when its last scrape failed: a wrong
  * password tried again may lock the account at the bank. Undefined when it did not fail.
  */
-export function retryWarning(lastScrape: LastScrape | undefined): string | undefined {
+export function retryWarning(lastScrape: LastScrape | undefined, m: Messages['settings'] = en.settings): string | undefined {
   if (lastScrape?.result.status !== 'error') {
     return undefined;
   }
-  return (
-    `Last scrape failed at ${formatDateTime(lastScrape.atIso)}: "${lastScrape.result.message}". ` +
-    'Retrying with the same login may lock the account at the bank; update the login first.'
-  );
+  return m.retryWarning(formatDateTime(lastScrape.atIso), lastScrape.result.message);
 }
 
 /** What the Scrape… dialog holds: the accounts ticked, and where to start. */
@@ -96,17 +94,17 @@ export function startDateBounds(now: Date): { min: string; max: string } {
 }
 
 /** Why the form cannot be sent yet, or undefined when it can. */
-export function scrapeFormProblem(form: ScrapeForm, now: Date): string | undefined {
+export function scrapeFormProblem(form: ScrapeForm, now: Date, m: Messages['settings'] = en.settings): string | undefined {
   if (form.accountIds.length === 0) {
-    return 'Tick at least one account.';
+    return m.tickAccount;
   }
   if (form.from === 'date') {
     const { min, max } = startDateBounds(now);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.startDate)) {
-      return 'Pick the start date.';
+      return m.pickStartDate;
     }
     if (form.startDate < min || form.startDate > max) {
-      return `Pick a start date from ${min} to ${max}.`;
+      return m.pickStartBetween(min, max);
     }
   }
   return undefined;
@@ -129,31 +127,31 @@ export function scrapeRequest(form: ScrapeForm, allAccountIds: readonly string[]
  * ends: which accounts, from when, and where it is, then e.g. "cal scraped, leumi already
  * up to date". Undefined when the recent commands hold no scrape.
  */
-export function describeLatestScrape(commands: Command[] | undefined, now: Date): string | undefined {
+export function describeLatestScrape(commands: Command[] | undefined, now: Date, m: Messages['settings'] = en.settings): string | undefined {
   const last = commands?.find((command): command is ScrapeCommand => command.type === 'scrape');
   if (!last) {
     return undefined;
   }
-  const what = last.accountIds === null ? (last.source === 'schedule' ? 'Scheduled scrape' : 'Scrape of all accounts') : `Scrape of ${last.accountIds.join(', ')}`;
-  const from = last.startDateIso ? ` from ${formatDateTime(last.startDateIso, 'UTC').split(',')[0]}` : '';
-  const label = `${what}${from} at ${formatDateTime(last.requestedAtIso)}`;
+  const what = last.accountIds === null ? (last.source === 'schedule' ? m.scheduledScrape : m.scrapeOfAll) : m.scrapeOf(last.accountIds.join(', '));
+  const from = last.startDateIso ? formatDateTime(last.startDateIso, 'UTC').split(',')[0] : '';
+  const label = m.scrapeLabel(what, from, formatDateTime(last.requestedAtIso));
   switch (last.status) {
     case 'pending':
     case 'running':
-      return `${label}: ${describeProgress(last, now)}`;
+      return `${label}: ${describeProgress(last, now, m)}`;
     case 'expired':
-      return `${label}: the NAS didn't respond in time`;
+      return `${label}: ${m.latestTimedOut}`;
     case 'failed':
-      return `${label}: failed: ${last.error ?? 'unknown error'}`;
+      return `${label}: ${m.latestFailed(last.error ?? m.unknownError)}`;
     case 'done': {
       const results = Object.entries(last.results ?? {});
-      const named = (ids: string[], word: string) => (ids.length === 0 ? [] : [`${ids.join(', ')} ${word}`]);
+      const named = (ids: string[], say: (ids: string) => string) => (ids.length === 0 ? [] : [say(ids.join(', '))]);
       const parts = [
-        ...named(results.filter(([, result]) => result.status === 'ok').map(([id]) => id), 'scraped'),
-        ...named(results.filter(([, result]) => result.status === 'error').map(([id]) => id), 'failed (see its row)'),
-        ...named(last.skipped ?? [], 'already up to date')
+        ...named(results.filter(([, result]) => result.status === 'ok').map(([id]) => id), m.scraped),
+        ...named(results.filter(([, result]) => result.status === 'error').map(([id]) => id), m.scrapeFailed),
+        ...named(last.skipped ?? [], m.upToDate)
       ];
-      return `${label}: ${parts.length > 0 ? parts.join('; ') : 'nothing to scrape'}`;
+      return `${label}: ${parts.length > 0 ? parts.join('; ') : m.nothingToScrape}`;
     }
   }
 }
@@ -181,33 +179,33 @@ export function latestTrustFor(commands: Command[] | undefined, accountId: strin
  */
 export type TrustView = { kind: 'idle' | 'progress' | 'code'; text?: string };
 
-export function describeTrust(command: TrustCommand | undefined, now: Date): TrustView {
+export function describeTrust(command: TrustCommand | undefined, now: Date, m: Messages['settings'] = en.settings): TrustView {
   if (!command) {
     return { kind: 'idle' };
   }
   switch (command.status) {
     case 'pending':
       return isOverdue(command, now)
-        ? { kind: 'idle', text: "The NAS didn't respond" }
-        : { kind: 'progress', text: 'Waiting for the NAS…' };
+        ? { kind: 'idle', text: m.nasNoResponse }
+        : { kind: 'progress', text: m.waitingForNas };
     case 'running':
       if (command.step === 'waiting-for-code') {
         return {
           kind: 'code',
-          text: command.codeRefused ? 'The bank refused that code. Enter the new SMS code' : 'Enter the SMS code from the bank'
+          text: command.codeRefused ? m.codeRefused : m.enterCode
         };
       }
-      return { kind: 'progress', text: command.step === 'checking-code' ? 'Checking the code…' : 'Logging in to the bank…' };
+      return { kind: 'progress', text: command.step === 'checking-code' ? m.checkingCode : m.loggingIn };
     case 'done':
-      return { kind: 'idle', text: `Trusted at ${formatDateTime(command.finishedAtIso)}` };
+      return { kind: 'idle', text: m.trustedAt(formatDateTime(command.finishedAtIso)) };
     case 'failed':
-      return { kind: 'idle', text: `Trust failed: ${command.error ?? 'unknown error'}` };
+      return { kind: 'idle', text: m.trustFailed(command.error ?? m.unknownError) };
     case 'expired':
-      return { kind: 'idle', text: "The NAS didn't respond in time" };
+      return { kind: 'idle', text: m.nasTimedOut };
   }
 }
 
 /** Message after asking for a trust; undefined when it was queued (progress shows instead). */
-export function describeTrustRequestOutcome(response: RequestTrustResponse): string | undefined {
-  return response.outcome === 'busy' ? 'A device trust is already in progress' : undefined;
+export function describeTrustRequestOutcome(response: RequestTrustResponse, m: Messages['settings'] = en.settings): string | undefined {
+  return response.outcome === 'busy' ? m.trustBusy : undefined;
 }

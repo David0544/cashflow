@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { TrustCommand } from '../../../../functions/src/commands/api.js';
 import { describeTrust } from '../../admin/commands-view.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   /** The account's newest trust command, if any. */
@@ -15,10 +16,11 @@ interface Props {
  * the SMS code the bank sends while the NAS waits for it, and the outcome once it ends.
  */
 export function TrustDevice({ command, now, onSubmitCode }: Props) {
+  const m = useT().settings;
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string>();
   const [code, setCode] = useState('');
-  const view = describeTrust(command, now);
+  const view = describeTrust(command, now, m);
 
   async function send(action: () => Promise<string | undefined>) {
     setSending(true);
@@ -56,7 +58,7 @@ export function TrustDevice({ command, now, onSubmitCode }: Props) {
             />
           </label>
           <button type="submit" disabled={sending || code.trim() === ''}>
-            {sending ? 'Sending…' : 'Send code'}
+            {sending ? m.sending : m.sendCode}
           </button>
         </form>
       ) : (

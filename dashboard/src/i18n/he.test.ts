@@ -25,6 +25,13 @@ describe('Hebrew counted sentences', () => {
   });
 });
 
+describe('Hebrew settings', () => {
+  it('names bank login fields in Hebrew, and keeps a name it does not know', () => {
+    expect(he.settings.fieldLabel('Password')).toBe('סיסמה');
+    expect(he.settings.fieldLabel('PIN')).toBe('PIN');
+  });
+});
+
 describe('Hebrew categorization sentences', () => {
   const c = he.categorization;
 

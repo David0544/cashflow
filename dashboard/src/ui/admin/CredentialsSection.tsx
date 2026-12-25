@@ -9,6 +9,7 @@ import { AddCredentialForm } from './AddCredentialForm.js';
 import { CredentialRow } from './CredentialRow.js';
 import { ScrapeDialog } from './ScrapeDialog.js';
 import { TrustDialog } from './TrustDialog.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   accounts?: CredentialSummary[];
@@ -29,12 +30,14 @@ interface Props {
  * followed live, and the add form.
  */
 export function CredentialsSection({ accounts, events, error, pending, add, updateLogin, remove, reveal, commands }: Props) {
+  const t = useT();
+  const m = t.settings;
   const [dialog, setDialog] = useState<'scrape' | 'trust'>();
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string>();
-  const latestScrape = describeLatestScrape(commands.commands, commands.now);
+  const latestScrape = describeLatestScrape(commands.commands, commands.now, m);
   const trustable = trustAccounts(accounts ?? []);
-  const trustOf = (accountId: string) => describeTrust(latestTrustFor(commands.commands, accountId), commands.now);
+  const trustOf = (accountId: string) => describeTrust(latestTrustFor(commands.commands, accountId), commands.now, m);
 
   async function send(action: () => Promise<string | undefined>) {
     setDialog(undefined);
@@ -47,37 +50,36 @@ export function CredentialsSection({ accounts, events, error, pending, add, upda
   return (
     <section>
       <div className="section-header">
-        <h2>Account credentials</h2>
+        <h2>{m.credentials}</h2>
         <span className="scrape">
           <button disabled={sending || !accounts?.length} onClick={() => setDialog('scrape')}>
-            {sending ? 'Sending…' : 'Scrape…'}
+            {sending ? m.sending : m.scrapeButton}
           </button>
           {trustable.length > 0 && (
             <button disabled={sending} onClick={() => setDialog('trust')}>
-              Trust device…
+              {m.trustButton}
             </button>
           )}
           {message && <span className="muted">{message}</span>}
         </span>
       </div>
       <p className="muted">
-        Logins are stored in Secret Manager and shown masked; Show reveals one for {REVEAL_SECONDS} seconds.
-        Changes apply from the next scrape.
+        {m.credentialsIntro(REVEAL_SECONDS)}
       </p>
       {latestScrape && <p className="muted">{latestScrape}</p>}
       {error && <p className="error">{error}</p>}
       {commands.error && <p className="error">{commands.error}</p>}
       {accounts === undefined ? (
-        <p className="muted">{pending ? 'Loading…' : ''}</p>
+        <p className="muted">{pending ? t.common.loading : ''}</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Bank</th>
-                <th>Login</th>
-                <th>Last scrape</th>
+                <th>{m.name}</th>
+                <th>{m.bank}</th>
+                <th>{m.login}</th>
+                <th>{m.lastScrape}</th>
                 <th />
               </tr>
             </thead>

@@ -1,12 +1,5 @@
 // Pure display rules for the Settings tab. No Firebase or React imports; tested in Node.
-import type { UserStatus, UserSummary } from '../../../functions/src/users/api.js';
-
-/** Text shown in the status badge for each account status. */
-export const STATUS_LABELS: Record<UserStatus, string> = {
-  invited: 'Invited',
-  active: 'Active',
-  disabled: 'Disabled'
-};
+import type { UserSummary } from '../../../functions/src/users/api.js';
 
 /**
  * Whether the current admin may change this row. The functions refuse changes to your

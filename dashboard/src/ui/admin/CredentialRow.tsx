@@ -12,6 +12,7 @@ import { describeProgress, needsDeviceTrust } from '../../admin/commands-view.js
 import { formatDateTime } from '../../format.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
 import { TrustDevice } from './TrustDevice.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   account: CredentialSummary;
@@ -37,6 +38,8 @@ interface Props {
 export function CredentialRow(props: Props) {
   const { account, lastScrape, pending, onUpdateLogin, onRemove, onReveal, activeCommand, now } = props;
   const { trustCommand, onSubmitTrustCode } = props;
+  const t = useT();
+  const m = t.settings;
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, string>>();
@@ -75,7 +78,7 @@ export function CredentialRow(props: Props) {
             <dl className="login">
               {loginLines(company, revealed).map((line) => (
                 <div key={line.label}>
-                  <dt>{line.label}</dt>
+                  <dt>{m.fieldLabel(line.label)}</dt>
                   <dd>{line.value}</dd>
                 </div>
               ))}
@@ -84,12 +87,12 @@ export function CredentialRow(props: Props) {
             <span className="muted">{account.maskedLogin}</span>
           )}{' '}
           <button className="link" disabled={pending} onClick={() => void toggleReveal()}>
-            {revealed ? 'Hide' : 'Show'}
+            {revealed ? m.hide : m.show}
           </button>
         </td>
         <td>
           {lastScrape === undefined ? (
-            <span className="muted">Not yet</span>
+            <span className="muted">{m.notYet}</span>
           ) : lastScrape.result.status === 'ok' ? (
             <span className="badge active">✓ {formatDateTime(lastScrape.atIso)}</span>
           ) : (
@@ -97,23 +100,23 @@ export function CredentialRow(props: Props) {
               ✗ {formatDateTime(lastScrape.atIso)}
             </span>
           )}
-          {activeCommand && <div className="muted">{describeProgress(activeCommand, now)}</div>}
+          {activeCommand && <div className="muted">{describeProgress(activeCommand, now, m)}</div>}
           {needsDeviceTrust(account.companyId) && <TrustDevice command={trustCommand} now={now} onSubmitCode={onSubmitTrustCode} />}
         </td>
         <td className="actions">
           {company && (
             <button disabled={pending} onClick={() => (editing ? close() : setEditing(true))}>
-              {editing ? 'Cancel' : 'Change login'}
+              {editing ? t.common.cancel : m.changeLogin}
             </button>
           )}
           <button
             className="danger"
             disabled={pending}
             onClick={() =>
-              window.confirm(`Stop scraping ${account.id}? Its transactions already saved stay.`) && onRemove()
+              window.confirm(m.removeConfirm(account.id)) && onRemove()
             }
           >
-            Remove
+            {m.remove}
           </button>
         </td>
       </tr>
@@ -123,7 +126,7 @@ export function CredentialRow(props: Props) {
             <form className="form-row" onSubmit={submit} autoComplete="off">
               <LoginFieldInputs company={company} values={values} onChange={setValues} optional />
               <button type="submit" disabled={pending}>
-                Save login
+                {m.saveLogin}
               </button>
             </form>
           </td>

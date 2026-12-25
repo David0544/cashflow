@@ -1,6 +1,7 @@
 import type { Role, UserSummary } from '../../../../functions/src/users/api.js';
 import { AddUserForm } from './AddUserForm.js';
 import { UserRow } from './UserRow.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   currentUid: string;
@@ -18,25 +19,30 @@ interface Props {
  * own row. Data and actions come from SettingsScreen.
  */
 export function UsersSection({ currentUid, users, error, pending, add, setRole, setDisabled, remove }: Props) {
+  const t = useT();
+  const m = t.settings;
+  const [before, invited, after] = m.usersIntro;
 
   return (
     <section>
-      <h2>Users</h2>
+      <h2>{m.users}</h2>
       <p className="muted">
-        Only these accounts can sign in. A new user is <em>invited</em> until their first Google sign-in.
+        {before}
+        <em>{invited}</em>
+        {after}
       </p>
       {error && <p className="error">{error}</p>}
       {users === undefined ? (
-        <p className="muted">{pending ? 'Loading…' : ''}</p>
+        <p className="muted">{pending ? t.common.loading : ''}</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Last sign-in</th>
+                <th>{m.email}</th>
+                <th>{m.role}</th>
+                <th>{m.status}</th>
+                <th>{m.lastSignIn}</th>
                 <th />
               </tr>
             </thead>

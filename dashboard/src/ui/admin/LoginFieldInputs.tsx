@@ -1,5 +1,6 @@
 import type { BankCompany } from '../../../../functions/src/credentials/api.js';
 import { PasswordInput } from './PasswordInput.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   company: BankCompany;
@@ -11,15 +12,16 @@ interface Props {
 
 /** One labeled input per login field of a company; passwords masked, with Show/Hide. */
 export function LoginFieldInputs({ company, values, onChange, optional = false }: Props) {
+  const m = useT().settings;
   return (
     <>
       {company.fields.map((field) => {
         const value = values[field.key] ?? '';
         const set = (next: string) => onChange({ ...values, [field.key]: next });
-        const placeholder = optional ? 'unchanged' : '';
+        const placeholder = optional ? m.unchanged : '';
         return (
           <label key={field.key} className="field">
-            <span>{field.label}</span>
+            <span>{m.fieldLabel(field.label)}</span>
             {field.secret ? (
               <PasswordInput placeholder={placeholder} required={!optional} value={value} onChange={set} />
             ) : (

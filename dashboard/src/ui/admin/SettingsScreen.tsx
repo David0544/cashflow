@@ -6,6 +6,7 @@ import { useUsers } from '../../admin/useUsers.js';
 import { CredentialsSection } from './CredentialsSection.js';
 import { CardsSection } from './CardsSection.js';
 import { UsersSection } from './UsersSection.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
   currentUid: string;
@@ -18,6 +19,7 @@ interface Props {
  * while other tabs show (see ui/Shell.tsx), and reload with Refresh or after an action.
  */
 export function SettingsScreen({ currentUid }: Props) {
+  const t = useT();
   const system = useSystemEvents();
   const credentials = useCredentials();
   const commands = useCommands();
@@ -28,7 +30,7 @@ export function SettingsScreen({ currentUid }: Props) {
   return (
     <main className="page">
       <div className="section-header">
-        <h1>Settings</h1>
+        <h1>{t.settings.title}</h1>
         <button
           disabled={pending}
           onClick={() => {
@@ -36,7 +38,7 @@ export function SettingsScreen({ currentUid }: Props) {
             void users.refresh();
           }}
         >
-          {pending ? 'Loading…' : 'Refresh'}
+          {pending ? t.common.loading : t.settings.refresh}
         </button>
       </div>
       <CredentialsSection {...credentials} events={system.events} commands={commands} />
