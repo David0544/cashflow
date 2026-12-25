@@ -355,6 +355,17 @@ button.link {
   width: 6rem;
 }
 
+/* "Last … days": up to 4 digits (MAX_DAYS_BACK), plus the arrow of its 30/60/90 list; the
+   label wraps to the box's width, so the field takes no more room than the box. */
+.days-field {
+  width: min-content;
+}
+
+.days-input {
+  width: calc(4ch + 2.5rem);
+  padding-inline: 0.4rem;
+}
+
 /* A dialog's list of checkboxes or radio buttons, one per line (Scrape…, Trust device…). */
 .choices {
   border: none;
@@ -706,6 +717,15 @@ tr.selected > td:first-child {
   .form-row .field select {
     width: 100%;
     box-sizing: border-box;
+  }
+
+  /* The days box stays 4 digits wide, so This month and Last month fit beside it. */
+  .form-row .days-field {
+    flex: none;
+  }
+
+  .form-row .field .days-input {
+    width: calc(4ch + 2.5rem);
   }
 
   .table th,

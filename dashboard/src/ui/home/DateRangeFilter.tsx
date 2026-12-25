@@ -47,10 +47,10 @@ export function DateRangeFilter({ range, onChange }: Props) {
         {t.home.to}
         <input type="date" value={draft.to} min={draft.from} onChange={(event) => applyDates({ ...draft, to: event.target.value })} />
       </label>
-      <label className="field">
+      <label className="field days-field">
         {t.home.lastDays}
         <input
-          className="amount-input"
+          className="days-input"
           type="number"
           min={1}
           max={MAX_DAYS_BACK}
