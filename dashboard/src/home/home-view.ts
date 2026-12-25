@@ -294,6 +294,11 @@ export function sortAccounts(accounts: readonly HomeAccount[]): HomeAccount[] {
   return [...accounts].sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
 }
 
+/** Whether an amount is money out or in, to color it; none for zero. */
+export function amountTone(amount: number): 'out' | 'in' | undefined {
+  return amount < 0 ? 'out' : amount > 0 ? 'in' : undefined;
+}
+
 /** Each currency's amount, ILS first, then the others by code: for a screen that styles each one. */
 export function moneyParts(money: Money): { currency: string; amount: number }[] {
   return Object.keys(money)

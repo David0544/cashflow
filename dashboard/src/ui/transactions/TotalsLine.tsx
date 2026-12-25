@@ -1,4 +1,5 @@
-import { excludedCategoryIds, formatAmount, moneyParts, totals, type HomeTransaction, type Money } from '../../home/home-view.js';
+import { toneClass } from '../toneClass.js';
+import { amountTone, excludedCategoryIds, formatAmount, moneyParts, totals, type HomeTransaction, type Money } from '../../home/home-view.js';
 import type { CategoryDef } from '../../../../functions/src/categorization/api.js';
 import { useT } from '../../i18n/LanguageProvider.js';
 
@@ -25,8 +26,6 @@ export function TotalsLine({ transactions, categories }: Props) {
   );
 }
 
-const signClass = (amount: number) => (amount < 0 ? 'money-out' : amount > 0 ? 'money-in' : undefined);
-
 function Total({ title, kind, money }: { title: string; kind: 'out' | 'in' | 'net'; money: Money }) {
   const parts = moneyParts(money);
   return (
@@ -36,7 +35,7 @@ function Total({ title, kind, money }: { title: string; kind: 'out' | 'in' | 'ne
         <strong className="total-amount">—</strong>
       ) : (
         parts.map(({ currency, amount }) => (
-          <strong key={currency} className={`total-amount ltr ${kind === 'net' ? (signClass(amount) ?? '') : `money-${kind}`}`}>
+          <strong key={currency} className={`total-amount ltr ${toneClass(kind === 'net' ? amountTone(amount) : kind)}`}>
             {formatAmount(amount, currency)}
           </strong>
         ))

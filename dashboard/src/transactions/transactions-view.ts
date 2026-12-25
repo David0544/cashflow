@@ -117,6 +117,14 @@ export interface KeyPress {
 }
 
 /**
+ * Whether a click on a row selects: always with a mouse or pen, but a finger's tap only in
+ * selection mode, which a long press starts; a tap while scrolling a list must not select.
+ */
+export function clickSelects(pointerType: string, selecting: boolean): boolean {
+  return pointerType !== 'touch' || selecting;
+}
+
+/**
  * Whether a key press is Ctrl+A (⌘A on a Mac). Goes by the physical key, so it also works
  * with a Hebrew layout, where that key types ש.
  */
@@ -131,6 +139,28 @@ export function isSelectAllKey(press: KeyPress): boolean {
 export function shownSelection(selected: ReadonlySet<string>, rowIds: readonly string[]): ReadonlySet<string> {
   const shown = new Set(rowIds);
   return [...selected].every((id) => shown.has(id)) ? selected : new Set([...selected].filter((id) => shown.has(id)));
+}
+
+/** The selected rows among `all`, in its order. */
+export function selectedRows(all: readonly HomeTransaction[], selected: ReadonlySet<string>): HomeTransaction[] {
+  return all.filter((tx) => selected.has(tx.id));
+}
+
+/** The actions running, on the selected rows or the open transaction; more can be added here. */
+export type SelectionAction = 'apply' | 'reset' | 'categorize' | 'saveTransaction';
+
+/** The selection bar's Edit button: what is running, or Edit when nothing on the selection is. */
+export function selectionEditLabel(busy: SelectionAction | undefined, m: TransactionMessages = en.transactions): string {
+  switch (busy) {
+    case 'apply':
+      return m.applying;
+    case 'categorize':
+      return m.categorizing;
+    case 'reset':
+      return m.resetting;
+    default:
+      return m.edit;
+  }
 }
 
 /**
@@ -181,6 +211,40 @@ export function resetQuestion(selected: readonly HomeTransaction[], m: Transacti
 /** The result line after "Reset". */
 export function describeReset(updated: number, m: TransactionMessages = en.transactions): string {
   return m.resetDone(updated);
+}
+
+/** What Apply sets on every selected row: a category set by hand, and a new note or none. */
+export interface SelectionEdit {
+  category?: { category: Category; subCategory: string | null };
+  /** The new note; '' removes the notes of the rows that have one. */
+  note?: string;
+}
+
+/**
+ * The edit of the selection window's fields; undefined while there is nothing to apply. A blank
+ * note changes no note, unless the notes are to be removed.
+ */
+export function selectionEdit(category: Category | undefined, subCategory: string, note: string, removeNotes = false): SelectionEdit | undefined {
+  const edit: SelectionEdit = {};
+  if (category) {
+    edit.category = { category, subCategory: subCategory || null };
+  }
+  if (removeNotes) {
+    edit.note = '';
+  } else if (note.trim() !== '') {
+    edit.note = note.trim();
+  }
+  return edit.category || edit.note !== undefined ? edit : undefined;
+}
+
+/** The rows that have a note. */
+export function withNotes(rows: readonly HomeTransaction[]): HomeTransaction[] {
+  return rows.filter((tx) => (tx.note ?? '').trim() !== '');
+}
+
+/** How many of the rows have another note, which setting `note` on them replaces. */
+export function notesToReplace(rows: readonly HomeTransaction[], note: string): number {
+  return rows.filter((tx) => (tx.note ?? '').trim() !== '' && (tx.note ?? '').trim() !== note.trim()).length;
 }
 
 /** The result line after "Set category". */

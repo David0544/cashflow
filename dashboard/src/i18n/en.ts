@@ -113,8 +113,6 @@ export const en = {
     any: 'any',
     amountHint:
       'Positive numbers match by size, charges and refunds alike; a negative number compares amounts with their sign (-500 to -100: charges of 100 to 500)',
-    selectionMode: 'Selection mode: tap rows to add or remove them; Clear to finish.',
-    date: 'Date',
     amount: 'Amount',
     by: 'By',
     sources: { Manual: 'Manual', Rule: 'Rule', AI: 'AI' },
@@ -129,9 +127,7 @@ export const en = {
 
     // The selection bar (admins).
     selected: (count: number) => `${count} selected`,
-    setCategoryPick: 'Set category…',
-    subCategoryPick: 'Sub-category…',
-    subCategoryHint: 'The sub-category to set with the category',
+    editSelected: (count: number) => `Edit ${plural(count, 'transaction')}`,
     apply: 'Apply',
     applying: 'Setting…',
     applyHint: 'Set the selected rows to this category and sub-category manually; categorizing skips them unless reset',
@@ -163,6 +159,18 @@ export const en = {
     },
     resetDone: (count: number) => `${plural(count, 'transaction')} reset to not categorized.`,
     setDone: (count: number, label: string) => `${plural(count, 'transaction')} set to ${label}.`,
+    noteDone: (count: number) => `Note set on ${plural(count, 'transaction')}.`,
+    // Asked on Apply when the selection window's note would replace others.
+    replaceNotesQuestion: (withNote: number) =>
+      withNote === 1 ? 'One selected transaction already has a note. Replace it with the new one?' : `${withNote} selected transactions already have a note. Replace them with the new one?`,
+    replace: 'Replace',
+    notesRemovedDone: (count: number) => `Note removed from ${plural(count, 'transaction')}.`,
+    // The selection window's note line when some of the rows have a note.
+    notesOnSome: (withNote: number, selected: number) =>
+      withNote === selected ? (selected === 1 ? 'It has a note' : `All ${selected} have a note`) : `${withNote} of ${selected} have a note`,
+    removeNotes: 'Remove their notes',
+    notesWillGo: (count: number) => `Apply removes the note of ${plural(count, 'transaction')}`,
+    keepNotes: 'Undo',
 
     // A categorization run's result, in parts joined by "; ".
     runCategorized: (count: number) => `${count} categorized`,
@@ -183,11 +191,16 @@ export const en = {
     pending: 'Pending (amount may change)',
     completed: 'Completed',
     type: 'Type',
+    installments: 'Installments',
     note: 'Note',
-    noteHint: 'For this transaction only; leave empty for none.',
+    addNote: 'Add note',
+    notePlaceholder: 'A note for this transaction',
+    removeNote: 'Remove note',
     ownCategory: 'Category of this transaction',
     ownCategoryHint: 'Set by hand on this transaction only (shown as Manual); categorizing skips it unless it is reset.',
     choose: 'Choose…',
+    details: 'Details',
+    saveFirst: 'Save or cancel your changes first.',
     ruleForName: 'Rule for this name',
     noRule: 'This transaction has no description, so it has no rule.',
     save: 'Save',

@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { useT } from '../../i18n/LanguageProvider.js';
-import { subCategoriesOf } from '../../transactions/categories-view.js';
-import { useCategoryList } from '../../transactions/CategoriesProvider.js';
-import type { Category } from '../../transactions/transactions-view.js';
-import type { SelectionAction } from '../../transactions/useTransactions.js';
-import { CategorySelect } from './CategorySelect.js';
+import type { HomeTransaction } from '../../home/home-view.js';
+import { selectionEditLabel, type SelectionAction, type SelectionEdit } from '../../transactions/transactions-view.js';
+import { useBackToClose } from '../useBackToClose.js';
+import { EditSelectionDialog } from './EditSelectionDialog.js';
 
 interface Props {
-  selectedCount: number;
+  /** The selected transactions. */
+  rows: readonly HomeTransaction[];
   shownCount: number;
   /** The action now running; every action waits for it. */
   busy?: SelectionAction;
-  /** `subCategory`: a listed one of the category, or null for none. */
-  onSetCategory: (category: Category, subCategory: string | null) => void;
+  onApply: (edit: SelectionEdit) => void;
   onCategorize: () => void;
   onReset: () => void;
   onSelectAll: () => void;
@@ -20,67 +19,50 @@ interface Props {
 }
 
 /**
- * The Transactions tab's actions on the selected rows (admins only): set them to one
- * category (and a sub-category from its list) manually, categorize them from the name map, or
- * reset them to not categorized (one transaction's note and rule are edited in its dialog);
- * then selecting all shown rows or clearing the selection. New actions on the selection go here.
+ * The Transactions tab's bar for the selected rows (admins only), shown while any row is
+ * selected, floating at the bottom of the screen: clear (✕), the count, select all shown rows,
+ * and Edit, whose window holds every action (EditSelectionDialog). New actions on the
+ * selection go in that window.
  */
-export function SelectionActions({ selectedCount, shownCount, busy, onSetCategory, onCategorize, onReset, onSelectAll, onClear }: Props) {
-  const [category, setCategory] = useState<Category>();
-  const [subCategory, setSubCategory] = useState('');
-  const { categories } = useCategoryList();
+export function SelectionActions({ rows, shownCount, busy, onApply, onCategorize, onReset, onSelectAll, onClear }: Props) {
+  const [editing, setEditing] = useState(false);
+  const close = () => setEditing(false);
+  // The phone's Back closes the window before it leaves selection mode.
+  useBackToClose(editing, close);
   const m = useT().transactions;
-  const blocked = selectedCount === 0 || busy !== undefined;
+  const selectedCount = rows.length;
+  if (selectedCount === 0) {
+    return null;
+  }
+  // Runs an action from the window, which closes: its result shows on the screen.
+  const run = (action: () => void) => () => {
+    close();
+    action();
+  };
 
   return (
-    <div className="selection-actions">
-      <strong>{m.selected(selectedCount)}</strong>
-      <span className="action-group category-pick">
-        <CategorySelect
-          value={category}
-          placeholder={m.setCategoryPick}
-          disabled={busy !== undefined}
-          onChange={(next) => {
-            setCategory(next);
-            setSubCategory('');
-          }}
+    <div className="selection-actions" role="toolbar" aria-label={m.selected(selectedCount)}>
+      <button className="selection-clear" aria-label={m.clear} title={m.clearHint} onClick={onClear}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+      <strong className="selection-count">{m.selected(selectedCount)}</strong>
+      <button className="link" disabled={selectedCount === shownCount} title={m.selectAllHint} onClick={onSelectAll}>
+        {m.selectAll}
+      </button>
+      <button className="selection-edit" disabled={busy !== undefined} onClick={() => setEditing(true)}>
+        {selectionEditLabel(busy, m)}
+      </button>
+      {editing && (
+        <EditSelectionDialog
+          rows={rows}
+          onApply={(edit) => run(() => onApply(edit))()}
+          onCategorize={run(onCategorize)}
+          onReset={run(onReset)}
+          onCancel={close}
         />
-        <select
-          value={subCategory}
-          disabled={!category || busy !== undefined}
-          title={m.subCategoryHint}
-          onChange={(event) => setSubCategory(event.target.value)}
-        >
-          <option value="">{category ? m.noSubCategory : m.subCategoryPick}</option>
-          {category &&
-            subCategoriesOf(categories, category).map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.label}
-              </option>
-            ))}
-        </select>
-        <button
-          disabled={blocked || !category}
-          title={m.applyHint}
-          onClick={() => category && onSetCategory(category, subCategory || null)}
-        >
-          {busy === 'setCategory' ? m.applying : m.apply}
-        </button>
-      </span>
-      <button disabled={blocked} title={m.categorizeHint} onClick={onCategorize}>
-        {busy === 'categorize' ? m.categorizing : m.categorize}
-      </button>
-      <button disabled={blocked} title={m.resetHint} onClick={onReset}>
-        {busy === 'reset' ? m.resetting : m.reset}
-      </button>
-      <span className="action-group">
-        <button disabled={shownCount === 0} title={m.selectAllHint} onClick={onSelectAll}>
-          {m.selectAll}
-        </button>
-        <button disabled={selectedCount === 0} title={m.clearHint} onClick={onClear}>
-          {m.clear}
-        </button>
-      </span>
+      )}
     </div>
   );
 }

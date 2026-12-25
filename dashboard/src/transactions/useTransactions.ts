@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { Category } from '../../../functions/src/categorization/api.js';
 import { currentClassification } from '../../../functions/src/categorization/names.js';
 import { describeCallError, describeListenError, type ListenTarget } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
@@ -10,13 +9,12 @@ import { useCategoryList } from './CategoriesProvider.js';
 import * as service from './transactions-service.js';
 import type { NameMap, RuleEdit } from './rules-view.js';
 import { describePartialSave, describeSaved, type FormChanges } from './transaction-edit.js';
-import { describeReset, describeRun, describeSetCategory } from './transactions-view.js';
+import { describeReset, describeRun, describeSetCategory, selectedRows, withNotes, type SelectionAction, type SelectionEdit } from './transactions-view.js';
 
 /** A transaction dialog save that failed part-way; its message already says what was saved. */
 class PartialSaveError extends Error {}
 
-/** The actions running, on the selected rows or the open transaction; more can be added here. */
-export type SelectionAction = 'setCategory' | 'reset' | 'categorize' | 'saveTransaction';
+export type { SelectionAction };
 
 /**
  * The Transactions tab's state: every transaction (a selection can span date ranges),
@@ -69,11 +67,32 @@ export function useTransactions(isAdmin: boolean) {
     }
   };
 
-  const setCategory = (category: Category, subCategory: string | null) =>
-    runAction('setCategory', async (transactionIds) => {
-      const { updated } = await service.setCategory({ transactionIds, category, subCategory });
-      const label = categoryLabel(category, categories);
-      return describeSetCategory(updated, subCategory ? `${label} · ${subCategoryLabel(categories, category, subCategory)}` : label, m);
+  /** Sets the selection window's category, then its note, on every selected row; a failure after the first says so. */
+  const applyToSelection = ({ category, note }: SelectionEdit) =>
+    runAction('apply', async (transactionIds) => {
+      const lines: string[] = [];
+      if (category) {
+        const { updated } = await service.setCategory({ transactionIds, ...category });
+        const label = categoryLabel(category.category, categories);
+        lines.push(describeSetCategory(updated, category.subCategory ? `${label} · ${subCategoryLabel(categories, category.category, category.subCategory)}` : label, m));
+      }
+      if (note !== undefined) {
+        try {
+          if (note === '') {
+            // Only the rows that have one, so the result line counts the notes removed.
+            const ids = withNotes(selectedRows(all ?? [], new Set(transactionIds))).map((tx) => tx.id);
+            lines.push(m.notesRemovedDone((await service.setNote({ transactionIds: ids, note })).updated));
+          } else {
+            lines.push(m.noteDone((await service.setNote({ transactionIds, note })).updated));
+          }
+        } catch (caught) {
+          if (lines.length === 0) {
+            throw caught;
+          }
+          throw new PartialSaveError(describePartialSave([m.parts.category], m.parts.note, describeCallError(caught, errors), m));
+        }
+      }
+      return lines.join(' ');
     });
 
   /**
@@ -135,10 +154,12 @@ export function useTransactions(isAdmin: boolean) {
     );
   };
 
-  const resetCategory = () => runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated, m));
+  // Reset and Categorize act on the selected rows, or on `ids`: the open transaction's dialog passes its own.
+  const resetCategory = (ids?: string[]) =>
+    runAction('reset', async (transactionIds) => describeReset((await service.resetCategory({ transactionIds })).updated, m), ids);
 
-  const categorizeSelected = (resetManual: boolean) =>
-    runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual }), m));
+  const categorizeSelected = (resetManual: boolean, ids?: string[]) =>
+    runAction('categorize', async (transactionIds) => describeRun(await service.categorizeSelected({ transactionIds, resetManual }), m), ids);
 
   return {
     range,
@@ -157,7 +178,7 @@ export function useTransactions(isAdmin: boolean) {
         ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
         return next;
       }),
-    setCategory,
+    applyToSelection,
     nameMap,
     openTx: all?.find((tx) => tx.id === openTxId),
     openTransaction: (txId: string) => {

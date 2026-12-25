@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeTransaction } from '../home/home-view.js';
-import { describePartialSave, describeSaved, formChanges, initialForm, showsOriginal, sourceLabel } from './transaction-edit.js';
+import { describePartialSave, describeSaved, formChanges, initialForm, showsOriginal, sourceLabel, typeLabel } from './transaction-edit.js';
 
 const tx = (overrides: Partial<HomeTransaction> = {}): HomeTransaction =>
   ({ id: 't', description: 'Bit', memo: '', classification: { category: 'restaurants', subCategory: 'Cafe', byUser: false }, ...overrides }) as HomeTransaction;
@@ -18,6 +18,13 @@ describe('details', () => {
     expect(showsOriginal(money(-100, 'ILS'))).toBe(false);
     expect(showsOriginal(money(-27, 'USD'))).toBe(true);
     expect(showsOriginal(money(-300, 'ILS'))).toBe(true);
+  });
+
+  it('shows the charge type only when it is not a regular charge', () => {
+    expect(typeLabel('normal')).toBeUndefined();
+    expect(typeLabel('')).toBeUndefined();
+    expect(typeLabel('installments')).toBe('Installments');
+    expect(typeLabel('other')).toBe('other');
   });
 });
 

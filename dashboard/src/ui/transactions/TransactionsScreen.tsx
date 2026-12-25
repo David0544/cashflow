@@ -11,6 +11,7 @@ import {
   NOT_CATEGORIZED,
   resetManualQuestion,
   resetQuestion,
+  selectedRows,
   shownSelection,
   type TransactionFilters
 } from '../../transactions/transactions-view.js';
@@ -34,8 +35,8 @@ import { SelectionActions } from './SelectionActions.js';
  * Transactions tab (ADR-013): every transaction with its category (read-only), for
  * admins and viewers. Admins select rows as in a file manager (useRowSelection: a click
  * selects one, Ctrl-click adds one, Shift-click a range; on a phone a long press starts
- * selection mode), only among the rows shown, and act on them in SelectionActions: set one category
- * manually, categorize them from the name map, or reset them. Rows are grouped under a
+ * selection mode), only among the rows shown, and act on them in SelectionActions: set a note and
+ * one category manually, categorize them from the name map, or reset them. Rows are grouped under a
  * heading per day. A double-click on a row opens TransactionDialog: its details, its note
  * (shown under the memo), its own category, and its name's rule. On a phone each row is a
  * one-line card (description, amount); its arrow opens the memo, note, category, account,
@@ -48,19 +49,19 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const m = t.transactions;
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
-  const [question, setQuestion] = useState<string>();
-  // Reset's confirmation question while it is open.
-  const [resetAsk, setResetAsk] = useState<string>();
+  // Categorize's and Reset's questions while open, with the rows they act on: the selected ones,
+  // or the open transaction alone.
+  const [question, setQuestion] = useState<{ text: string; ids: string[] }>();
+  const [resetAsk, setResetAsk] = useState<{ text: string; ids: string[] }>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
   const days = groupByDay(rows);
   // In the order shown, so a Shift-click range runs down the screen.
   const rowIds = days.flatMap((group) => group.rows.map((tx) => tx.id));
-  // Opens a transaction's dialog with it alone selected, once the name map is in and nothing runs.
+  // Opens a transaction's dialog, once the name map is in and nothing runs; the selection stays as it was.
   const canOpen = data.nameMap !== undefined && data.busy === undefined;
   const open = (id: string) => {
     if (canOpen) {
-      data.setSelected(new Set([id]));
       data.openTransaction(id);
     }
   };
@@ -89,14 +90,17 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   }, [shownKey]);
   const setFilter = (change: Partial<TransactionFilters>) => setFilters((current) => ({ ...current, ...change }));
 
-  const categorize = () => {
-    const asked = resetManualQuestion((all ?? []).filter((tx) => selected.has(tx.id)), m);
+  const openTx = data.openTx;
+  const rowsOf = (ids: string[]) => selectedRows(all ?? [], new Set(ids));
+  const categorize = (ids: string[]) => {
+    const asked = resetManualQuestion(rowsOf(ids), m);
     if (asked) {
-      setQuestion(asked);
+      setQuestion({ text: asked, ids });
     } else {
-      void data.categorizeSelected(false);
+      void data.categorizeSelected(false, ids);
     }
   };
+  const askReset = (ids: string[]) => setResetAsk({ text: resetQuestion(rowsOf(ids), m), ids });
 
   return (
     <main className="page wide">
@@ -195,17 +199,16 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
       </section>
       {isAdmin && (
         <SelectionActions
-          selectedCount={selected.size}
+          rows={selectedRows(all ?? [], selected)}
           shownCount={rows.length}
           busy={busy}
-          onSetCategory={(category, subCategory) => void data.setCategory(category, subCategory)}
-          onCategorize={categorize}
-          onReset={() => setResetAsk(resetQuestion((all ?? []).filter((tx) => selected.has(tx.id)), m))}
+          onApply={(edit) => void data.applyToSelection(edit)}
+          onCategorize={() => categorize([...selected])}
+          onReset={() => askReset([...selected])}
           onSelectAll={() => data.select(rowIds, true)}
           onClear={() => data.select([...selected], false)}
         />
       )}
-      {selecting && <p className="muted small">{m.selectionMode}</p>}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
 
@@ -310,36 +313,44 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         {isAdmin && m.selectedSuffix(selected.size)}
       </p>
 
-      {data.openTx && data.nameMap && (
+      {openTx && data.nameMap && (
         <TransactionDialog
-          key={data.openTx.id}
-          tx={data.openTx}
-          line={ruleLines([data.openTx], all ?? [], data.nameMap)[0]}
+          key={openTx.id}
+          tx={openTx}
+          line={ruleLines([openTx], all ?? [], data.nameMap)[0]}
           all={all ?? []}
           categories={categories}
-          accountLabel={labelOf(data.openTx.accountId)}
+          accountLabel={labelOf(openTx.accountId)}
           onCancel={data.closeTransaction}
           onSave={(save) => void data.saveTransaction(save)}
+          onCategorize={() => {
+            data.closeTransaction();
+            categorize([openTx.id]);
+          }}
+          onReset={() => {
+            data.closeTransaction();
+            askReset([openTx.id]);
+          }}
         />
       )}
       {resetAsk && (
         <ConfirmDialog
-          question={resetAsk}
+          question={resetAsk.text}
           confirmLabel={m.reset}
           onCancel={() => setResetAsk(undefined)}
           onConfirm={() => {
             setResetAsk(undefined);
-            void data.resetCategory();
+            void data.resetCategory(resetAsk.ids);
           }}
         />
       )}
       {question && (
         <ResetManualDialog
-          question={question}
+          question={question.text}
           onCancel={() => setQuestion(undefined)}
           onChoose={(resetManual) => {
             setQuestion(undefined);
-            void data.categorizeSelected(resetManual);
+            void data.categorizeSelected(resetManual, question.ids);
           }}
         />
       )}

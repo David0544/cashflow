@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { isSelectAllKey, nextSelection } from '../transactions/transactions-view.js';
+import { clickSelects, isSelectAllKey, nextSelection } from '../transactions/transactions-view.js';
 
 /** How long a touch must stay down to start selection mode, as on phones. */
 const LONG_PRESS_MS = 500;
@@ -9,8 +9,8 @@ const MOVE_TOLERANCE_PX = 10;
 /**
  * Row selection for a table, as in a file manager: a click selects only that row, Ctrl or
  * ⌘-click adds or removes one, Shift-click selects a range from the last row clicked (with
- * Ctrl, added to the selection). On a touch screen a long press selects a row and starts
- * selection mode, in which taps add or remove rows, until nothing is selected. Space or
+ * Ctrl, added to the selection). On a touch screen only a long press selects: it selects a row
+ * and starts selection mode, in which taps add or remove rows, until nothing is selected. Space or
  * Enter on a focused row acts as a click, and Ctrl+A (⌘A) selects every row shown. Clicks on controls inside a row (a dropdown, a
  * button, a link) do not select it. Returns whether touch selection mode is on, and the
  * props to spread on each selectable row.
@@ -23,6 +23,8 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
   // A long press may be followed by a click on release, which must not undo it. Some phones
   // send none, so each new press clears this: only the long press's own click is skipped.
   const skipClick = useRef(false);
+  // How the last press came, as a click does not say: a tap selects only in selection mode.
+  const pointerType = useRef('mouse');
   const selecting = touchMode && selected.size > 0;
 
   // The listener lives on the document, so it reads the latest rows through a ref.
@@ -62,6 +64,7 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
     onMouseDown: (event: MouseEvent) => (event.shiftKey || event.detail > 1) && event.preventDefault(),
     onPointerDown: (event: PointerEvent) => {
       skipClick.current = false;
+      pointerType.current = event.pointerType;
       if (event.pointerType !== 'touch' || onControl(event)) {
         return;
       }
@@ -91,7 +94,7 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
         skipClick.current = false;
         return;
       }
-      if (!onControl(event)) {
+      if (!onControl(event) && clickSelects(pointerType.current, selecting)) {
         choose(id, event.ctrlKey || event.metaKey || selecting, event.shiftKey);
       }
     },

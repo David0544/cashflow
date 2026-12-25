@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import type { CategoryDef } from '../../../../functions/src/categorization/api.js';
-import { MAX_NOTE } from '../../../../functions/src/notes/api.js';
-import { categoryLabel, formatAmount, formatDay, type HomeTransaction } from '../../home/home-view.js';
-import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
+import { amountTone, formatAmount, formatDay, type HomeTransaction } from '../../home/home-view.js';
+import { subCategoriesOf } from '../../transactions/categories-view.js';
 import { countWrites, editsFrom, initialDraft, type RuleDraft, type RuleEdit, type RuleLine } from '../../transactions/rules-view.js';
-import { formChanges, initialForm, showsOriginal, sourceLabel, type FormChanges, type TransactionForm } from '../../transactions/transaction-edit.js';
+import { formChanges, initialForm, showsOriginal, sourceLabel, typeLabel, type FormChanges, type TransactionForm } from '../../transactions/transaction-edit.js';
 import { useT } from '../../i18n/LanguageProvider.js';
+import { toneClass } from '../toneClass.js';
+import { CategorizeResetActions } from './CategorizeResetActions.js';
 import { CategorySelect } from './CategorySelect.js';
+import { DialogSection, EditDialog } from './EditDialog.js';
+import { NoteField } from './NoteField.js';
 import { RuleSection, ruleProblem } from './RuleSection.js';
 
 interface Props {
@@ -18,6 +21,9 @@ interface Props {
   categories: readonly CategoryDef[];
   accountLabel: string;
   onSave: (save: { ruleEdits: RuleEdit[]; changes: FormChanges }) => void;
+  /** Categorize and Reset of this transaction (it is selected alone); they close the dialog. */
+  onCategorize: () => void;
+  onReset: () => void;
   onCancel: () => void;
 }
 
@@ -31,12 +37,14 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * One transaction (admins): its details, read-only; its note; its own category, set by
- * hand; and its name's rule (RuleSection). Save writes only what changed: the rule first,
+ * One transaction (admins), in the edit window's frame (EditDialog): its amount, date and account,
+ * and its note under them (NoteField); its other details, read-only (the category only once,
+ * in its fields, with where it came from beside their title); its own category, set by hand, with Categorize and
+ * Reset under it; and its name's rule (RuleSection). Save writes only what changed: the rule first,
  * then the category (so a category set here wins over the rule on this transaction), then
- * the note. A click outside cancels.
+ * the note. Categorize and Reset act at once, so they wait while there are unsaved changes.
  */
-export function TransactionDialog({ tx, line, all, categories, accountLabel, onSave, onCancel }: Props) {
+export function TransactionDialog({ tx, line, all, categories, accountLabel, onSave, onCategorize, onReset, onCancel }: Props) {
   const t = useT();
   const m = t.transactions;
   const [form, setForm] = useState<TransactionForm>(() => initialForm(tx));
@@ -48,44 +56,57 @@ export function TransactionDialog({ tx, line, all, categories, accountLabel, onS
   const blocked = line !== undefined && ruleProblem(line, draft) !== undefined;
   const shown = tx.classification;
   const source = sourceLabel(shown);
+  const type = typeLabel(tx.type, m);
   const setField = (change: Partial<TransactionForm>) => setForm((current) => ({ ...current, ...change }));
 
   return (
-    <div className="dialog-backdrop" onClick={onCancel}>
-      <div className="dialog wide" role="dialog" aria-modal="true" aria-label={m.transaction} onClick={(event) => event.stopPropagation()}>
-        <h2 dir="auto">{tx.description || m.transaction}</h2>
-
+    <EditDialog
+      title={tx.description || m.transaction}
+      onCancel={onCancel}
+      summary={
+        <>
+          <div className="tx-summary">
+            <strong className={`tx-summary-amount ltr ${toneClass(amountTone(tx.signedAmount))}`}>{formatAmount(tx.signedAmount, tx.chargedCurrency)}</strong>
+            <span className="muted">
+              <span className="ltr">{formatDay(tx.date)}</span> · {accountLabel}
+            </span>
+          </div>
+          <NoteField value={form.note} onChange={(note) => setField({ note })} />
+        </>
+      }
+      footer={
+        <>
+          <button className="primary" disabled={!changed || blocked} onClick={() => onSave({ ruleEdits, changes })}>
+            {ruleEdits.length > 0 ? m.saveWithRule(ruleWrites) : m.save}
+          </button>
+          <button onClick={onCancel}>{t.common.cancel}</button>
+        </>
+      }
+    >
+      <DialogSection title={m.details}>
         <dl className="details">
-          <Detail label={m.date}>{formatDay(tx.date)}</Detail>
           {tx.processedDate && <Detail label={m.chargeDate}>{formatDay(tx.processedDate)}</Detail>}
-          <Detail label={m.amount}>{formatAmount(tx.signedAmount, tx.chargedCurrency)}</Detail>
           {showsOriginal(tx) && <Detail label={m.originalAmount}>{formatAmount(tx.originalAmount, tx.originalCurrency)}</Detail>}
-          <Detail label={m.account}>{accountLabel}</Detail>
           {tx.memo && <Detail label={m.memo}>{tx.memo}</Detail>}
           <Detail label={m.status}>{tx.status === 'pending' ? m.pending : m.completed}</Detail>
-          {tx.type && <Detail label={m.type}>{tx.type}</Detail>}
-          <Detail label={m.category}>
-            {shown?.category ? (
-              <>
-                {categoryLabel(shown.category, categories, t.common.uncategorized)}
-                {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
-              </>
-            ) : (
-              <span className="muted">{shown ? m.needsCategory : m.notCategorized}</span>
-            )}
-            {source && <span className="badge">{m.sources[source]}</span>}
-          </Detail>
+          {type && <Detail label={m.type}>{type}</Detail>}
         </dl>
+      </DialogSection>
 
-        <h3>{m.note}</h3>
-        <label className="field">
-          <span className="muted">{m.noteHint}</span>
-          <textarea dir="auto" rows={3} value={form.note} maxLength={MAX_NOTE} onChange={(event) => setField({ note: event.target.value })} />
-        </label>
-
-        <h3>{m.ownCategory}</h3>
+      <DialogSection
+        title={m.ownCategory}
+        aside={
+          source ? (
+            <span className="badge" title={m.sourceHints[source]}>
+              {m.sources[source]}
+            </span>
+          ) : (
+            <span className="badge">{shown ? m.needsCategory : m.notCategorized}</span>
+          )
+        }
+      >
         <p className="muted small">{m.ownCategoryHint}</p>
-        <div className="form-row">
+        <div className="field-pair">
           <label className="field">
             {m.category}
             <CategorySelect value={form.category || undefined} placeholder={m.choose} onChange={(category) => setField({ category, subCategory: '' })} />
@@ -105,21 +126,12 @@ export function TransactionDialog({ tx, line, all, categories, accountLabel, onS
             </select>
           </label>
         </div>
+        <CategorizeResetActions onCategorize={onCategorize} onReset={onReset} disabled={changed} note={changed ? m.saveFirst : undefined} />
+      </DialogSection>
 
-        <h3>{m.ruleForName}</h3>
-        {line ? (
-          <RuleSection line={line} draft={draft} onChange={setDraft} categories={categories} />
-        ) : (
-          <p className="muted">{m.noRule}</p>
-        )}
-
-        <div className="actions">
-          <button disabled={!changed || blocked} onClick={() => onSave({ ruleEdits, changes })}>
-            {ruleEdits.length > 0 ? m.saveWithRule(ruleWrites) : m.save}
-          </button>
-          <button onClick={onCancel}>{t.common.cancel}</button>
-        </div>
-      </div>
-    </div>
+      <DialogSection title={m.ruleForName}>
+        {line ? <RuleSection line={line} draft={draft} onChange={setDraft} categories={categories} /> : <p className="muted">{m.noRule}</p>}
+      </DialogSection>
+    </EditDialog>
   );
 }

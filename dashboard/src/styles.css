@@ -1,7 +1,38 @@
 :root {
+  /* The one palette and sizes of every screen: use these, not new values. */
+  --text: #1f2328;
+  --muted: #656d76;
+  --page: #f6f7f9;
+  --surface: #fff;
+  /* A soft blue box on a card: the net total, the chosen month, a dialog's summary. */
+  --tint: #f1f5fb;
+  --border: #e3e6ea;
+  --border-strong: #c9ced6;
+  --divider: #eef0f3;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --on-accent: #fff;
+  --money-out: #c62828;
+  --money-in: #1a7f37;
+  --danger: #b42318;
+  --danger-bg: #fde2e1;
+  --success-bg: #dcf5e3;
+  --warn: #9a6700;
+  --warn-bg: #fff4d6;
+  --note: #6e4a00;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 12px;
+  --shadow-raised: 0 1px 2px rgb(31 35 40 / 0.15);
+  --shadow-float: 0 4px 16px rgb(31 35 40 / 0.18);
+  --shadow-pop: 0 8px 24px rgb(31 35 40 / 0.2);
+  --font-small: 0.85rem;
+  --font-label: 0.8rem;
+
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  color: #1f2328;
-  background: #f6f7f9;
+  color: var(--text);
+  background: var(--page);
   line-height: 1.5;
 }
 
@@ -12,16 +43,16 @@ body {
 button {
   font: inherit;
   padding: 0.5rem 1rem;
-  border: 1px solid #c9ced6;
-  border-radius: 6px;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   cursor: pointer;
 }
 
 /* Hover only with a mouse: a phone keeps the last tapped button "hovered" (it looked selected). */
 @media (hover: hover) {
   button:hover {
-    background: #eef0f3;
+    background: var(--divider);
   }
 }
 
@@ -30,8 +61,8 @@ button {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #fff;
-  border-bottom: 1px solid #e3e6ea;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .spacer {
@@ -49,16 +80,16 @@ button {
   height: 2.25rem;
   padding: 0;
   border-radius: 50%;
-  background: #1f6feb;
-  border-color: #1f6feb;
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
   font-size: 0.9rem;
 }
 
 @media (hover: hover) {
   .avatar:hover {
-    background: #1a5fcc;
+    background: var(--accent-hover);
   }
 }
 
@@ -72,10 +103,10 @@ button {
   gap: 0.75rem;
   min-width: 15rem;
   padding: 0.9rem;
-  background: #fff;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
 }
 
 .menu-who {
@@ -107,11 +138,11 @@ button {
 }
 
 .muted {
-  color: #656d76;
+  color: var(--muted);
 }
 
 .error {
-  color: #b42318;
+  color: var(--danger);
 }
 
 button:disabled {
@@ -120,7 +151,7 @@ button:disabled {
 }
 
 button.danger {
-  color: #b42318;
+  color: var(--danger);
 }
 
 input,
@@ -128,9 +159,9 @@ select,
 textarea {
   font: inherit;
   padding: 0.45rem 0.6rem;
-  border: 1px solid #c9ced6;
-  border-radius: 6px;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
 .tabs {
@@ -154,7 +185,7 @@ textarea {
 }
 
 .tab.active {
-  background: #eef0f3;
+  background: var(--divider);
   font-weight: 600;
 }
 
@@ -167,9 +198,9 @@ textarea {
 .table {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   margin: 1rem 0;
 }
 
@@ -182,12 +213,12 @@ textarea {
 .table td {
   padding: 0.6rem 0.75rem;
   text-align: start;
-  border-bottom: 1px solid #eef0f3;
+  border-bottom: 1px solid var(--divider);
 }
 
 .table th {
   font-weight: 600;
-  color: #656d76;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -201,22 +232,22 @@ textarea {
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   font-size: 0.85rem;
-  background: #eef0f3;
+  background: var(--divider);
 }
 
 .badge.active {
-  background: #dcf5e3;
-  color: #1a7f37;
+  background: var(--success-bg);
+  color: var(--money-in);
 }
 
 .badge.invited {
-  background: #fff4d6;
-  color: #9a6700;
+  background: var(--warn-bg);
+  color: var(--warn);
 }
 
 .badge.disabled {
-  background: #fde2e1;
-  color: #b42318;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 /* Badges that wrap, e.g. a category's sub-categories. */
@@ -236,7 +267,7 @@ button.badge.chip {
 
 @media (hover: hover) {
   button.badge.chip:hover {
-    border-color: #c4c9d0;
+    border-color: var(--border-strong);
   }
 }
 
@@ -302,10 +333,10 @@ section {
 }
 
 .warning {
-  color: #9a6700;
-  background: #fff4d6;
+  color: var(--warn);
+  background: var(--warn-bg);
   padding: 0.5rem 0.75rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .password-input {
@@ -325,7 +356,7 @@ section {
 }
 
 .login dt {
-  color: #656d76;
+  color: var(--muted);
 }
 
 .login dd {
@@ -337,7 +368,7 @@ button.link {
   border: none;
   background: none;
   padding: 0;
-  color: #0969da;
+  color: var(--accent);
   cursor: pointer;
 }
 
@@ -354,7 +385,7 @@ button.link {
   flex-direction: column;
   gap: 0.2rem;
   font-size: 0.85rem;
-  color: #656d76;
+  color: var(--muted);
 }
 
 /* The Transactions tab's amount bounds: a number needs less room than text. */
@@ -387,20 +418,21 @@ button.link {
   gap: 0.7rem;
   margin-bottom: 1rem;
   padding: 0.75rem;
-  background: #fff;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 /* Like a summary title: gray, with a funnel where the summary has a dot. */
-.filter-title {
+.filter-title,
+.section-title {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   margin: 0;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #656d76;
+  color: var(--muted);
 }
 
 .filter-title svg {
@@ -435,22 +467,22 @@ button.link {
   min-width: 0;
   box-sizing: border-box;
   padding-inline: 0.4rem;
-  color: #1f2328;
-  background: #f6f7f9;
-  border-color: #e3e6ea;
+  color: var(--text);
+  background: var(--page);
+  border-color: var(--border);
 }
 
 .filter-card .field input:focus,
 .filter-card .field select:focus {
-  background: #fff;
-  border-color: #6b8fc7;
+  background: var(--surface);
+  border-color: var(--accent);
   outline: none;
 }
 
 /* Text, category, amount: set apart from the dates by a line. */
 .filter-card .date-range + .filter-line {
   padding-top: 0.7rem;
-  border-top: 1px solid #eef0f3;
+  border-top: 1px solid var(--divider);
 }
 
 /* The date filter's two lines: the month shortcuts (equal buttons), then the dates. */
@@ -467,8 +499,8 @@ button.link {
   gap: 0.2rem;
   max-width: 32rem;
   padding: 0.2rem;
-  background: #f1f5fb;
-  border-radius: 8px;
+  background: var(--tint);
+  border-radius: var(--radius);
 }
 
 .date-shortcuts > button {
@@ -478,16 +510,16 @@ button.link {
   font-size: 0.85rem;
   font-weight: 500;
   white-space: nowrap;
-  color: #656d76;
+  color: var(--muted);
   background: transparent;
   border: none;
 }
 
 .date-shortcuts > button[aria-pressed='true'] {
   font-weight: 600;
-  color: #1f2328;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(31 35 40 / 0.15);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
 }
 
 /* The amounts and the days box take less room than the text and the dropdowns. */
@@ -504,8 +536,8 @@ button.link {
   padding-top: 1rem;
   text-align: start;
   font-weight: 600;
-  color: #1f2328;
-  background: #f6f7f9;
+  color: var(--text);
+  background: var(--page);
 }
 
 /* "Last … days": up to 4 digits (MAX_DAYS_BACK), plus the arrow of its 30/60/90 list; the
@@ -554,7 +586,7 @@ button.link {
 
 textarea {
   resize: vertical;
-  color: #1f2328;
+  color: var(--text);
 }
 
 .scrape {
@@ -575,9 +607,9 @@ textarea {
   gap: 0.25rem;
   margin: 0.75rem 0;
   padding: 0.4rem;
-  background: #fff;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .total {
@@ -594,7 +626,7 @@ textarea {
   gap: 0.35rem;
   font-size: 0.9rem;
   font-weight: 500;
-  color: #656d76;
+  color: var(--muted);
 }
 
 /* A colored dot before "out" and "in", matching their amounts. */
@@ -608,11 +640,11 @@ textarea {
 }
 
 .total-out .total-title::before {
-  color: #c62828;
+  color: var(--money-out);
 }
 
 .total-in .total-title::before {
-  color: #1a7f37;
+  color: var(--money-in);
 }
 
 .total-amount {
@@ -624,13 +656,13 @@ textarea {
 }
 
 .total-net {
-  background: #f1f5fb;
-  border-radius: 6px;
+  background: var(--tint);
+  border-radius: var(--radius-sm);
 }
 
 .total-net .total-title {
   font-weight: 700;
-  color: #1f2328;
+  color: var(--text);
 }
 
 .total-net .total-amount {
@@ -639,11 +671,11 @@ textarea {
 }
 
 .money-out {
-  color: #c62828;
+  color: var(--money-out);
 }
 
 .money-in {
-  color: #1a7f37;
+  color: var(--money-in);
 }
 
 .tiles {
@@ -658,9 +690,9 @@ textarea {
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.75rem 1rem;
-  background: #fff;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .tile strong {
@@ -688,7 +720,7 @@ textarea {
   height: 0.6rem;
   min-width: 2px;
   border-radius: 999px;
-  background: #0969da;
+  background: var(--accent);
 }
 
 .small {
@@ -702,7 +734,7 @@ td .badge {
 /* A transaction's note under its memo: kept apart from the bank's text by its label and color. */
 .tx-note {
   margin-top: 0.15rem;
-  color: #6e4a00;
+  color: var(--note);
   white-space: pre-wrap;
   font-weight: 400;
 }
@@ -723,34 +755,268 @@ td .badge {
 
 /* Transactions tab: rows of an ask-each-time name still waiting for a category set manually. */
 tr.needs-category {
-  background: #fff4d6;
+  background: var(--warn-bg);
 }
 
-/* Transactions tab, admins: the actions on the selected rows. */
+/* Transactions tab, admins: the bar of the selected rows, floating at the bottom of the screen
+   (so rows do not jump when it appears), on one line: ✕, the count, Select all, Edit. */
 .selection-actions {
+  position: fixed;
+  inset-inline: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 0.45rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+}
+
+/* Room under the last row, so the bar never hides it. */
+.page:has(.selection-actions) {
+  padding-bottom: 5rem;
+}
+
+.selection-clear {
+  display: flex;
+  padding: 0.35rem;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+}
+
+.selection-clear svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.selection-count {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.selection-actions .link {
+  white-space: nowrap;
+}
+
+.selection-edit {
+  font-weight: 600;
+}
+
+/* A dialog's main button, such as Save or Apply. */
+button.primary {
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}
+
+/* The Transactions tab's edit windows (EditDialog): a title over a tinted summary, sections
+   split by lines that scroll, and a footer always in view. */
+.dialog.edit-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+
+.edit-dialog-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--divider);
+}
+
+.edit-dialog-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.edit-dialog-body {
+  overflow: auto;
+  padding: 0 1.25rem;
+}
+
+.edit-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--divider);
+}
+
+.dialog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.dialog-section:last-child {
+  border-bottom: none;
+}
+
+.dialog-section p,
+.dialog-section .details {
+  margin: 0;
+}
+
+.dialog-section textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* A transaction's note under its summary: Add note, or one line with a remove icon. */
+.note-add {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: var(--font-small);
+}
+
+.note-add svg,
+.icon-button svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.note-field input {
+  flex: 1;
+  min-width: 0;
+  color: var(--note);
+}
+
+/* The selection window's note line when rows have notes: how many, Add note, remove. */
+.note-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  margin: 0.75rem 0;
-  padding: 0.6rem 0.75rem;
-  background: #fff;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
+  gap: 0.4rem 0.6rem;
+  font-size: var(--font-small);
+  color: var(--note);
 }
 
-.selection-actions .action-group {
-  display: inline-flex;
+.note-status > svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.note-status > span {
+  flex: 1;
+}
+
+.note-status.removing {
+  color: var(--danger);
+}
+
+.note-status.removing > span {
+  text-decoration: line-through;
+}
+
+/* A button that is only an icon, such as removing a note. */
+.icon-button {
+  display: flex;
+  padding: 0.4rem;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+}
+
+@media (hover: hover) {
+  .icon-button:hover {
+    color: var(--danger);
+    background: var(--danger-bg);
+  }
+}
+
+/* A transaction's amount, date and account, as the summary's net box. */
+.tx-summary {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  max-width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--tint);
+  border-radius: var(--radius-sm);
 }
 
-/* A select is as wide as its longest option; let it shrink so the bar never widens the page. */
-.selection-actions select {
+.tx-summary-amount {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+/* Category and sub-category side by side, sharing the width. */
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.field-pair select {
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
+}
+
+/* Categorize and Reset, under the manual category, set apart by a line. */
+.category-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed var(--border);
+}
+
+/* Categorize and Reset, each beside what it does. */
+.dialog-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dialog-action > button {
+  flex: none;
+  min-width: 6rem;
 }
 
 /* Transactions tab, admins: a click on a row selects it. */
@@ -760,13 +1026,15 @@ tr.selectable {
 
 @media (hover: hover) {
   tr.selectable:hover {
-    background: #f1f5fb;
+    background: var(--tint);
   }
 }
 
-/* Touch screens: a long press selects a row (useRowSelection), so it must not select text. */
+/* Touch screens: a long press selects a row (useRowSelection), so it must not select text; a
+   tap does nothing there, so it must not flash the phone's tap highlight either. */
 @media (pointer: coarse) {
   tr.selectable {
+    -webkit-tap-highlight-color: transparent;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -774,18 +1042,18 @@ tr.selectable {
 }
 
 tr.selectable:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 /* Selected wins over needs-category; the blue edge keeps it clear on yellow rows too. */
 tr.selected,
 tr.selected:hover {
-  background: #dbeafe;
+  background: var(--accent-soft);
 }
 
 tr.selected > td:first-child {
-  box-shadow: inset 3px 0 0 #2563eb;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .dialog-backdrop {
@@ -799,11 +1067,11 @@ tr.selected > td:first-child {
 }
 
 .dialog {
-  background: #fff;
-  border-radius: 8px;
+  background: var(--surface);
+  border-radius: var(--radius);
   padding: 1.25rem 1.5rem;
   max-width: 34rem;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  box-shadow: var(--shadow-pop);
 }
 
 /* A dialog with a table, such as Edit rules. */
@@ -879,7 +1147,7 @@ tr.selected > td:first-child {
 
 .version {
   font-size: 0.7rem;
-  color: #656d76;
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -1022,9 +1290,9 @@ tr.selected > td:first-child {
     align-items: center;
     margin-bottom: 0.5rem;
     padding: 0.6rem 0.75rem;
-    background: #fff;
-    border: 1px solid #e3e6ea;
-    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
   }
 
   /* A day's heading: plain text over its cards, not a card. */
@@ -1044,14 +1312,14 @@ tr.selected > td:first-child {
   }
 
   .tx-table tbody tr.needs-category {
-    background: #fff4d6;
+    background: var(--warn-bg);
   }
 
   /* A card is not a table row: its own edge marks it, not its first cell's. */
   .tx-table tbody tr.selected {
-    background: #dbeafe;
-    border-color: #2563eb;
-    box-shadow: inset 3px 0 0 #2563eb;
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .tx-table tbody tr.selected > td:first-child {
@@ -1103,7 +1371,7 @@ tr.selected > td:first-child {
 
   .tx-table .tx-toggle button {
     padding: 0.25rem;
-    color: #656d76;
+    color: var(--muted);
   }
 
   .tx-table .tx-more {

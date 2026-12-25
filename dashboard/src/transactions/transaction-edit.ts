@@ -17,6 +17,17 @@ export function showsOriginal(tx: HomeTransaction): boolean {
   return tx.originalCurrency !== tx.chargedCurrency || Math.abs(tx.originalAmount) !== Math.abs(tx.chargedAmount);
 }
 
+/**
+ * The charge type worth showing: none for a regular charge ("normal", nearly every row), the
+ * known "installments" in the screen's language, and any other value as the bank gave it.
+ */
+export function typeLabel(type: string, m: Messages['transactions'] = en.transactions): string | undefined {
+  if (type === '' || type === 'normal') {
+    return undefined;
+  }
+  return type === 'installments' ? m.installments : type;
+}
+
 /** The dialog's own fields: the note, and this transaction's category set by hand. */
 export interface TransactionForm {
   note: string;

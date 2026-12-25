@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountTone,
   activeMonthShortcut,
   previousMonthsRange,
   moneyParts,
@@ -123,6 +124,14 @@ describe('isValidRange', () => {
     expect(isValidRange({ from: '2026-12-01', to: '2026-12-01' })).toBe(true);
     expect(isValidRange({ from: '', to: '2026-12-01' })).toBe(false);
     expect(isValidRange({ from: '2026-12-02', to: '2026-12-01' })).toBe(false);
+  });
+});
+
+describe('amountTone', () => {
+  it('is out below zero, in above, none at zero', () => {
+    expect(amountTone(-12.5)).toBe('out');
+    expect(amountTone(3)).toBe('in');
+    expect(amountTone(0)).toBeUndefined();
   });
 });
 

@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import {
+  clickSelects,
+  withNotes,
+  notesToReplace,
+  selectionEdit,
+  selectedRows,
+  selectionEditLabel,
   dayHeading,
   groupByDay,
   describeReset,
@@ -25,6 +31,57 @@ function tx(id: string, description: string, classification?: Classification): H
 }
 const fromMap = (category: Classification['category']): Classification => ({ category, subCategory: null, byUser: false });
 const manual = (category: Classification['category']): Classification => ({ category, subCategory: null, byUser: true });
+
+describe('selectedRows', () => {
+  it('keeps the selected rows, in their order', () => {
+    const rows = [tx('a', 'A'), tx('b', 'B'), tx('c', 'C')];
+    expect(selectedRows(rows, new Set(['c', 'a', 'gone'])).map((row) => row.id)).toEqual(['a', 'c']);
+  });
+});
+
+describe('selectionEdit', () => {
+  it('sets what was filled in', () => {
+    expect(selectionEdit('health', '', '')).toEqual({ category: { category: 'health', subCategory: null } });
+    expect(selectionEdit('health', 'pharmacy', ' Trip ')).toEqual({ category: { category: 'health', subCategory: 'pharmacy' }, note: 'Trip' });
+    expect(selectionEdit(undefined, '', 'Trip')).toEqual({ note: 'Trip' });
+  });
+
+  it('is nothing to apply without a category or a note', () => {
+    expect(selectionEdit(undefined, '', '  ')).toBeUndefined();
+  });
+
+  it('removes the notes when asked, whatever was typed', () => {
+    expect(selectionEdit(undefined, '', 'Trip', true)).toEqual({ note: '' });
+  });
+});
+
+describe('withNotes', () => {
+  it('keeps the rows with a note', () => {
+    const rows = [{ ...tx('a', 'A'), note: 'Trip' }, { ...tx('b', 'B'), note: ' ' }, tx('c', 'C')];
+    expect(withNotes(rows).map((row) => row.id)).toEqual(['a']);
+  });
+});
+
+describe('notesToReplace', () => {
+  it('counts the rows whose other note would be replaced', () => {
+    const rows = [
+      { ...tx('a', 'A'), note: 'Trip' },
+      { ...tx('b', 'B'), note: 'Gift' },
+      { ...tx('c', 'C'), note: '' },
+      tx('d', 'D')
+    ];
+    expect(notesToReplace(rows, 'Trip')).toBe(1);
+    expect(notesToReplace(rows, 'New')).toBe(2);
+  });
+});
+
+describe('selectionEditLabel', () => {
+  it('names the running action, or Edit', () => {
+    expect(selectionEditLabel(undefined)).toBe('Edit');
+    expect(selectionEditLabel('saveTransaction')).toBe('Edit');
+    expect(selectionEditLabel('categorize')).toBe('Categorizing…');
+  });
+});
 
 describe('filterTransactions', () => {
   const rows = [tx('a', 'Wolt', fromMap('restaurants')), tx('b', 'PayPal', fromMap(null)), tx('c', 'New shop')];
@@ -131,6 +188,14 @@ describe('describeRun', () => {
     expect(describeRun({ model: null, categorized: 0, fromMap: 1, fromAi: 0, needCategory: 1, newNames: 0, failedNames: 0 })).toBe(
       '1 transaction categorized: 1 from the name map; 1 needs a category; 0 changed.'
     );
+  });
+});
+
+describe('clickSelects', () => {
+  it('selects on a click, but on a tap only in selection mode', () => {
+    expect(clickSelects('mouse', false)).toBe(true);
+    expect(clickSelects('touch', false)).toBe(false);
+    expect(clickSelects('touch', true)).toBe(true);
   });
 });
 
