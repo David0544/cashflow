@@ -18,8 +18,11 @@ button {
   cursor: pointer;
 }
 
-button:hover {
-  background: #eef0f3;
+/* Hover only with a mouse: a phone keeps the last tapped button "hovered" (it looked selected). */
+@media (hover: hover) {
+  button:hover {
+    background: #eef0f3;
+  }
 }
 
 .topbar {
@@ -53,8 +56,10 @@ button:hover {
   font-size: 0.9rem;
 }
 
-.avatar:hover {
-  background: #1a5fcc;
+@media (hover: hover) {
+  .avatar:hover {
+    background: #1a5fcc;
+  }
 }
 
 .menu {
@@ -229,8 +234,10 @@ button.badge.chip {
   font-size: 0.85rem;
 }
 
-button.badge.chip:hover {
-  border-color: #c4c9d0;
+@media (hover: hover) {
+  button.badge.chip:hover {
+    border-color: #c4c9d0;
+  }
 }
 
 /* A running release's mark. */
@@ -353,6 +360,32 @@ button.link {
 /* The Transactions tab's amount bounds: a number needs less room than text. */
 .amount-input {
   width: 6rem;
+}
+
+/* A phone card's arrow and its Edit: the table shows every column instead. */
+.tx-table .tx-toggle,
+.tx-table .tx-more {
+  display: none;
+}
+
+.chevron {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform 0.15s;
+}
+
+.expanded .chevron {
+  transform: rotate(180deg);
+}
+
+/* The Transactions tab's heading over each day's rows. */
+.tx-table .tx-day th {
+  padding-top: 1rem;
+  text-align: start;
+  font-weight: 600;
+  color: #1f2328;
+  background: #f6f7f9;
 }
 
 /* "Last … days": up to 4 digits (MAX_DAYS_BACK), plus the arrow of its 30/60/90 list; the
@@ -525,8 +558,10 @@ tr.selectable {
   cursor: pointer;
 }
 
-tr.selectable:hover {
-  background: #f1f5fb;
+@media (hover: hover) {
+  tr.selectable:hover {
+    background: #f1f5fb;
+  }
 }
 
 /* Touch screens: a long press selects a row (useRowSelection), so it must not select text. */
@@ -760,11 +795,11 @@ tr.selected > td:first-child {
 
   .tx-table tbody tr {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: 1fr auto auto;
     grid-template-areas:
-      'desc desc amount'
-      'date account account'
-      'category category by';
+      'desc amount toggle'
+      'category category category'
+      'account by more';
     column-gap: 0.5rem;
     row-gap: 0.25rem;
     align-items: center;
@@ -773,6 +808,22 @@ tr.selected > td:first-child {
     background: #fff;
     border: 1px solid #e3e6ea;
     border-radius: 8px;
+  }
+
+  /* A day's heading: plain text over its cards, not a card. */
+  .tx-table tbody tr.tx-day {
+    display: block;
+    margin: 0;
+    padding: 0.75rem 0.25rem 0.35rem;
+    background: none;
+    border: none;
+  }
+
+  .tx-table tbody tr.tx-day th {
+    display: block;
+    padding: 0;
+    background: none;
+    border: none;
   }
 
   .tx-table tbody tr.needs-category {
@@ -808,11 +859,6 @@ tr.selected > td:first-child {
     grid-area: amount;
   }
 
-  .tx-table .tx-date {
-    grid-area: date;
-    font-size: 0.85rem;
-  }
-
   .tx-table .tx-account {
     grid-area: account;
     font-size: 0.85rem;
@@ -829,6 +875,47 @@ tr.selected > td:first-child {
   .tx-table .tx-by {
     grid-area: by;
     justify-self: end;
+  }
+
+  /* A closed card is one line (description, amount, arrow); the arrow opens the rest:
+     the full description, memo, note, category, account, source and Edit. */
+  .tx-table .tx-toggle {
+    display: block;
+    grid-area: toggle;
+  }
+
+  .tx-table .tx-toggle button {
+    padding: 0.25rem;
+    color: #656d76;
+  }
+
+  .tx-table .tx-more {
+    grid-area: more;
+    justify-self: end;
+  }
+
+  .tx-table tbody tr:not(.expanded):not(.tx-day) {
+    row-gap: 0;
+    padding-block: 0.45rem;
+  }
+
+  .tx-table tr:not(.expanded) .tx-desc {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* The memo and note are elements in the description's cell; the description is its text. */
+  .tx-table tr:not(.expanded) .tx-desc > *,
+  .tx-table tr:not(.expanded) .tx-category,
+  .tx-table tr:not(.expanded) .tx-account,
+  .tx-table tr:not(.expanded) .tx-by {
+    display: none;
+  }
+
+  .tx-table tr.expanded .tx-more {
+    display: block;
   }
 
   /* The category pickers share a row of their own, Apply after them. */

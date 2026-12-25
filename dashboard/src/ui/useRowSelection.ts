@@ -20,7 +20,8 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
   const [anchor, setAnchor] = useState<string>();
   const [touchMode, setTouchMode] = useState(false);
   const press = useRef<{ timer: number; x: number; y: number } | undefined>(undefined);
-  // A long press is followed by a click on release, which must not undo it.
+  // A long press may be followed by a click on release, which must not undo it. Some phones
+  // send none, so each new press clears this: only the long press's own click is skipped.
   const skipClick = useRef(false);
   const selecting = touchMode && selected.size > 0;
 
@@ -60,6 +61,7 @@ export function useRowSelection(rowIds: readonly string[], selected: ReadonlySet
     // Keeps a Shift-click, or a double-click, from selecting the page's text.
     onMouseDown: (event: MouseEvent) => (event.shiftKey || event.detail > 1) && event.preventDefault(),
     onPointerDown: (event: PointerEvent) => {
+      skipClick.current = false;
       if (event.pointerType !== 'touch' || onControl(event)) {
         return;
       }

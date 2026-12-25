@@ -1,8 +1,10 @@
-import { useEffect, useState, type MouseEvent } from 'react';
-import { accountLabel, accountLabels, categoryLabel, formatAmount, formatDay, sortAccounts } from '../../home/home-view.js';
+import { Fragment, useEffect, useState, type MouseEvent } from 'react';
+import { accountLabel, accountLabels, categoryLabel, formatAmount, sortAccounts } from '../../home/home-view.js';
 import {
+  dayHeading,
   EMPTY_FILTERS,
   filterTransactions,
+  groupByDay,
   NEEDS_CATEGORY,
   needsCategory,
   NO_SUB_CATEGORY,
@@ -15,10 +17,11 @@ import {
 import { subCategoriesOf, subCategoryLabel } from '../../transactions/categories-view.js';
 import { ruleLines } from '../../transactions/rules-view.js';
 import { sourceLabel } from '../../transactions/transaction-edit.js';
-import { useT } from '../../i18n/LanguageProvider.js';
+import { useLanguage } from '../../i18n/LanguageProvider.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useTransactions } from '../../transactions/useTransactions.js';
 import { DateRangeFilter } from '../home/DateRangeFilter.js';
+import { useBackToClose } from '../useBackToClose.js';
 import { useRowSelection } from '../useRowSelection.js';
 import { TransactionNote } from '../TransactionNote.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
@@ -31,14 +34,16 @@ import { SelectionActions } from './SelectionActions.js';
  * admins and viewers. Admins select rows as in a file manager (useRowSelection: a click
  * selects one, Ctrl-click adds one, Shift-click a range; on a phone a long press starts
  * selection mode), only among the rows shown, and act on them in SelectionActions: set one category
- * manually, categorize them from the name map, or reset them. Each row's Edit (or a
- * double-click) opens TransactionDialog: its details, its note (shown under the memo), its
- * own category, and its name's rule.
+ * manually, categorize them from the name map, or reset them. Rows are grouped under a
+ * heading per day. A double-click on a row opens TransactionDialog: its details, its note
+ * (shown under the memo), its own category, and its name's rule. On a phone each row is a
+ * one-line card (description, amount); its arrow opens the memo, note, category, account,
+ * source and an Edit that opens the dialog.
  */
 export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const data = useTransactions(isAdmin);
   const { categories } = useCategoryList();
-  const t = useT();
+  const { t, language } = useLanguage();
   const m = t.transactions;
   const { range, setRange, all, transactions, accounts, selected, busy, error, message } = data;
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
@@ -47,8 +52,31 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
   const [resetAsk, setResetAsk] = useState<string>();
   const labelOf = accountLabels(accounts);
   const rows = filterTransactions(transactions ?? [], filters);
-  const rowIds = rows.map((tx) => tx.id);
+  const days = groupByDay(rows);
+  // In the order shown, so a Shift-click range runs down the screen.
+  const rowIds = days.flatMap((group) => group.rows.map((tx) => tx.id));
+  // Opens a transaction's dialog with it alone selected, once the name map is in and nothing runs.
+  const canOpen = data.nameMap !== undefined && data.busy === undefined;
+  const open = (id: string) => {
+    if (canOpen) {
+      data.setSelected(new Set([id]));
+      data.openTransaction(id);
+    }
+  };
   const { selecting, rowProps } = useRowSelection(rowIds, selected, data.setSelected);
+  // The phone's Back leaves selection mode, and closes the transaction's dialog, before the tab.
+  useBackToClose(selecting, () => data.setSelected(new Set()));
+  useBackToClose(data.openTx !== undefined, data.closeTransaction);
+  // The phone cards opened with their arrow: they show the memo, account, source and Edit.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      return next;
+    });
   // A filter or the date range hiding selected rows deselects them, so actions reach only what is shown.
   const shownKey = rowIds.join('\n');
   useEffect(() => {
@@ -178,80 +206,90 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
         <table className="table tx-table">
           <thead>
             <tr>
-              <th>{m.date}</th>
               <th>{m.description}</th>
               <th className="amount">{m.amount}</th>
               <th>{m.account}</th>
               <th>{m.category}</th>
               <th>{m.by}</th>
-              {isAdmin && <th />}
             </tr>
           </thead>
           <tbody>
-            {rows.map((tx) => {
-              const shown = tx.classification;
-              const source = sourceLabel(shown);
-              return (
-                <tr
-                  key={tx.id}
-                  className={[needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected'].filter(Boolean).join(' ') || undefined}
-                  {...(isAdmin
-                    ? {
-                        ...rowProps(tx.id),
-                        // Its two clicks leave the selection changed; the row ends selected, alone.
-                        onDoubleClick: (event: MouseEvent) => {
-                          if (!(event.target as HTMLElement).closest('select, button, a, input')) {
-                            data.setSelected(new Set([tx.id]));
-                            data.openTransaction(tx.id);
-                          }
-                        }
-                      }
-                    : {})}
-                >
-                  <td className="tx-date muted">{formatDay(tx.date)}</td>
-                  <td className="tx-desc" dir="auto">
-                    {tx.description}
-                    {tx.memo && <div className="muted small">{tx.memo}</div>}
-                    <TransactionNote note={tx.note} />
-                  </td>
-                  <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
-                  <td className="tx-account muted">{labelOf(tx.accountId)}</td>
-                  <td className="tx-category">
-                    {shown?.category ? (
-                      <>
-                        {categoryLabel(shown.category, categories)}
-                        {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
-                      </>
-                    ) : (
-                      <span className="muted">{shown ? m.needsCategory : '—'}</span>
-                    )}
-                  </td>
-                  <td className="tx-by">
-                    {source && (
-                      <span className="badge" title={m.sourceHints[source]}>
-                        {m.sources[source]}
-                      </span>
-                    )}
-                  </td>
-                  {isAdmin && (
-                    <td className="tx-edit">
-                      <button
-                        className="link small"
-                        disabled={!data.nameMap || data.busy !== undefined}
-                        title={m.editHint}
-                        // A click on the row changes the selection; this button only opens the dialog.
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          data.openTransaction(tx.id);
-                        }}
-                      >
-                        {m.edit}
-                      </button>
-                    </td>
-                  )}
+            {days.map(({ day, rows: dayRows }) => (
+              <Fragment key={day}>
+                <tr className="tx-day">
+                  <th colSpan={5} scope="colgroup">
+                    {dayHeading(day, language)}
+                  </th>
                 </tr>
-              );
-            })}
+                {dayRows.map((tx) => {
+                  const shown = tx.classification;
+                  const source = sourceLabel(shown);
+                  return (
+                    <tr
+                      key={tx.id}
+                      className={
+                        [needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected', expanded.has(tx.id) && 'expanded']
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
+                      {...(isAdmin
+                        ? {
+                            ...rowProps(tx.id),
+                            // Its two clicks leave the selection changed; the row ends selected, alone.
+                            onDoubleClick: (event: MouseEvent) => !(event.target as HTMLElement).closest('select, button, a, input') && open(tx.id)
+                          }
+                        : {})}
+                    >
+                      <td className="tx-desc" dir="auto">
+                        {tx.description}
+                        {tx.memo && <div className="muted small tx-memo">{tx.memo}</div>}
+                        <TransactionNote note={tx.note} />
+                      </td>
+                      <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
+                      <td className="tx-account muted">{labelOf(tx.accountId)}</td>
+                      <td className="tx-category">
+                        {shown?.category ? (
+                          <>
+                            {categoryLabel(shown.category, categories)}
+                            {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
+                          </>
+                        ) : (
+                          <span className="muted">{shown ? m.needsCategory : '—'}</span>
+                        )}
+                      </td>
+                      <td className="tx-by">
+                        {source && (
+                          <span className="badge" title={m.sourceHints[source]}>
+                            {m.sources[source]}
+                          </span>
+                        )}
+                      </td>
+                      <td className="tx-toggle">
+                        <button
+                          type="button"
+                          className="link"
+                          aria-expanded={expanded.has(tx.id)}
+                          aria-label={expanded.has(tx.id) ? m.hideDetails : m.showDetails}
+                          title={expanded.has(tx.id) ? m.hideDetails : m.showDetails}
+                          onClick={() => toggle(tx.id)}
+                        >
+                          <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="m6 9 6 6 6-6" />
+                          </svg>
+                        </button>
+                      </td>
+                      {isAdmin && (
+                        <td className="tx-more">
+                          <button type="button" className="link" disabled={!canOpen} onClick={() => open(tx.id)}>
+                            {m.edit}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       )}

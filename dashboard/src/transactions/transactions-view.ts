@@ -2,7 +2,8 @@
 // what "Categorize selected" asks. No Firebase or React imports; tested in Node.
 import { type Category } from '../../../functions/src/categorization/api.js';
 import { amountInRange, isByUser } from '../../../functions/src/categorization/names.js';
-import type { HomeTransaction } from '../home/home-view.js';
+import type { Language } from '../../../functions/src/preferences/api.js';
+import { toDayString, type HomeTransaction } from '../home/home-view.js';
 import { en, type Messages } from '../i18n/en.js';
 import { NO_SUB_CATEGORY } from './categories-view.js';
 
@@ -198,4 +199,31 @@ export function describeRun(
     parts.push(m.runFailed(result.failedNames));
   }
   return `${parts.join('; ')}.`;
+}
+
+/**
+ * The rows in groups of one day each (the local day of `date`), in the order of each
+ * day's first row; a day's rows keep their order. The Transactions tab shows a heading per day.
+ */
+export function groupByDay<T extends { date: string }>(rows: readonly T[]): { day: string; rows: T[] }[] {
+  const days = new Map<string, T[]>();
+  for (const row of rows) {
+    const day = toDayString(new Date(row.date));
+    days.set(day, [...(days.get(day) ?? []), row]);
+  }
+  return [...days].map(([day, dayRows]) => ({ day, rows: dayRows }));
+}
+
+/**
+ * A day's heading (YYYY-MM-DD), e.g. "Thursday 24 December" or "יום חמישי, 24 בדצמבר", with
+ * the year only when it is not the current one.
+ */
+export function dayHeading(day: string, language: Language, now = new Date()): string {
+  const date = new Date(`${day}T00:00:00`);
+  return date.toLocaleDateString(language === 'he' ? 'he-IL' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' })
+  });
 }

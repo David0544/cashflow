@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Classification } from '../../../functions/src/categorization/api.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import {
+  dayHeading,
+  groupByDay,
   describeReset,
   describeRun,
   describeSetCategory,
@@ -220,5 +222,32 @@ describe('resetQuestion', () => {
 describe('describeReset', () => {
   it('names how many were reset', () => {
     expect(describeReset(3)).toBe('3 transactions reset to not categorized.');
+  });
+});
+
+describe('groupByDay', () => {
+  // Local noon, so the day is the same in every time zone the tests run in.
+  const at = (day: string, id: string) => ({ id, date: new Date(`${day}T12:00:00`).toISOString() });
+
+  it("puts each day's rows under it, in the order the days first appear", () => {
+    const rows = [at('2026-12-24', 'a'), at('2026-12-24', 'b'), at('2026-12-23', 'c'), at('2026-12-24', 'd')];
+    expect(groupByDay(rows)).toEqual([
+      { day: '2026-12-24', rows: [rows[0], rows[1], rows[3]] },
+      { day: '2026-12-23', rows: [rows[2]] }
+    ]);
+    expect(groupByDay([])).toEqual([]);
+  });
+});
+
+describe('dayHeading', () => {
+  const now = new Date('2026-12-25T10:00:00');
+
+  it('names the weekday and the month, in the language', () => {
+    expect(dayHeading('2026-12-24', 'en', now)).toBe('Thursday 24 December');
+    expect(dayHeading('2026-12-24', 'he', now)).toContain('חמישי');
+  });
+
+  it('adds the year only for another year', () => {
+    expect(dayHeading('2025-12-24', 'en', now)).toBe('Wednesday, 24 December 2025');
   });
 });
