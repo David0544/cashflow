@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canEdit, describeSignInError, roleFromClaims, toSession } from './session.js';
+import { canEdit, roleFromClaims, signInProblem, toSession } from './session.js';
 
 describe('roleFromClaims', () => {
   it('accepts the known roles', () => {
@@ -43,24 +43,24 @@ describe('canEdit', () => {
   });
 });
 
-describe('describeSignInError', () => {
+describe('signInProblem', () => {
   it('stays silent when the user closes the popup', () => {
-    expect(describeSignInError({ code: 'auth/popup-closed-by-user' })).toBeUndefined();
+    expect(signInProblem({ code: 'auth/popup-closed-by-user' })).toBeUndefined();
   });
 
   it('explains a disabled account', () => {
-    expect(describeSignInError({ code: 'auth/user-disabled' })).toBe('This account is disabled. Ask the admin to enable it.');
+    expect(signInProblem({ code: 'auth/user-disabled' })).toBe('userDisabled');
   });
 
   it('explains a refusal by the blocking functions', () => {
-    const message = describeSignInError({
+    const problem = signInProblem({
       code: 'auth/internal-error',
       message: 'Firebase: HTTP Cloud Function returned an error: {"error":{"message":"BLOCKING_FUNCTION_ERROR_RESPONSE"}}'
     });
-    expect(message).toBe('This Google account is not authorized to use Cashflow.');
+    expect(problem).toBe('notAuthorized');
   });
 
   it('gives a generic message otherwise', () => {
-    expect(describeSignInError({ code: 'auth/unknown' })).toBe('Sign-in failed. Please try again.');
+    expect(signInProblem({ code: 'auth/unknown' })).toBe('failed');
   });
 });

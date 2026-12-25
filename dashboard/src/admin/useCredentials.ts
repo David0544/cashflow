@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { CredentialSummary } from '../../../functions/src/credentials/api.js';
 import * as service from './credentials-service.js';
 import { describeCallError } from './users-view.js';
+import { useT } from '../i18n/LanguageProvider.js';
 
 /**
  * Account credential list and actions for the Settings tab, built like useUsers: every action
@@ -9,6 +10,7 @@ import { describeCallError } from './users-view.js';
  * nothing, so it skips the reload and resolves to the login, or undefined on failure.
  */
 export function useCredentials() {
+  const errors = useT().errors;
   const [accounts, setAccounts] = useState<CredentialSummary[]>();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -21,7 +23,7 @@ export function useCredentials() {
       setAccounts(await service.fetchCredentials());
       return true;
     } catch (caught) {
-      setError(describeCallError(caught));
+      setError(describeCallError(caught, errors));
       return false;
     } finally {
       setPending(false);
@@ -47,7 +49,7 @@ export function useCredentials() {
       try {
         return await service.revealCredential({ id });
       } catch (caught) {
-        setError(describeCallError(caught));
+        setError(describeCallError(caught, errors));
         return undefined;
       }
     }

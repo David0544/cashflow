@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Role, UserSummary } from '../../../functions/src/users/api.js';
 import * as service from './users-service.js';
 import { describeCallError } from './users-view.js';
+import { useT } from '../i18n/LanguageProvider.js';
 
 /**
  * User list and actions for the Settings tab. Every action reloads the list afterwards, so
  * the table always shows what Firebase Auth holds. Actions resolve to true on success.
  */
 export function useUsers() {
+  const errors = useT().errors;
   const [users, setUsers] = useState<UserSummary[]>();
   const [error, setError] = useState<string>();
   // True while a request to the functions runs; the screens disable their controls meanwhile.
@@ -23,7 +25,7 @@ export function useUsers() {
       setUsers(await service.fetchUsers());
       return true;
     } catch (caught) {
-      setError(describeCallError(caught));
+      setError(describeCallError(caught, errors));
       return false;
     } finally {
       setPending(false);

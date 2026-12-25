@@ -39,9 +39,12 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
       label shows; Hebrew name fields in the category and sub-category dialogs.
       `CategoriesProvider` hands out `categories` with names in the user's language
       (`localizedCategories`); `doc` stays as stored, for the edit dialogs.
-- [ ] Translate screens, one at a time (each a separate commit). Still English: sign-in
-      error messages (`auth/session.ts` `describeSignInError`) and the shared listener and
-      call errors (`admin/users-view.ts` `describeListenError`, `describeCallError`).
+- [x] Translate screens, one at a time (each a separate commit).
+  - [x] Shared errors: `describeCallError` and `describeListenError` (`admin/users-view.ts`)
+        take `t.errors`; a live read names what it follows by key (`ListenTarget`). Sign-in
+        happens before the language is known, so `signInProblem` (`auth/session.ts`) returns
+        a code that `SignInScreen` translates. Still English: the messages the functions
+        raise on purpose (e.g. "already in the list"), passed through as they come.
   - [x] Shell, sign-in, no-access, tabs
   - [x] Home (`categoryLabel` takes the "not categorized" text; its English default
         keeps untranslated screens working)

@@ -31,7 +31,31 @@ export const he: Messages = {
     notInList: (value) => `${value} (לא ברשימה)`
   },
   signIn: {
-    signInWithGoogle: 'כניסה עם Google'
+    signInWithGoogle: 'כניסה עם Google',
+    problems: {
+      popupBlocked: 'הדפדפן חסם את חלון הכניסה. אפשרו חלונות קופצים לאתר הזה ונסו שוב.',
+      userDisabled: 'החשבון הזה מושבת. בקשו מהמנהל להפעיל אותו.',
+      network: 'שגיאת רשת. בדקו את החיבור ונסו שוב.',
+      notAuthorized: 'לחשבון Google הזה אין הרשאה להשתמש ב-Cashflow.',
+      failed: 'הכניסה נכשלה. נסו שוב.'
+    }
+  },
+  errors: {
+    sessionEnded: 'תוקף ההתחברות פג. היכנסו שוב.',
+    tooLong: 'זה לקח יותר מדי זמן ונעצר. בדקו בלשונית מערכת ונסו שוב.',
+    somethingWrong: 'משהו השתבש. נסו שוב.',
+    couldNotFollow: (what, code) => `לא ניתן לטעון את ${what}${code ? ` (${code})` : ''}. טענו מחדש את הדף.`,
+    targets: {
+      accounts: 'החשבונות',
+      categories: 'הקטגוריות',
+      nameMap: 'מפת השמות',
+      pending: 'התנועות הממתינות',
+      scrapeProgress: 'התקדמות משיכת התנועות',
+      systemHistory: 'היסטוריית המערכת',
+      systemStatus: 'מצב המערכת',
+      transactions: 'התנועות',
+      upcoming: 'החיובים הצפויים'
+    }
   },
   noAccess: {
     title: 'אין גישה',

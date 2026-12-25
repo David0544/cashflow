@@ -1,7 +1,7 @@
 // The only module that talks to Firebase Auth; UI code goes through it.
 import { GoogleAuthProvider, onIdTokenChanged, signInWithPopup, signOut as firebaseSignOut } from 'firebase/auth';
 import { auth } from '../firebase/app.js';
-import { describeSignInError, toSession, type Session } from './session.js';
+import { signInProblem, toSession, type Session, type SignInProblem } from './session.js';
 
 /**
  * Calls onChange with the current session now and on every change: sign-in, sign-out and
@@ -15,13 +15,13 @@ export function watchSession(onChange: (session: Session) => void): () => void {
   });
 }
 
-/** Resolves to an error message to show, or undefined on success or a closed popup. */
-export async function signInWithGoogle(): Promise<string | undefined> {
+/** Resolves to why it failed, or undefined on success or a closed popup. */
+export async function signInWithGoogle(): Promise<SignInProblem | undefined> {
   try {
     await signInWithPopup(auth, new GoogleAuthProvider());
     return undefined;
   } catch (error) {
-    return describeSignInError(error as { code?: string; message?: string });
+    return signInProblem(error as { code?: string; message?: string });
   }
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PAGE_SIZE, type SystemEvent, type SystemStatus } from '../../../functions/src/system/api.js';
 import { watchSystemEvents, watchSystemStatus } from './system-service.js';
 import { describeListenError } from './users-view.js';
+import { useT } from '../i18n/LanguageProvider.js';
 
 /**
  * History and status line for the System tab, live: new builds, starts and scrapes appear
@@ -9,6 +10,7 @@ import { describeListenError } from './users-view.js';
  * the history too, for each account's last scrape.
  */
 export function useSystemEvents() {
+  const errors = useT().errors;
   const [pages, setPages] = useState(1);
   const [events, setEvents] = useState<SystemEvent[]>();
   const [status, setStatus] = useState<SystemStatus>();
@@ -29,7 +31,7 @@ export function useSystemEvents() {
         },
         (failure) => {
           console.error('System history listener failed:', failure);
-          setError(describeListenError('the system history', failure));
+          setError(describeListenError('systemHistory', failure, errors));
           setPending(false);
         }
       ),
@@ -40,7 +42,7 @@ export function useSystemEvents() {
     () =>
       watchSystemStatus(setStatus, (failure) => {
         console.error('System status listener failed:', failure);
-        setError(describeListenError('the system status', failure));
+        setError(describeListenError('systemStatus', failure, errors));
       }),
     []
   );

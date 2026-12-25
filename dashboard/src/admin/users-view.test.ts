@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UserSummary } from '../../../functions/src/users/api.js';
 import { canManage, describeCallError, describeListenError } from './users-view.js';
+import { he } from '../i18n/he.js';
 
 describe('canManage', () => {
   const user = { uid: 'u2' } as UserSummary;
@@ -40,9 +41,16 @@ describe('describeCallError', () => {
 
 describe('describeListenError', () => {
   it('names what stopped and the code when there is one', () => {
-    expect(describeListenError('the system history', { code: 'permission-denied' })).toBe(
+    expect(describeListenError('systemHistory', { code: 'permission-denied' })).toBe(
       'Could not follow the system history (permission-denied). Reload the page.'
     );
-    expect(describeListenError('scrape progress', new Error('x'))).toBe('Could not follow scrape progress. Reload the page.');
+    expect(describeListenError('scrapeProgress', new Error('x'))).toBe('Could not follow scrape progress. Reload the page.');
+  });
+
+  it('speaks Hebrew with the Hebrew messages', () => {
+    expect(describeListenError('transactions', { code: 'permission-denied' }, he.errors)).toBe(
+      'לא ניתן לטעון את התנועות (permission-denied). טענו מחדש את הדף.'
+    );
+    expect(describeCallError({ code: 'functions/internal' }, he.errors)).toBe('משהו השתבש. נסו שוב.');
   });
 });

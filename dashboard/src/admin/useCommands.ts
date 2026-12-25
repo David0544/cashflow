@@ -13,6 +13,7 @@ const CLOCK_TICK_MS = 30_000;
  * a message to show, or undefined when it went through (progress then shows from the live list).
  */
 export function useCommands() {
+  const errors = useT().errors;
   const m = useT().settings;
   const [commands, setCommands] = useState<Command[]>();
   const [error, setError] = useState<string>();
@@ -26,7 +27,7 @@ export function useCommands() {
       },
       (failure) => {
         console.error('Scrape progress listener failed:', failure);
-        setError(describeListenError('scrape progress', failure));
+        setError(describeListenError('scrapeProgress', failure, errors));
       }
     );
   }, []);
@@ -40,7 +41,7 @@ export function useCommands() {
     try {
       return describeRequestOutcome(await requestScrape(scrape), m);
     } catch (caught) {
-      return describeCallError(caught);
+      return describeCallError(caught, errors);
     }
   }
 
@@ -48,7 +49,7 @@ export function useCommands() {
     try {
       return describeTrustRequestOutcome(await requestTrust({ accountId }), m);
     } catch (caught) {
-      return describeCallError(caught);
+      return describeCallError(caught, errors);
     }
   }
 
@@ -57,7 +58,7 @@ export function useCommands() {
       await submitTrustCode({ commandId, code });
       return undefined;
     } catch (caught) {
-      return describeCallError(caught);
+      return describeCallError(caught, errors);
     }
   }
 

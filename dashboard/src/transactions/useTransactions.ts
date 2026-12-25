@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Category } from '../../../functions/src/categorization/api.js';
 import { currentClassification } from '../../../functions/src/categorization/names.js';
-import { describeCallError, describeListenError } from '../admin/users-view.js';
+import { describeCallError, describeListenError, type ListenTarget } from '../admin/users-view.js';
 import { watchAccounts, watchAllTransactions } from '../home/home-service.js';
 import { categoryLabel, isValidRange, monthRange, rangeBounds, type DateRange, type HomeAccount, type HomeTransaction } from '../home/home-view.js';
 import { useT } from '../i18n/LanguageProvider.js';
@@ -24,6 +24,7 @@ export type SelectionAction = 'setCategory' | 'reset' | 'categorize' | 'saveTran
  * and the admin's actions. All live: a change arrives through the listeners.
  */
 export function useTransactions(isAdmin: boolean) {
+  const errors = useT().errors;
   const { categories } = useCategoryList();
   const m = useT().transactions;
   const [range, setRange] = useState<DateRange>(() => monthRange(new Date()));
@@ -39,15 +40,15 @@ export function useTransactions(isAdmin: boolean) {
   const [openTxId, setOpenTxId] = useState<string>();
 
   useEffect(() => {
-    const failed = (what: string) => (failure: Error) => {
+    const failed = (what: ListenTarget) => (failure: Error) => {
       console.error(`${what} listener failed:`, failure);
-      setError(describeListenError(what, failure));
+      setError(describeListenError(what, failure, errors));
     };
     // Categories from earlier designs read as none, so they count as not categorized (ADR-013).
     const onTransactions = (rows: HomeTransaction[]) => setAll(rows.map((tx) => ({ ...tx, classification: currentClassification(tx.classification) })));
-    const stops = [watchAllTransactions(onTransactions, failed('the transactions')), watchAccounts(setAccounts, failed('the accounts'))];
+    const stops = [watchAllTransactions(onTransactions, failed('transactions')), watchAccounts(setAccounts, failed('accounts'))];
     if (isAdmin) {
-      stops.push(service.watchNameMap(setNameMap, failed('the name map')));
+      stops.push(service.watchNameMap(setNameMap, failed('nameMap')));
     }
     return () => stops.forEach((stop) => stop());
   }, [isAdmin]);
@@ -62,7 +63,7 @@ export function useTransactions(isAdmin: boolean) {
     try {
       setMessage(await run(ids));
     } catch (caught) {
-      setError(caught instanceof PartialSaveError ? caught.message : describeCallError(caught));
+      setError(caught instanceof PartialSaveError ? caught.message : describeCallError(caught, errors));
     } finally {
       setBusy(undefined);
     }
@@ -125,7 +126,7 @@ export function useTransactions(isAdmin: boolean) {
           try {
             saved.push(await step.run());
           } catch (caught) {
-            throw new PartialSaveError(describePartialSave(saved, step.part, describeCallError(caught), m));
+            throw new PartialSaveError(describePartialSave(saved, step.part, describeCallError(caught, errors), m));
           }
         }
         return describeSaved(saved, m);

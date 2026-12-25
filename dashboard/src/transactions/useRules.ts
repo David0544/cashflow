@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { currentClassification } from '../../../functions/src/categorization/names.js';
-import { describeCallError, describeListenError } from '../admin/users-view.js';
+import { describeCallError, describeListenError, type ListenTarget } from '../admin/users-view.js';
 import { watchAllTransactions } from '../home/home-service.js';
 import type { HomeTransaction } from '../home/home-view.js';
 import { useT } from '../i18n/LanguageProvider.js';
@@ -12,6 +12,7 @@ import * as service from './transactions-service.js';
  * each name's counts), both live, and saving one name's edit.
  */
 export function useRules() {
+  const errors = useT().errors;
   const m = useT().rules;
   const [names, setNames] = useState<NameMap>();
   const [all, setAll] = useState<HomeTransaction[]>();
@@ -20,13 +21,13 @@ export function useRules() {
   const [message, setMessage] = useState<string>();
 
   useEffect(() => {
-    const failed = (what: string) => (failure: Error) => {
+    const failed = (what: ListenTarget) => (failure: Error) => {
       console.error(`${what} listener failed:`, failure);
-      setError(describeListenError(what, failure));
+      setError(describeListenError(what, failure, errors));
     };
     // As in the Transactions tab, categories from earlier designs read as none.
     const onTransactions = (rows: HomeTransaction[]) => setAll(rows.map((tx) => ({ ...tx, classification: currentClassification(tx.classification) })));
-    const stops = [service.watchNameMap(setNames, failed('the name map')), watchAllTransactions(onTransactions, failed('the transactions'))];
+    const stops = [service.watchNameMap(setNames, failed('nameMap')), watchAllTransactions(onTransactions, failed('transactions'))];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -38,7 +39,7 @@ export function useRules() {
       // No transaction selection here: edits reach future names or all history only.
       setMessage(describeEditRules(await service.editRules({ edits, transactionIds: [] }), m));
     } catch (caught) {
-      setError(describeCallError(caught));
+      setError(describeCallError(caught, errors));
     } finally {
       setSaving(false);
     }

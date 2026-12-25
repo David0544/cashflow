@@ -13,7 +13,34 @@ export const en = {
     notInList: (value: string) => `${value} (not in list)`
   },
   signIn: {
-    signInWithGoogle: 'Sign in with Google'
+    signInWithGoogle: 'Sign in with Google',
+    /** Each SignInProblem (auth/session.ts). */
+    problems: {
+      popupBlocked: 'The browser blocked the sign-in window. Allow popups for this site and try again.',
+      userDisabled: 'This account is disabled. Ask the admin to enable it.',
+      network: 'Network error. Check the connection and try again.',
+      notAuthorized: 'This Google account is not authorized to use Cashflow.',
+      failed: 'Sign-in failed. Please try again.'
+    }
+  },
+  /** Failed calls and live reads, on every tab (admin/users-view.ts). */
+  errors: {
+    sessionEnded: 'Your session has ended. Sign in again.',
+    tooLong: 'It took too long and was stopped. See the System tab, then try again.',
+    somethingWrong: 'Something went wrong. Please try again.',
+    couldNotFollow: (what: string, code: string | undefined) => `Could not follow ${what}${code ? ` (${code})` : ''}. Reload the page.`,
+    /** What a live read follows (ListenTarget). */
+    targets: {
+      accounts: 'the accounts',
+      categories: 'the categories',
+      nameMap: 'the name map',
+      pending: 'the pending transactions',
+      scrapeProgress: 'scrape progress',
+      systemHistory: 'the system history',
+      systemStatus: 'the system status',
+      transactions: 'the transactions',
+      upcoming: 'the upcoming charges'
+    }
   },
   noAccess: {
     title: 'No access',

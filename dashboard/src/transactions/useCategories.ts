@@ -11,6 +11,7 @@ import * as service from './transactions-service.js';
  * way. `edit` moves or removes a sub-category.
  */
 export function useCategories() {
+  const errors = useT().errors;
   const { language } = useLanguage();
   const m = useT().categorization;
   const [doc, setDoc] = useState<CategoriesDoc>();
@@ -28,7 +29,7 @@ export function useCategories() {
         },
         (failure) => {
           console.error('Categories listener failed:', failure);
-          setError(describeListenError('the categories', failure));
+          setError(describeListenError('categories', failure, errors));
         }
       ),
     []
@@ -42,7 +43,7 @@ export function useCategories() {
     try {
       setMessage(await call());
     } catch (caught) {
-      setError(describeCallError(caught));
+      setError(describeCallError(caught, errors));
     } finally {
       setBusy(false);
     }

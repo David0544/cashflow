@@ -48,25 +48,29 @@ export function canEdit(user: SignedInUser): boolean {
   return user.role === 'admin';
 }
 
+/** Why a sign-in failed; the sign-in screen shows it in the language (`signIn.problems`). */
+export type SignInProblem = 'popupBlocked' | 'userDisabled' | 'network' | 'notAuthorized' | 'failed';
+
 /**
- * Message to show after a failed sign-in, or undefined when there is nothing to show
- * (the user closed the popup). A refusal by the sign-up blocking function arrives as a
- * generic internal error whose message mentions the blocking function.
+ * Why a sign-in failed, or undefined when there is nothing to show (the user closed the
+ * popup). A code, not text: sign-in happens before the user's language is known. A refusal
+ * by the sign-up blocking function arrives as a generic internal error whose message
+ * mentions the blocking function.
  */
-export function describeSignInError(error: { code?: string; message?: string }): string | undefined {
+export function signInProblem(error: { code?: string; message?: string }): SignInProblem | undefined {
   switch (error.code) {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return undefined;
     case 'auth/popup-blocked':
-      return 'The browser blocked the sign-in window. Allow popups for this site and try again.';
+      return 'popupBlocked';
     case 'auth/user-disabled':
-      return 'This account is disabled. Ask the admin to enable it.';
+      return 'userDisabled';
     case 'auth/network-request-failed':
-      return 'Network error. Check the connection and try again.';
+      return 'network';
   }
   if (error.message?.includes('BLOCKING_FUNCTION') || error.message?.includes('not authorized')) {
-    return 'This Google account is not authorized to use Cashflow.';
+    return 'notAuthorized';
   }
-  return 'Sign-in failed. Please try again.';
+  return 'failed';
 }

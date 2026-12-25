@@ -1,7 +1,8 @@
+import type { SignInProblem } from '../auth/session.js';
 import { useT } from '../i18n/LanguageProvider.js';
 
 interface Props {
-  error?: string;
+  error?: SignInProblem;
   onSignIn: () => void;
 }
 
@@ -12,7 +13,7 @@ export function SignInScreen({ error, onSignIn }: Props) {
     <main className="centered">
       <h1>Cashflow</h1>
       <button onClick={onSignIn}>{t.signIn.signInWithGoogle}</button>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error">{t.signIn.problems[error]}</p>}
     </main>
   );
 }
