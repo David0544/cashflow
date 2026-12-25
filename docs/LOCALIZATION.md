@@ -60,8 +60,8 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
         progress; bank login field names are translated by their English name,
         `settings.fieldLabel`; bank names stay as the functions spell them)
 - [x] Docs: DATA_MODEL (`labelHe`, `user_settings`), ADR-023
-- [ ] Docs: ARCHITECTURE (i18n) once the screens are done
-- [ ] Deploy: functions + rules + hosting (backend changed)
+- [x] Docs: ARCHITECTURE (i18n, user menu, `setLanguage`, `user_settings` read rule)
+- [x] Deploy: pushed (functions and rules with 9b6bd30, the screens with b2d8018)
 
 ## How to translate a screen
 
