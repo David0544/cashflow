@@ -288,6 +288,12 @@ section {
   margin-inline-start: 0.75rem;
 }
 
+/* Left-to-right text (a date and time) kept whole inside right-to-left text. */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 .warning {
   color: #9a6700;
   background: #fff4d6;
@@ -652,7 +658,8 @@ tr.selected > td:first-child {
     gap: 0;
   }
 
-  .tab {
+  /* Only the main tabs: the System tab's filter buttons are .tab too. */
+  .tabs .tab {
     flex: 1 1 0;
     min-width: 0;
     flex-direction: column;

@@ -445,6 +445,8 @@ export const en = {
     log: 'log',
     loadOlder: 'Load older',
     // A history line's parts.
+    /** A duration like "9m 43s", kept in its order in right-to-left text. */
+    duration: (text: string) => text,
     runningFor: (elapsed: string) => `Running… ${elapsed}`,
     queuedFor: (elapsed: string) => `Queued… ${elapsed}`,
     releaseStale: (status: string, minutes: number) => `Still ${status} after ${minutes} minutes; no result received, see the log`,

@@ -12,6 +12,7 @@ import {
 } from '../../admin/system-view.js';
 import { useSystemEvents } from '../../admin/useSystemEvents.js';
 import { formatDateTime } from '../../format.js';
+import { DateTime } from '../DateTime.js';
 import { useT } from '../../i18n/LanguageProvider.js';
 
 /**
@@ -83,7 +84,9 @@ export function SystemScreen() {
                 const badge = STATE_BADGES[state];
                 return (
                   <tr key={event.id}>
-                    <td>{formatDateTime(event.atIso)}</td>
+                    <td>
+                      <DateTime iso={event.atIso} />
+                    </td>
                     <td>
                       <span className={`badge ${badge.className}`}>
                         {m.kinds[event.kind]}{' '}

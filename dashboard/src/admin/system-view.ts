@@ -147,14 +147,14 @@ function describeCategorize(ok: boolean, details: CategorizeEventDetails, t: Mes
   const { considered, failedNames, error, durationMs } = details;
   if (!ok && failedNames === 0) {
     // No name failed, so the run itself did.
-    return `${m.failed(error ?? m.unknownError)} · ${formatDuration(durationMs)}`;
+    return `${m.failed(error ?? m.unknownError)} · ${m.duration(formatDuration(durationMs))}`;
   }
   const [sources, ...rest] = runParts(details, t.transactions);
   const parts = [m.checked(considered, sources!), ...rest];
   if (failedNames > 0) {
     parts.push(m.namesFailed(failedNames, error ?? undefined));
   }
-  parts.push(formatDuration(durationMs));
+  parts.push(m.duration(formatDuration(durationMs)));
   return parts.join(' · ');
 }
 
@@ -166,7 +166,7 @@ function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, e
   if (!steps) {
     // Recorded before steps were kept (and before the pipeline deployed).
     const outcome = ok ? m.oldPassed : m.oldFailed(status, failedStep ?? undefined);
-    return `${outcome} · ${formatDuration(durationMs)}`;
+    return `${outcome} · ${m.duration(formatDuration(durationMs))}`;
   }
   const parts = steps.flatMap(({ id, status: stepStatus }) => {
     const [passed, failed] = m.steps[id] ?? [m.stepPassed(id), m.stepFailed(id)];
@@ -183,7 +183,7 @@ function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, e
   if (error) {
     parts.push(error);
   }
-  parts.push(formatDuration(durationMs));
+  parts.push(m.duration(formatDuration(durationMs)));
   const text = parts.join(' · ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -215,7 +215,7 @@ function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEven
   }
   const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
   const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
-  return [m.accounts(accounts), m.upserted(upserted), ...scrapedFrom(results, m), ...upToDate, formatDuration(durationMs)].join(' · ');
+  return [m.accounts(accounts), m.upserted(upserted), ...scrapedFrom(results, m), ...upToDate, m.duration(formatDuration(durationMs))].join(' · ');
 }
 
 /**

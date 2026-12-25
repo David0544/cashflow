@@ -1,6 +1,6 @@
 import { ROLES, type Role, type UserSummary } from '../../../../functions/src/users/api.js';
 import { canManage } from '../../admin/users-view.js';
-import { formatDateTime } from '../../format.js';
+import { DateTime } from '../DateTime.js';
 import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
@@ -45,7 +45,9 @@ export function UserRow({ user, currentUid, pending, onRoleChange, onDisabledCha
       <td>
         <span className={`badge ${user.status}`}>{m.statuses[user.status]}</span>
       </td>
-      <td>{formatDateTime(user.lastSignInAtIso)}</td>
+      <td>
+        <DateTime iso={user.lastSignInAtIso} />
+      </td>
       <td className="actions">
         {manageable && (
           <>

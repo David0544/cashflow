@@ -241,7 +241,7 @@ describe('describeEvent', () => {
 
   it('speaks Hebrew with the Hebrew messages', () => {
     expect(describeEvent(scrape, now, [], he)).toBe(
-      '3 חשבונות · 27 תנועות חדשות או מעודכנות · החל מ-11/12/2026 · 2m 14s'
+      '3 חשבונות · 27 תנועות חדשות או מעודכנות · החל מ-\u206611/12/2026\u2069 · \u20662m 14s\u2069'
     );
     expect(describeEvent(start, now, [], he)).toBe('הופעל');
     expect(scrapeWarning(null, now, he.system)).toBe('עדיין לא נרשמה משיכת תנועות מוצלחת.');

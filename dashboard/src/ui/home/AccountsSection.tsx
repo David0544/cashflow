@@ -1,4 +1,4 @@
-import { formatDateTime } from '../../format.js';
+import { DateTime } from '../DateTime.js';
 import {
   accountLabel,
   formatAmount,
@@ -62,7 +62,7 @@ export function AccountsSection({ accounts, charges }: Props) {
                       <td className="amount">{account.balance === null ? '—' : formatAmount(account.balance, account.currency)}</td>
                     )}
                     <td>
-                      {formatDateTime(account.lastUpdatedIso)}
+                      <DateTime iso={account.lastUpdatedIso} />
                       {isStale(account.lastUpdatedIso, now) && <span className="badge invited">{t.home.stale}</span>}
                     </td>
                   </tr>

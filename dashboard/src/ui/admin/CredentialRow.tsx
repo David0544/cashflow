@@ -9,7 +9,7 @@ import {
   type LastScrape
 } from '../../admin/credentials-view.js';
 import { describeProgress, needsDeviceTrust } from '../../admin/commands-view.js';
-import { formatDateTime } from '../../format.js';
+import { DateTime } from '../DateTime.js';
 import { LoginFieldInputs } from './LoginFieldInputs.js';
 import { TrustDevice } from './TrustDevice.js';
 import { useT } from '../../i18n/LanguageProvider.js';
@@ -94,10 +94,10 @@ export function CredentialRow(props: Props) {
           {lastScrape === undefined ? (
             <span className="muted">{m.notYet}</span>
           ) : lastScrape.result.status === 'ok' ? (
-            <span className="badge active">✓ {formatDateTime(lastScrape.atIso)}</span>
+            <span className="badge active">✓ <DateTime iso={lastScrape.atIso} /></span>
           ) : (
             <span className="badge disabled" title={lastScrape.result.message}>
-              ✗ {formatDateTime(lastScrape.atIso)}
+              ✗ <DateTime iso={lastScrape.atIso} />
             </span>
           )}
           {activeCommand && <div className="muted">{describeProgress(activeCommand, now, m)}</div>}
