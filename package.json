@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json && tsc -p functions/tsconfig.json",
+    "preview:deploy": "firebase hosting:channel:deploy preview --expires 30d",
     "typecheck": "tsc -p shared/tsconfig.json && tsc -p scraper-service/tsconfig.json --noEmit && tsc -p functions/tsconfig.json --noEmit && tsc -p dashboard/tsconfig.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
