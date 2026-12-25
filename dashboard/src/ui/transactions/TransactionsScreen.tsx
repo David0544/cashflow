@@ -25,6 +25,7 @@ import { useBackToClose } from '../useBackToClose.js';
 import { useRowSelection } from '../useRowSelection.js';
 import { TransactionNote } from '../TransactionNote.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
+import { TotalsLine } from './TotalsLine.js';
 import { TransactionDialog } from './TransactionDialog.js';
 import { ResetManualDialog } from './ResetManualDialog.js';
 import { SelectionActions } from './SelectionActions.js';
@@ -203,95 +204,98 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
       {transactions === undefined ? (
         <p className="muted">{t.common.loading}</p>
       ) : (
-        <table className="table tx-table">
-          <thead>
-            <tr>
-              <th>{m.description}</th>
-              <th className="amount">{m.amount}</th>
-              <th>{m.account}</th>
-              <th>{m.category}</th>
-              <th>{m.by}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {days.map(({ day, rows: dayRows }) => (
-              <Fragment key={day}>
-                <tr className="tx-day">
-                  <th colSpan={5} scope="colgroup">
-                    {dayHeading(day, language)}
-                  </th>
-                </tr>
-                {dayRows.map((tx) => {
-                  const shown = tx.classification;
-                  const source = sourceLabel(shown);
-                  return (
-                    <tr
-                      key={tx.id}
-                      className={
-                        [needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected', expanded.has(tx.id) && 'expanded']
-                          .filter(Boolean)
-                          .join(' ') || undefined
-                      }
-                      {...(isAdmin
-                        ? {
-                            ...rowProps(tx.id),
-                            // Its two clicks leave the selection changed; the row ends selected, alone.
-                            onDoubleClick: (event: MouseEvent) => !(event.target as HTMLElement).closest('select, button, a, input') && open(tx.id)
-                          }
-                        : {})}
-                    >
-                      <td className="tx-desc" dir="auto">
-                        {tx.description}
-                        {tx.memo && <div className="muted small tx-memo">{tx.memo}</div>}
-                        <TransactionNote note={tx.note} />
-                      </td>
-                      <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
-                      <td className="tx-account muted">{labelOf(tx.accountId)}</td>
-                      <td className="tx-category">
-                        {shown?.category ? (
-                          <>
-                            {categoryLabel(shown.category, categories)}
-                            {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
-                          </>
-                        ) : (
-                          <span className="muted">{shown ? m.needsCategory : '—'}</span>
-                        )}
-                      </td>
-                      <td className="tx-by">
-                        {source && (
-                          <span className="badge" title={m.sourceHints[source]}>
-                            {m.sources[source]}
-                          </span>
-                        )}
-                      </td>
-                      <td className="tx-toggle">
-                        <button
-                          type="button"
-                          className="link"
-                          aria-expanded={expanded.has(tx.id)}
-                          aria-label={expanded.has(tx.id) ? m.hideDetails : m.showDetails}
-                          title={expanded.has(tx.id) ? m.hideDetails : m.showDetails}
-                          onClick={() => toggle(tx.id)}
-                        >
-                          <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m6 9 6 6 6-6" />
-                          </svg>
-                        </button>
-                      </td>
-                      {isAdmin && (
-                        <td className="tx-more">
-                          <button type="button" className="link" disabled={!canOpen} onClick={() => open(tx.id)}>
-                            {m.edit}
+        <>
+          <TotalsLine transactions={rows} categories={categories} />
+          <table className="table tx-table">
+            <thead>
+              <tr>
+                <th>{m.description}</th>
+                <th className="amount">{m.amount}</th>
+                <th>{m.account}</th>
+                <th>{m.category}</th>
+                <th>{m.by}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {days.map(({ day, rows: dayRows }) => (
+                <Fragment key={day}>
+                  <tr className="tx-day">
+                    <th colSpan={5} scope="colgroup">
+                      {dayHeading(day, language)}
+                    </th>
+                  </tr>
+                  {dayRows.map((tx) => {
+                    const shown = tx.classification;
+                    const source = sourceLabel(shown);
+                    return (
+                      <tr
+                        key={tx.id}
+                        className={
+                          [needsCategory(tx) && 'needs-category', isAdmin && 'selectable', selected.has(tx.id) && 'selected', expanded.has(tx.id) && 'expanded']
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
+                        {...(isAdmin
+                          ? {
+                              ...rowProps(tx.id),
+                              // Its two clicks leave the selection changed; the row ends selected, alone.
+                              onDoubleClick: (event: MouseEvent) => !(event.target as HTMLElement).closest('select, button, a, input') && open(tx.id)
+                            }
+                          : {})}
+                      >
+                        <td className="tx-desc" dir="auto">
+                          {tx.description}
+                          {tx.memo && <div className="muted small tx-memo">{tx.memo}</div>}
+                          <TransactionNote note={tx.note} />
+                        </td>
+                        <td className="amount tx-amount">{formatAmount(tx.signedAmount, tx.chargedCurrency)}</td>
+                        <td className="tx-account muted">{labelOf(tx.accountId)}</td>
+                        <td className="tx-category">
+                          {shown?.category ? (
+                            <>
+                              {categoryLabel(shown.category, categories)}
+                              {shown.subCategory && <span className="muted"> · {subCategoryLabel(categories, shown.category, shown.subCategory)}</span>}
+                            </>
+                          ) : (
+                            <span className="muted">{shown ? m.needsCategory : '—'}</span>
+                          )}
+                        </td>
+                        <td className="tx-by">
+                          {source && (
+                            <span className="badge" title={m.sourceHints[source]}>
+                              {m.sources[source]}
+                            </span>
+                          )}
+                        </td>
+                        <td className="tx-toggle">
+                          <button
+                            type="button"
+                            className="link"
+                            aria-expanded={expanded.has(tx.id)}
+                            aria-label={expanded.has(tx.id) ? m.hideDetails : m.showDetails}
+                            title={expanded.has(tx.id) ? m.hideDetails : m.showDetails}
+                            onClick={() => toggle(tx.id)}
+                          >
+                            <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m6 9 6 6 6-6" />
+                            </svg>
                           </button>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+                        {isAdmin && (
+                          <td className="tx-more">
+                            <button type="button" className="link" disabled={!canOpen} onClick={() => open(tx.id)}>
+                              {m.edit}
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       <p className="muted">
         {m.shown(rows.length, transactions?.length ?? 0)}

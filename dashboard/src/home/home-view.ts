@@ -119,6 +119,15 @@ export function totals(transactions: readonly HomeTransaction[], excluded: Reado
   return result;
 }
 
+/** Whether every amount is at least zero, every one below zero, or some of each (other currencies); 'zero' when none. */
+export function moneySign(money: Money): 'positive' | 'negative' | 'mixed' | 'zero' {
+  const amounts = Object.values(money).filter((amount) => amount !== 0);
+  if (amounts.length === 0) {
+    return 'zero';
+  }
+  return amounts.every((amount) => amount > 0) ? 'positive' : amounts.every((amount) => amount < 0) ? 'negative' : 'mixed';
+}
+
 export const UNCATEGORIZED = 'uncategorized';
 export type CategoryKey = TransactionCategory | typeof UNCATEGORIZED;
 

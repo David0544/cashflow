@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  moneySign,
   accountLabel,
   accountLabels,
   categoryLabel,
@@ -99,6 +100,16 @@ describe('isValidRange', () => {
     expect(isValidRange({ from: '2026-12-01', to: '2026-12-01' })).toBe(true);
     expect(isValidRange({ from: '', to: '2026-12-01' })).toBe(false);
     expect(isValidRange({ from: '2026-12-02', to: '2026-12-01' })).toBe(false);
+  });
+});
+
+describe('moneySign', () => {
+  it('tells all up, all down, some of each, or nothing', () => {
+    expect(moneySign({ ILS: 10, USD: 2 })).toBe('positive');
+    expect(moneySign({ ILS: -10 })).toBe('negative');
+    expect(moneySign({ ILS: -10, USD: 2 })).toBe('mixed');
+    expect(moneySign({ ILS: 0 })).toBe('zero');
+    expect(moneySign({})).toBe('zero');
   });
 });
 

@@ -446,6 +446,45 @@ textarea {
 }
 
 /* Home tab: summary tiles, category bars and right-aligned amounts. */
+/* The Transactions tab's money out, in and net: three columns side by side, each its
+   title over its amount (two currencies may take two lines). */
+.totals-line {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+  color: #656d76;
+}
+
+.totals-line > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.totals-line strong {
+  /* Under its title at the line's start, also in Hebrew, though the amount reads left to right. */
+  align-self: flex-start;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.money-out,
+.money-net.negative {
+  color: #c62828;
+}
+
+.money-in,
+.money-net.positive {
+  color: #1a7f37;
+}
+
+.money-net.mixed,
+.money-net.zero {
+  color: #1f2328;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
