@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MAX_SUB_CATEGORY_LABEL, type Category, type EditCategoriesRequest } from '../../../../functions/src/categorization/api.js';
-import { plural } from '../../format.js';
+import { useLanguage } from '../../i18n/LanguageProvider.js';
+import { labelIn } from '../../i18n/language.js';
 import type { CategoryRow, SubCategoryRow } from '../../transactions/categories-view.js';
 import { HebrewNameField } from './HebrewNameField.js';
 
@@ -20,6 +21,9 @@ const NONE = '';
  * and transactions, and Remove, offered only once nothing uses it. A click outside closes it.
  */
 export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
+  const { language, t } = useLanguage();
+  const m = t.categorization;
+  const subName = labelIn(sub, language);
   const targets = category.subCategories.filter((other) => other.listed && other.id !== sub.id);
   const [target, setTarget] = useState(targets[0]?.id ?? NONE);
   const [label, setLabel] = useState(sub.label);
@@ -33,13 +37,13 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={`Sub-category ${sub.label}`} onClick={(event) => event.stopPropagation()}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-label={m.subTitle(subName)} onClick={(event) => event.stopPropagation()}>
         <h2>
-          {category.label} · {sub.label}
+          {labelIn(category, language)} · {subName}
         </h2>
         <p className="muted">
-          Used by {plural(sub.rules, 'rule')} and {plural(sub.transactions, 'transaction')}.
-          {!sub.listed && ' Not in the list: move its rules and transactions to a listed one.'}
+          {m.usedBy(sub.rules, sub.transactions)}
+          {!sub.listed && m.notListed}
         </p>
         {sub.listed && (
           <form
@@ -50,26 +54,26 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
             }}
           >
             <label className="field">
-              Name
+              {m.englishName}
               <input value={label} maxLength={MAX_SUB_CATEGORY_LABEL} onChange={(event) => setLabel(event.target.value)} />
             </label>
             <HebrewNameField value={labelHe} maxLength={MAX_SUB_CATEGORY_LABEL} onChange={setLabelHe} />
             <button type="submit" disabled={!label.trim() || (label.trim() === sub.label && labelHe.trim() === sub.labelHe)}>
-              Rename
+              {m.rename}
             </button>
           </form>
         )}
         {used && (
           <div className="form-row">
             <label className="field">
-              Move to
+              {m.moveTo}
               <select value={target} onChange={(event) => setTarget(event.target.value)}>
                 {targets.map((other) => (
                   <option key={other.id} value={other.id}>
-                    {other.label}
+                    {labelIn(other, language)}
                   </option>
                 ))}
-                <option value={NONE}>No sub-category</option>
+                <option value={NONE}>{m.noSubCategory}</option>
               </select>
             </label>
           </div>
@@ -77,19 +81,19 @@ export function SubCategoryDialog({ category, sub, onEdit, onClose }: Props) {
         <div className="actions">
           {used ? (
             <button
-              title="Re-assign every rule and transaction of this sub-category"
+              title={m.moveHint}
               onClick={() => act({ action: 'moveSubCategory', category: id, from: sub.id, to: target === NONE ? null : target })}
             >
-              Move {plural(sub.rules + sub.transactions, 'item')}
+              {m.move(sub.rules + sub.transactions)}
             </button>
           ) : (
             sub.listed && (
-              <button title="Remove it from the list" onClick={() => act({ action: 'removeSubCategory', category: id, subCategory: sub.id })}>
-                Remove
+              <button title={m.removeSubHint} onClick={() => act({ action: 'removeSubCategory', category: id, subCategory: sub.id })}>
+                {m.remove}
               </button>
             )
           )}
-          <button onClick={onClose}>Cancel</button>
+          <button onClick={onClose}>{t.common.cancel}</button>
         </div>
       </div>
     </div>

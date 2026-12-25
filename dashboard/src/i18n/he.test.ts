@@ -24,3 +24,19 @@ describe('Hebrew counted sentences', () => {
     expect(m.resetQuestion(3, 1)).toContain('לאחת מהן יש');
   });
 });
+
+describe('Hebrew categorization sentences', () => {
+  const c = he.categorization;
+
+  it('joins "and" to a word, and with a hyphen to a number', () => {
+    expect(c.usedBy(1, 1)).toBe('כלל אחד ותנועה אחת משתמשים בה.');
+    expect(c.usedBy(2, 5)).toBe('2 כללים ו-5 תנועות משתמשים בה.');
+    expect(c.moved(1, 3, 'Pizza', null)).toBe('כלל אחד ו-3 תנועות הועברו מ-"Pizza" אל ללא תת-קטגוריה.');
+  });
+
+  it('describes a rule condition in Hebrew order', () => {
+    const say = he.rules.describe;
+    expect(`${say.memoHas('"yossi"')}${say.and}${say.amountRange('500', '800')}`).toBe('הפירוט מכיל "yossi" וסכום \u2066500\u2069 עד \u2066800\u2069');
+    expect(he.rules.saved(1, 4)).toBe('כלל אחד נשמר; 4 תנועות עודכנו.');
+  });
+});

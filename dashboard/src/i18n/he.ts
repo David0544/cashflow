@@ -4,6 +4,12 @@ import type { Messages } from './en.js';
 /** "תנועה אחת" for one, else "<n> תנועות": Hebrew says "one" in words and puts it after the noun. */
 const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
+/** "a ו<b>", with a hyphen before a digit ("ו-3 תנועות") and none before a word ("ותנועה אחת"). */
+const and = (a: string, b: string) => `${a} ו${/^\d/.test(b) ? '-' : ''}${b}`;
+
+/** Keeps a number like "-1,000" in its order inside Hebrew text (an isolated left-to-right run). */
+const ltr = (text: string) => `\u2066${text}\u2069`;
+
 export const he: Messages = {
   common: {
     loading: 'טוען…',
@@ -209,7 +215,94 @@ export const he: Messages = {
       incomplete: 'כל תנאי צריך קטגוריה, וגם טקסט פירוט, סכום או שניהם.',
       rangeReversed: 'טווח הסכום בתנאי מתחיל מעל סופו.',
       needsNameRule: 'בחרו גם כלל לשם: הוא חל כשאף תנאי לא מתקיים.'
+    },
+    editRule: 'עריכת כלל',
+    createRule: 'יצירת כלל',
+    apply: (n) => `החל (${count(n, 'תנועה אחת', 'תנועות')})`,
+    saved: (names, updated) => `${count(names, 'כלל אחד נשמר', 'כללים נשמרו')}; ${count(updated, 'תנועה אחת עודכנה', 'תנועות עודכנו')}.`,
+    describe: {
+      memoHas: (texts) => `הפירוט מכיל ${texts}`,
+      or: ' או ',
+      // Hebrew joins "and" to the next word: "וסכום".
+      and: ' ו',
+      amount: (amount) => `סכום ${ltr(amount)}`,
+      amountRange: (from, to) => `סכום ${ltr(from)} עד ${ltr(to)}`,
+      amountFrom: (from) => `סכום מ-${ltr(from)}`,
+      amountUpTo: (to) => `סכום עד ${ltr(to)}`
     }
+  },
+  categorization: {
+    title: 'סיווג',
+    categories: 'קטגוריות',
+    addCategory: 'הוספת קטגוריה',
+    hide: 'הסתרה',
+    show: 'הצגה',
+    saving: 'שומר…',
+    category: 'קטגוריה',
+    subCategories: 'תתי-קטגוריות',
+    rules: 'כללים',
+    transactions: 'תנועות',
+    showAllRules: 'הצגת הכללים של כל הקטגוריות',
+    showRulesOf: (label) => `הצגת הכללים של ${label} בלבד`,
+    notInTotals: 'לא בסיכומים',
+    notInTotalsHint: 'מסך הבית לא סופר אותה באף סיכום, וה-AI אף פעם לא בוחר בה',
+    edit: 'עריכה',
+    editCategoryHint: (label) => `שינוי השם או התיאור של ${label}, הוספת תת-קטגוריה או הסרה`,
+    subChipHint: (listed, rules, transactions) =>
+      `${listed ? '' : 'לא ברשימה · '}${count(rules, 'כלל אחד', 'כללים')} · ${count(transactions, 'תנועה אחת', 'תנועות')}. לחיצה להעברה או להסרה.`,
+    ruleCounts: (names, byYou) => `${count(names, 'שם אחד', 'שמות')} · ידניים: ${byYou}`,
+    name: 'שם',
+    contains: 'מכיל…',
+    setBy: 'מקור',
+    rule: 'כלל',
+    subCategory: 'תת-קטגוריה',
+    pickCategoryFirst: 'בחרו קודם קטגוריה',
+    noSubCategory: 'ללא תת-קטגוריה',
+    savingRule: 'שומר את הכלל…',
+    manual: 'ידני',
+    editRuleHint: 'עריכת הכלל של שם זה',
+    shown: (shown, total) => `מוצגים ${shown} מתוך ${total} שמות`,
+    editTitle: (label) => `עריכת ${label}`,
+    englishName: 'שם באנגלית',
+    hebrewName: 'שם בעברית',
+    optional: '(רשות)',
+    description: 'תיאור',
+    descriptionHintAi: '(ה-AI קורא אותו כדי להחליט מה שייך לכאן)',
+    descriptionHintNote: '(הערה בשבילכם: ה-AI אף פעם לא בוחר בקטגוריה הזו)',
+    save: 'שמירה',
+    addSubCategory: 'הוספת תת-קטגוריה',
+    subPlaceholder: 'למשל Fast food',
+    add: 'הוספה',
+    removeCategory: 'הסרת קטגוריה',
+    removeHint: (label) => `הסרת ${label} מהרשימה`,
+    removeConfirm: (label) => `להסיר את ${label}?`,
+    close: 'סגירה',
+    fallbackStays: 'ה-AI משתמש בה כששום דבר אחר לא מתאים, ולכן היא נשארת.',
+    inUse: (rules, transactions) =>
+      `${and(count(rules, 'כלל אחד', 'כללים'), count(transactions, 'תנועה אחת', 'תנועות'))} משתמשים בה: העבירו אותם קודם לקטגוריה אחרת.`,
+    newTitle: 'הוספת קטגוריה',
+    newPlaceholder: 'למשל Pets',
+    descriptionPlaceholder: 'למשל: אוכל לחיות, וטרינר, חנויות חיות',
+    leaveOut: 'לא לכלול בסיכומים',
+    leaveOutHint:
+      'לכסף שהעברתם בין החשבונות שלכם, או ששילמתם עבור מישהו שהחזיר לכם. מסך הבית לא סופר אותה באף סיכום, וה-AI אף פעם לא בוחר בקטגוריה הזו: רק אתם קובעים אותה, ידנית או עם כלל.',
+    subTitle: (label) => `תת-קטגוריה ${label}`,
+    usedBy: (rules, transactions) => `${and(count(rules, 'כלל אחד', 'כללים'), count(transactions, 'תנועה אחת', 'תנועות'))} משתמשים בה.`,
+    notListed: ' לא ברשימה: העבירו את הכללים והתנועות שלה לתת-קטגוריה שברשימה.',
+    rename: 'שינוי שם',
+    moveTo: 'העברה אל',
+    moveHint: 'העברת כל הכללים והתנועות של תת-קטגוריה זו',
+    move: (items) => `העברת ${count(items, 'פריט אחד', 'פריטים')}`,
+    remove: 'הסרה',
+    removeSubHint: 'הסרה מהרשימה',
+    removedSub: (sub) => `"${sub}" הוסרה.`,
+    addedSub: (sub) => `"${sub}" נוספה.`,
+    renamed: (label) => `השם שונה ל-"${label}".`,
+    savedCategory: (label) => `${label} נשמרה.`,
+    addedCategory: (label) => `${label} נוספה.`,
+    removedCategory: 'הקטגוריה הוסרה.',
+    moved: (rules, transactions, from, to) =>
+      `${and(count(rules, 'כלל אחד', 'כללים'), count(transactions, 'תנועה אחת', 'תנועות'))} הועברו מ-"${from}" אל ${to === null ? 'ללא תת-קטגוריה' : `"${to}"`}.`
   },
   userMenu: {
     open: 'תפריט חשבון',

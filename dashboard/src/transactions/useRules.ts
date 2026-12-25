@@ -3,6 +3,7 @@ import { currentClassification } from '../../../functions/src/categorization/nam
 import { describeCallError, describeListenError } from '../admin/users-view.js';
 import { watchAllTransactions } from '../home/home-service.js';
 import type { HomeTransaction } from '../home/home-view.js';
+import { useT } from '../i18n/LanguageProvider.js';
 import { describeEditRules, type NameMap, type RuleEdit } from './rules-view.js';
 import * as service from './transactions-service.js';
 
@@ -11,6 +12,7 @@ import * as service from './transactions-service.js';
  * each name's counts), both live, and saving one name's edit.
  */
 export function useRules() {
+  const m = useT().rules;
   const [names, setNames] = useState<NameMap>();
   const [all, setAll] = useState<HomeTransaction[]>();
   const [saving, setSaving] = useState(false);
@@ -34,7 +36,7 @@ export function useRules() {
     setMessage(undefined);
     try {
       // No transaction selection here: edits reach future names or all history only.
-      setMessage(describeEditRules(await service.editRules({ edits, transactionIds: [] })));
+      setMessage(describeEditRules(await service.editRules({ edits, transactionIds: [] }), m));
     } catch (caught) {
       setError(describeCallError(caught));
     } finally {

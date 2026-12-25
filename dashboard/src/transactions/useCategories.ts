@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_CATEGORIES, type CategoriesDoc, type EditCategoriesRequest } from '../../../functions/src/categorization/api.js';
 import { describeCallError, describeListenError } from '../admin/users-view.js';
+import { useLanguage, useT } from '../i18n/LanguageProvider.js';
 import { describeEditCategories } from './categories-view.js';
 import * as service from './transactions-service.js';
 
@@ -10,6 +11,8 @@ import * as service from './transactions-service.js';
  * way. `edit` moves or removes a sub-category.
  */
 export function useCategories() {
+  const { language } = useLanguage();
+  const m = useT().categorization;
   const [doc, setDoc] = useState<CategoriesDoc>();
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,6 +55,6 @@ export function useCategories() {
     busy,
     error,
     message,
-    edit: (request: EditCategoriesRequest) => run(async () => describeEditCategories(request, await service.editCategories(request)))
+    edit: (request: EditCategoriesRequest) => run(async () => describeEditCategories(request, await service.editCategories(request), m, language))
   };
 }

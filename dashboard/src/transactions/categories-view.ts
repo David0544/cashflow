@@ -10,7 +10,9 @@ import {
   type EditCategoriesResponse
 } from '../../../functions/src/categorization/api.js';
 import type { NameMap } from '../../../functions/src/categorization/names.js';
-import { plural } from '../format.js';
+import type { Language } from '../../../functions/src/preferences/api.js';
+import { en, type Messages } from '../i18n/en.js';
+import { labelIn } from '../i18n/language.js';
 
 /** How many rules (name map entries) and transactions use a category or sub-category. */
 export interface Usage {
@@ -108,25 +110,30 @@ export function subCategoriesOf(categories: readonly CategoryDef[], category: st
 }
 
 /** The result line after a change to the categories list. */
-export function describeEditCategories(request: EditCategoriesRequest, result: EditCategoriesResponse): string {
+export function describeEditCategories(
+  request: EditCategoriesRequest,
+  result: EditCategoriesResponse,
+  m: Messages['categorization'] = en.categorization,
+  language: Language = 'en'
+): string {
+  // The name just typed, in the screen's language when it has one.
+  const name = (value: { label: string; labelHe?: string }) => labelIn(value, language);
   switch (request.action) {
     case 'removeSubCategory':
-      return `"${request.subCategory}" removed.`;
+      return m.removedSub(request.subCategory);
     case 'addSubCategory':
-      return `"${request.label}" added.`;
+      return m.addedSub(name(request));
     case 'renameSubCategory':
       // The id may be an earlier name, so only the new one shows.
-      return `Renamed to "${request.label}".`;
+      return m.renamed(name(request));
     case 'updateCategory':
-      return `${request.label} saved.`;
+      return m.savedCategory(name(request));
     case 'addCategory':
-      return `${request.label} added.`;
+      return m.addedCategory(name(request));
     case 'removeCategory':
-      return 'Category removed.';
-    case 'moveSubCategory': {
-      const to = request.to === null ? 'no sub-category' : `"${request.to}"`;
-      return `${plural(result.rules, 'rule')} and ${plural(result.transactions, 'transaction')} moved from "${request.from}" to ${to}.`;
-    }
+      return m.removedCategory;
+    case 'moveSubCategory':
+      return m.moved(result.rules, result.transactions, request.from, request.to);
   }
 }
 
@@ -134,19 +141,19 @@ export function describeEditCategories(request: EditCategoriesRequest, result: E
  * Why a category cannot be removed (ADR-019), or undefined when it can: the AI's fallback
  * never, and any other only once no rule or transaction uses it. The server checks again.
  */
-export function categoryRemovalBlocker(row: CategoryRow): string | undefined {
+export function categoryRemovalBlocker(row: CategoryRow, m: Messages['categorization'] = en.categorization): string | undefined {
   if (row.id === FALLBACK_CATEGORY) {
-    return 'The AI uses it when nothing else fits, so it stays.';
+    return m.fallbackStays;
   }
   if (row.rules > 0 || row.transactions > 0) {
-    return `Used by ${plural(row.rules, 'rule')} and ${plural(row.transactions, 'transaction')}: move them to another category first.`;
+    return m.inUse(row.rules, row.transactions);
   }
   return undefined;
 }
 
 /** The description field's hint: the AI reads it, unless the category is left out of totals (ADR-020). */
-export function descriptionHint(excludeFromTotals: boolean): string {
-  return excludeFromTotals ? '(a note for you: the AI never picks this category)' : '(the AI reads it to decide what belongs here)';
+export function descriptionHint(excludeFromTotals: boolean, m: Messages['categorization'] = en.categorization): string {
+  return excludeFromTotals ? m.descriptionHintNote : m.descriptionHintAi;
 }
 
 /** The sub-category filters' "No sub-category"; no real sub-category is spelled like this. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Classification } from '../../../../functions/src/categorization/api.js';
 import type { NameMap } from '../../../../functions/src/categorization/names.js';
-import { useLanguage } from '../../i18n/LanguageProvider.js';
+import { useLanguage, useT } from '../../i18n/LanguageProvider.js';
 import { labelIn } from '../../i18n/language.js';
 import { categoryRows } from '../../transactions/categories-view.js';
 import type { useCategories } from '../../transactions/useCategories.js';
@@ -30,6 +30,8 @@ interface Props {
  */
 export function CategoriesSection({ list, names, classifications, picked, onPick }: Props) {
   const { language } = useLanguage();
+  const t = useT();
+  const m = t.categorization;
   const [open, setOpen] = useState(true);
   const [chosen, setChosen] = useState<{ category: string; sub: string }>();
   const [editing, setEditing] = useState<string>();
@@ -42,28 +44,28 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
   return (
     <section>
       <div className="section-header">
-        <h2>Categories</h2>
+        <h2>{m.categories}</h2>
         <div className="actions">
-          <button onClick={() => setAdding(true)}>Add category</button>
-          <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>
+          <button onClick={() => setAdding(true)}>{m.addCategory}</button>
+          <button onClick={() => setOpen(!open)}>{open ? m.hide : m.show}</button>
         </div>
       </div>
       {list.error && <p className="error">{list.error}</p>}
-      {list.busy && <p className="muted">Saving…</p>}
+      {list.busy && <p className="muted">{m.saving}</p>}
       {list.message && <p className="muted">{list.message}</p>}
 
       {open &&
         (!rows ? (
-          <p className="muted">Loading…</p>
+          <p className="muted">{t.common.loading}</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Category</th>
-                  <th>Sub-categories</th>
-                  <th className="amount">Rules</th>
-                  <th className="amount">Transactions</th>
+                  <th>{m.category}</th>
+                  <th>{m.subCategories}</th>
+                  <th className="amount">{m.rules}</th>
+                  <th className="amount">{m.transactions}</th>
                 </tr>
               </thead>
               <tbody>
@@ -71,7 +73,7 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                   <tr
                     key={row.id}
                     className={picked === row.id ? 'selectable selected' : 'selectable'}
-                    title={picked === row.id ? 'Show the rules of every category' : `Show only the rules of ${row.label}`}
+                    title={picked === row.id ? m.showAllRules : m.showRulesOf(labelIn(row, language))}
                     onClick={() => onPick(picked === row.id ? '' : row.id)}
                   >
                     <td>
@@ -79,20 +81,20 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                         <strong>
                           {labelIn(row, language)}
                           {row.excludeFromTotals && (
-                            <span className="badge" title="Home counts it in no total, and the AI never picks it">
-                              not in totals
+                            <span className="badge" title={m.notInTotalsHint}>
+                              {m.notInTotals}
                             </span>
                           )}
                         </strong>
                         <button
                           type="button"
-                          title={`Rename ${row.label}, change its description, add a sub-category, or remove it`}
+                          title={m.editCategoryHint(labelIn(row, language))}
                           onClick={(event) => {
                             event.stopPropagation();
                             setEditing(row.id);
                           }}
                         >
-                          Edit
+                          {m.edit}
                         </button>
                       </div>
                       <div className="muted">{row.description}</div>
@@ -107,7 +109,7 @@ export function CategoriesSection({ list, names, classifications, picked, onPick
                               key={sub.id}
                               type="button"
                               className={sub.listed ? 'badge chip' : 'badge chip invited'}
-                              title={`${sub.listed ? '' : 'Not in the list · '}${sub.rules} rules · ${sub.transactions} transactions. Click to move or remove.`}
+                              title={m.subChipHint(sub.listed, sub.rules, sub.transactions)}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 setChosen({ category: row.id, sub: sub.id });

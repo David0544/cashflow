@@ -3,7 +3,7 @@
 import type { Category, MemoRule, NameEntry } from '../../../functions/src/categorization/api.js';
 import { isAskEachTime, isByUser, normalizeName, tidyMemoText, type NameMap } from '../../../functions/src/categorization/names.js';
 import { planRuleWrites, type RuleChange, type RuleEdit, type RuleScope } from '../../../functions/src/categorization/rules.js';
-import { plural } from '../format.js';
+import { en, type Messages } from '../i18n/en.js';
 import type { CategoryDef } from '../../../functions/src/categorization/api.js';
 import { categoryLabel, type HomeTransaction } from '../home/home-view.js';
 import { NO_SUB_CATEGORY, subCategoryLabel } from './categories-view.js';
@@ -74,12 +74,12 @@ export function mapLines(names: NameMap, all: readonly HomeTransaction[]): RuleL
 }
 
 /** A rule as text, e.g. "Groceries · Supermarket", "Ask each time", or "Not in map". */
-export function describeRule(entry: NameEntry | undefined, categories: readonly CategoryDef[]): string {
+export function describeRule(entry: NameEntry | undefined, categories: readonly CategoryDef[], m: Messages['rules'] = en.rules): string {
   if (!entry) {
-    return 'Not in map';
+    return m.sources.none;
   }
   if (isAskEachTime(entry)) {
-    return 'Ask each time';
+    return m.ask;
   }
   return categoryText(entry, categories);
 }
@@ -93,11 +93,11 @@ function categoryText(value: { category: Category; subCategory: string | null },
 const amountText = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /** A condition's amount range as text, e.g. "amount 1,000", "amount 500 to 800", "amount from 500"; '' when open. */
-function describeAmount({ minAmount: min, maxAmount: max }: MemoRule): string {
+function describeAmount({ minAmount: min, maxAmount: max }: MemoRule, m: Messages['rules']['describe']): string {
   if (min !== undefined && max !== undefined) {
-    return min === max ? `amount ${amountText(min)}` : `amount ${amountText(min)} to ${amountText(max)}`;
+    return min === max ? m.amount(amountText(min)) : m.amountRange(amountText(min), amountText(max));
   }
-  return min !== undefined ? `amount from ${amountText(min)}` : max !== undefined ? `amount up to ${amountText(max)}` : '';
+  return min !== undefined ? m.amountFrom(amountText(min)) : max !== undefined ? m.amountUpTo(amountText(max)) : '';
 }
 
 /**
@@ -105,15 +105,16 @@ function describeAmount({ minAmount: min, maxAmount: max }: MemoRule): string {
  * 'Memo has "spotify" or "deezer" → Subscriptions · Music', 'Amount 1,000 → Income',
  * 'Memo has "yossi" and amount 500 to 800 → Gifts'.
  */
-export function describeMemoRules(entry: NameEntry | undefined, categories: readonly CategoryDef[]): string[] {
+export function describeMemoRules(entry: NameEntry | undefined, categories: readonly CategoryDef[], m: Messages['rules'] = en.rules): string[] {
+  const say = m.describe;
   return (entry?.memoRules ?? []).map((rule) => {
     const texts = tidyMemoText(rule.contains)
       .split(', ')
       .filter((text) => text !== '')
       .map((text) => `"${text}"`)
-      .join(' or ');
-    const parts = [texts && `memo has ${texts}`, describeAmount(rule)].filter((part) => part !== '').join(' and ');
-    return `${parts.charAt(0).toUpperCase()}${parts.slice(1)} → ${categoryText(rule, categories)}`;
+      .join(say.or);
+    const parts = [texts && say.memoHas(texts), describeAmount(rule, say)].filter((part) => part !== '').join(say.and);
+    return `${parts.charAt(0).toUpperCase()}${parts.slice(1)} ${m.arrow} ${categoryText(rule, categories)}`;
   });
 }
 
@@ -334,6 +335,6 @@ export function countWrites(all: readonly HomeTransaction[], edits: readonly Rul
 }
 
 /** The result line after "Edit rules". */
-export function describeEditRules(result: { names: number; updated: number }): string {
-  return `${plural(result.names, 'rule')} saved; ${plural(result.updated, 'transaction')} updated.`;
+export function describeEditRules(result: { names: number; updated: number }, m: Messages['rules'] = en.rules): string {
+  return m.saved(result.names, result.updated);
 }

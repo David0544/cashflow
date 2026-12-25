@@ -10,6 +10,7 @@ import {
 import { NO_SUB_CATEGORY, subCategoriesOf } from '../../transactions/categories-view.js';
 import { useCategoryList } from '../../transactions/CategoriesProvider.js';
 import { useRules } from '../../transactions/useRules.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 import { RulesDialog } from '../transactions/RulesDialog.js';
 import { sourceOf } from '../transactions/RuleSection.js';
 import { CategoriesSection } from './CategoriesSection.js';
@@ -21,6 +22,8 @@ import { CategoriesSection } from './CategoriesSection.js';
  * transaction dialog's); so does a double-click on the row. Clicking a category filters the rules.
  */
 export function CategorizationScreen() {
+  const t = useT();
+  const m = t.categorization;
   const data = useRules();
   const list = useCategoryList();
   const { names, all, saving, error, message } = data;
@@ -35,7 +38,7 @@ export function CategorizationScreen() {
 
   return (
     <main className="page wide">
-      <h1>Categorization</h1>
+      <h1>{m.title}</h1>
       <CategoriesSection
         list={list}
         names={names}
@@ -45,32 +48,32 @@ export function CategorizationScreen() {
       />
 
       <div className="section-header">
-        <h2>Rules</h2>
+        <h2>{m.rules}</h2>
         {lines && (
           <span className="muted">
-            {lines.length} names · {byYou} set by you
+            {m.ruleCounts(lines.length, byYou)}
           </span>
         )}
       </div>
 
       <div className="form-row">
         <label className="field">
-          Name
-          <input dir="auto" value={filters.text} placeholder="contains…" onChange={(event) => setFilter({ text: event.target.value })} />
+          {m.name}
+          <input dir="auto" value={filters.text} placeholder={m.contains} onChange={(event) => setFilter({ text: event.target.value })} />
         </label>
         <label className="field">
-          Set by
+          {m.setBy}
           <select value={filters.setBy} onChange={(event) => setFilter({ setBy: event.target.value as RuleFilters['setBy'] })}>
-            <option value="">All</option>
-            <option value="ai">AI</option>
-            <option value="user">You</option>
+            <option value="">{t.common.all}</option>
+            <option value="ai">{t.rules.sources.ai}</option>
+            <option value="user">{t.rules.sources.you}</option>
           </select>
         </label>
         <label className="field">
-          Rule
+          {m.rule}
           <select value={filters.rule} onChange={(event) => setFilter({ rule: event.target.value as RuleFilters['rule'], subCategory: '' })}>
-            <option value="">All</option>
-            <option value="ask">Ask each time</option>
+            <option value="">{t.common.all}</option>
+            <option value="ask">{t.rules.ask}</option>
             {list.categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.label}
@@ -79,15 +82,15 @@ export function CategorizationScreen() {
           </select>
         </label>
         <label className="field">
-          Sub-category
+          {m.subCategory}
           <select
             value={filters.subCategory}
             disabled={filters.rule === '' || filters.rule === 'ask'}
-            title="Pick a category first"
+            title={m.pickCategoryFirst}
             onChange={(event) => setFilter({ subCategory: event.target.value })}
           >
-            <option value="">All</option>
-            <option value={NO_SUB_CATEGORY}>No sub-category</option>
+            <option value="">{t.common.all}</option>
+            <option value={NO_SUB_CATEGORY}>{m.noSubCategory}</option>
             {subCategoriesOf(list.categories, filters.rule).map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.label}
@@ -97,22 +100,22 @@ export function CategorizationScreen() {
         </label>
       </div>
 
-      {saving && <p className="muted">Saving the rule…</p>}
+      {saving && <p className="muted">{m.savingRule}</p>}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
 
       {!lines ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t.common.loading}</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Rule</th>
-                <th>Set by</th>
-                <th className="amount">Transactions</th>
-                <th className="amount">Manual</th>
+                <th>{m.name}</th>
+                <th>{m.rule}</th>
+                <th>{m.setBy}</th>
+                <th className="amount">{m.transactions}</th>
+                <th className="amount">{m.manual}</th>
                 <th />
               </tr>
             </thead>
@@ -126,21 +129,21 @@ export function CategorizationScreen() {
                 >
                   <td dir="auto">{line.sample}</td>
                   <td>
-                    {describeRule(line.entry, list.categories)}
-                    {describeMemoRules(line.entry, list.categories).map((text, index) => (
+                    {describeRule(line.entry, list.categories, t.rules)}
+                    {describeMemoRules(line.entry, list.categories, t.rules).map((text, index) => (
                       <div key={index} className="muted small" dir="auto">
                         {text}
                       </div>
                     ))}
                   </td>
                   <td>
-                    <span className="badge">{sourceOf(line)}</span>
+                    <span className="badge">{sourceOf(line, t.rules)}</span>
                   </td>
                   <td className="amount">{line.history}</td>
                   <td className="amount muted">{line.manualHistory || '—'}</td>
                   <td>
-                    <button className="link small" disabled={saving} title="Edit this name's rule" onClick={() => setEditing(line.name)}>
-                      Edit
+                    <button className="link small" disabled={saving} title={m.editRuleHint} onClick={() => setEditing(line.name)}>
+                      {m.edit}
                     </button>
                   </td>
                 </tr>
@@ -150,7 +153,7 @@ export function CategorizationScreen() {
         </div>
       )}
       <p className="muted">
-        {rows.length} of {lines?.length ?? 0} names shown
+        {m.shown(rows.length, lines?.length ?? 0)}
       </p>
 
       {editingLine && all && (

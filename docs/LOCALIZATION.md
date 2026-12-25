@@ -47,7 +47,9 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
         keeps untranslated screens working)
   - [x] Transactions (and its dialogs, and the rule editor `RuleSection`, shared with
         Categorization; `draftProblem` returns a code the screen translates)
-  - [ ] Categorization (`RulesDialog`, `describeRule`, `describeMemoRules` still English)
+  - [x] Categorization (categories table and dialogs, rules table, `RulesDialog`; the
+        name fields say "English name" in Hebrew. Category descriptions stay as typed:
+        there is no Hebrew description field)
   - [ ] System (`runParts` already takes messages: pass `t.transactions`)
   - [ ] Settings
 - [x] Docs: DATA_MODEL (`labelHe`, `user_settings`), ADR-023

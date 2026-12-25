@@ -9,6 +9,7 @@ import {
   subCategoryLabel,
   type CategoryRow
 } from './categories-view.js';
+import { he } from '../i18n/he.js';
 
 const doc: CategoriesDoc = {
   categories: [
@@ -91,6 +92,13 @@ describe('describeEditCategories', () => {
     expect(describeEditCategories({ action: 'addSubCategory', category: 'restaurants', label: 'Bar' }, none)).toBe('"Bar" added.');
     expect(describeEditCategories({ action: 'renameSubCategory', category: 'restaurants', subCategory: 'Cafe', label: 'Coffee' }, none)).toBe('Renamed to "Coffee".');
     expect(describeEditCategories({ action: 'updateCategory', category: 'restaurants', label: 'Eating out', description: 'd' }, none)).toBe('Eating out saved.');
+  });
+
+  it('names the category in Hebrew when the screen is in Hebrew and it has a Hebrew name', () => {
+    const none = { rules: 0, transactions: 0 };
+    const update = { action: 'updateCategory', category: 'restaurants', label: 'Eating out', labelHe: 'אוכל בחוץ', description: 'd' } as const;
+    expect(describeEditCategories(update, none, he.categorization, 'he')).toBe('אוכל בחוץ נשמרה.');
+    expect(describeEditCategories({ ...update, labelHe: '' }, none, he.categorization, 'he')).toBe('Eating out נשמרה.');
   });
 });
 
