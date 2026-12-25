@@ -379,6 +379,126 @@ button.link {
   transform: rotate(180deg);
 }
 
+/* The Transactions tab's filters: one card of three lines, each on one row (fields share it
+   and shrink): the dates, then text and category, then amount, direction and account. */
+.filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid #e3e6ea;
+  border-radius: 8px;
+}
+
+/* Like a summary title: gray, with a funnel where the summary has a dot. */
+.filter-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #656d76;
+}
+
+.filter-title svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.filter-card .form-row,
+.filter-line {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  align-items: flex-end;
+}
+
+/* label.field: outranks the phone rule that gives every field 9rem. */
+.filter-card label.field {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* Soft boxes on the card's white, as the summary's net box; a clear border when typing. */
+.filter-card .field input,
+.filter-card .field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-inline: 0.4rem;
+  color: #1f2328;
+  background: #f6f7f9;
+  border-color: #e3e6ea;
+}
+
+.filter-card .field input:focus,
+.filter-card .field select:focus {
+  background: #fff;
+  border-color: #6b8fc7;
+  outline: none;
+}
+
+/* Text, category, amount: set apart from the dates by a line. */
+.filter-card .date-range + .filter-line {
+  padding-top: 0.7rem;
+  border-top: 1px solid #eef0f3;
+}
+
+/* The date filter's two lines: the month shortcuts (equal buttons), then the dates. */
+.date-range {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* One bar of equal buttons, no wider than a phone's row on a wide screen; the chosen month is
+   lifted out of it, white on the summary's net tint. */
+.date-shortcuts {
+  display: flex;
+  gap: 0.2rem;
+  max-width: 32rem;
+  padding: 0.2rem;
+  background: #f1f5fb;
+  border-radius: 8px;
+}
+
+.date-shortcuts > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #656d76;
+  background: transparent;
+  border: none;
+}
+
+.date-shortcuts > button[aria-pressed='true'] {
+  font-weight: 600;
+  color: #1f2328;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(31 35 40 / 0.15);
+}
+
+/* The amounts and the days box take less room than the text and the dropdowns. */
+.filter-card .field:has(.amount-input) {
+  flex-grow: 0.6;
+}
+
+.filter-card .form-row .days-field {
+  flex: none;
+}
+
 /* The Transactions tab's heading over each day's rows. */
 .tx-table .tx-day th {
   padding-top: 1rem;

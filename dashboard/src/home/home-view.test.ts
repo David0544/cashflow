@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeMonthShortcut,
+  previousMonthsRange,
   moneyParts,
   accountLabel,
   accountLabels,
@@ -66,6 +68,27 @@ describe('monthRange', () => {
   it('moves across years', () => {
     expect(monthRange(new Date(2026, 0, 15), -1)).toEqual({ from: '2025-12-01', to: '2025-12-31' });
     expect(monthRange(new Date(2028, 1, 10))).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+  });
+});
+
+describe('activeMonthShortcut', () => {
+  const now = new Date(2026, 11, 25);
+
+  it('names the shortcut whose dates are shown', () => {
+    expect(activeMonthShortcut({ from: '2026-12-01', to: '2026-12-31' }, now)).toBe('thisMonth');
+    expect(activeMonthShortcut({ from: '2026-11-01', to: '2026-11-30' }, now)).toBe('lastMonth');
+    expect(activeMonthShortcut({ from: '2026-10-01', to: '2026-11-30' }, now)).toBe('previousTwoMonths');
+  });
+
+  it('names none for other dates', () => {
+    expect(activeMonthShortcut({ from: '2026-11-25', to: '2026-12-25' }, now)).toBeUndefined();
+  });
+});
+
+describe('previousMonthsRange', () => {
+  it('covers the whole months before this one, not this one', () => {
+    expect(previousMonthsRange(new Date(2026, 11, 25), 2)).toEqual({ from: '2026-10-01', to: '2026-11-30' });
+    expect(previousMonthsRange(new Date(2026, 0, 31), 2)).toEqual({ from: '2025-11-01', to: '2025-12-31' });
   });
 });
 

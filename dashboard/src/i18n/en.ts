@@ -90,7 +90,9 @@ export const en = {
     days: 'days',
     daysHint: 'From this many days ago through today: pick 30, 60 or 90, or type a number',
     thisMonth: 'This month',
-    lastMonth: 'Last month'
+    lastMonth: 'Last month',
+    /** The two whole months before this one. */
+    previousTwoMonths: 'Previous 2 months'
   },
   transactions: {
     title: 'Transactions',
@@ -117,6 +119,7 @@ export const en = {
     by: 'By',
     sources: { Manual: 'Manual', Rule: 'Rule', AI: 'AI' },
     sourceHints: { Manual: 'Set manually', Rule: 'From a rule you set in Edit rules', AI: 'From the name map, filled by the AI' },
+    filters: 'Filters',
     edit: 'Edit',
     showDetails: 'Show details',
     hideDetails: 'Hide details',

@@ -105,7 +105,8 @@ export const he: Messages = {
     days: 'ימים',
     daysHint: 'מלפני מספר הימים הזה ועד היום: בחרו 30, 60 או 90, או הקלידו מספר',
     thisMonth: 'החודש',
-    lastMonth: 'החודש שעבר'
+    lastMonth: 'חודש קודם',
+    previousTwoMonths: 'חודשיים קודמים'
   },
   transactions: {
     title: 'תנועות',
@@ -131,6 +132,7 @@ export const he: Messages = {
     by: 'מקור',
     sources: { Manual: 'ידני', Rule: 'כלל', AI: 'AI' },
     sourceHints: { Manual: 'נקבע ידנית', Rule: 'מכלל שהגדרתם בעריכת כללים', AI: 'ממפת השמות, שמולאה על ידי ה-AI' },
+    filters: 'סינון',
     edit: 'עריכה',
     showDetails: 'הצגת פרטים',
     hideDetails: 'הסתרת פרטים',

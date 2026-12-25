@@ -39,6 +39,34 @@ export function monthRange(now: Date, offset = 0): DateRange {
   return { from: toDayString(first), to: toDayString(last) };
 }
 
+/** The `count` whole months before the month containing `now`, without it (2: October and November on 25 December). */
+export function previousMonthsRange(now: Date, count: number): DateRange {
+  return { from: monthRange(now, -count).from, to: monthRange(now, -1).to };
+}
+
+/** The month shortcuts offered over a date filter, in their order on screen. */
+export const MONTH_SHORTCUTS = ['thisMonth', 'lastMonth', 'previousTwoMonths'] as const;
+export type MonthShortcut = (typeof MONTH_SHORTCUTS)[number];
+
+export function monthShortcutRange(shortcut: MonthShortcut, now: Date): DateRange {
+  switch (shortcut) {
+    case 'thisMonth':
+      return monthRange(now);
+    case 'lastMonth':
+      return monthRange(now, -1);
+    case 'previousTwoMonths':
+      return previousMonthsRange(now, 2);
+  }
+}
+
+/** The shortcut whose dates are exactly `range`, to show it as chosen; none for other dates. */
+export function activeMonthShortcut(range: DateRange, now: Date): MonthShortcut | undefined {
+  return MONTH_SHORTCUTS.find((shortcut) => {
+    const dates = monthShortcutRange(shortcut, now);
+    return dates.from === range.from && dates.to === range.to;
+  });
+}
+
 /** Choices offered for "Last … days"; any other count can be typed. */
 export const DAY_PRESETS = [30, 60, 90] as const;
 

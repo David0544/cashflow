@@ -100,91 +100,99 @@ export function TransactionsScreen({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <main className="page wide">
-      <div className="section-header">
-        <h1>{m.title}</h1>
+      <h1>{m.title}</h1>
+      {/* Filters, one card of three lines: the dates; text and category; amount, direction and account. */}
+      <section className="filter-card" aria-label={m.filters}>
+        <h2 className="filter-title">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
+          </svg>
+          {m.filters}
+        </h2>
         <DateRangeFilter range={range} onChange={setRange} />
-      </div>
-
-      <div className="form-row">
-        <label className="field">
-          {m.description}
-          <input dir="auto" value={filters.text} placeholder={m.contains} onChange={(event) => setFilter({ text: event.target.value })} />
-        </label>
-        <label className="field">
-          {m.account}
-          <select value={filters.accountId} onChange={(event) => setFilter({ accountId: event.target.value })}>
-            <option value="">{t.common.all}</option>
-            {sortAccounts(accounts).map((account) => (
-              <option key={account.id} value={account.id}>
-                {accountLabel(account)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {m.category}
-          <select
-            value={filters.category}
-            onChange={(event) => setFilter({ category: event.target.value as TransactionFilters['category'], subCategory: '' })}
-          >
-            <option value="">{t.common.all}</option>
-            <option value={NEEDS_CATEGORY}>{m.needsCategory}</option>
-            <option value={NOT_CATEGORIZED}>{m.notCategorized}</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {m.subCategory}
-          <select
-            value={filters.subCategory}
-            disabled={!categories.some((category) => category.id === filters.category)}
-            title={m.pickCategoryFirst}
-            onChange={(event) => setFilter({ subCategory: event.target.value })}
-          >
-            <option value="">{t.common.all}</option>
-            <option value={NO_SUB_CATEGORY}>{m.noSubCategory}</option>
-            {subCategoriesOf(categories, filters.category).map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {m.direction}
-          <select value={filters.direction} onChange={(event) => setFilter({ direction: event.target.value as TransactionFilters['direction'] })}>
-            <option value="">{t.common.all}</option>
-            <option value="credit">{m.moneyIn}</option>
-            <option value="debit">{m.moneyOut}</option>
-          </select>
-        </label>
-        <label className="field">
-          {m.amountFrom}
-          <input
-            className="amount-input"
-            inputMode="decimal"
-            value={filters.minAmount}
-            placeholder={m.any}
-            title={m.amountHint}
-            onChange={(event) => setFilter({ minAmount: event.target.value })}
-          />
-        </label>
-        <label className="field">
-          {m.amountTo}
-          <input
-            className="amount-input"
-            inputMode="decimal"
-            value={filters.maxAmount}
-            placeholder={m.any}
-            title={m.amountHint}
-            onChange={(event) => setFilter({ maxAmount: event.target.value })}
-          />
-        </label>
-      </div>
+        <div className="filter-line">
+          <label className="field">
+            {m.description}
+            <input dir="auto" value={filters.text} placeholder={m.contains} onChange={(event) => setFilter({ text: event.target.value })} />
+          </label>
+          <label className="field">
+            {m.category}
+            <select
+              value={filters.category}
+              onChange={(event) => setFilter({ category: event.target.value as TransactionFilters['category'], subCategory: '' })}
+            >
+              <option value="">{t.common.all}</option>
+              <option value={NEEDS_CATEGORY}>{m.needsCategory}</option>
+              <option value={NOT_CATEGORIZED}>{m.notCategorized}</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            {m.subCategory}
+            <select
+              value={filters.subCategory}
+              disabled={!categories.some((category) => category.id === filters.category)}
+              title={m.pickCategoryFirst}
+              onChange={(event) => setFilter({ subCategory: event.target.value })}
+            >
+              <option value="">{t.common.all}</option>
+              <option value={NO_SUB_CATEGORY}>{m.noSubCategory}</option>
+              {subCategoriesOf(categories, filters.category).map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="filter-line">
+          <label className="field">
+            {m.amountFrom}
+            <input
+              className="amount-input"
+              inputMode="decimal"
+              value={filters.minAmount}
+              placeholder={m.any}
+              title={m.amountHint}
+              onChange={(event) => setFilter({ minAmount: event.target.value })}
+            />
+          </label>
+          <label className="field">
+            {m.amountTo}
+            <input
+              className="amount-input"
+              inputMode="decimal"
+              value={filters.maxAmount}
+              placeholder={m.any}
+              title={m.amountHint}
+              onChange={(event) => setFilter({ maxAmount: event.target.value })}
+            />
+          </label>
+          <label className="field">
+            {m.direction}
+            <select value={filters.direction} onChange={(event) => setFilter({ direction: event.target.value as TransactionFilters['direction'] })}>
+              <option value="">{t.common.all}</option>
+              <option value="credit">{m.moneyIn}</option>
+              <option value="debit">{m.moneyOut}</option>
+            </select>
+          </label>
+          <label className="field">
+            {m.account}
+            <select value={filters.accountId} onChange={(event) => setFilter({ accountId: event.target.value })}>
+              <option value="">{t.common.all}</option>
+              {sortAccounts(accounts).map((account) => (
+                <option key={account.id} value={account.id}>
+                  {accountLabel(account)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
       {isAdmin && (
         <SelectionActions
           selectedCount={selected.size}

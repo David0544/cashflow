@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { DAY_PRESETS, isValidRange, lastDaysRange, MAX_DAYS_BACK, monthRange, parseDaysBack, type DateRange } from '../../home/home-view.js';
+import { DAY_PRESETS, isValidRange, lastDaysRange, MAX_DAYS_BACK, MONTH_SHORTCUTS, activeMonthShortcut, monthShortcutRange, parseDaysBack, type DateRange } from '../../home/home-view.js';
 import { useT } from '../../i18n/LanguageProvider.js';
 
 interface Props {
@@ -8,8 +8,8 @@ interface Props {
 }
 
 /**
- * From/to dates, "Last … days" (pick 30, 60 or 90, or type a count) and This month / Last
- * month shortcuts. Only a valid range is applied.
+ * Two lines: the month shortcuts (this month, last month, the two months before this one; the one
+ * whose dates are shown looks chosen), then from/to dates and "Last … days" (pick 30, 60 or 90, or type a count). Only a valid range is applied.
  */
 export function DateRangeFilter({ range, onChange }: Props) {
   const t = useT();
@@ -28,7 +28,7 @@ export function DateRangeFilter({ range, onChange }: Props) {
     setDays('');
     apply(next);
   };
-  const shortcut = (offset: number) => applyDates(monthRange(new Date(), offset));
+  const active = activeMonthShortcut(range, new Date());
   const applyDays = (value: string) => {
     setDays(value);
     const count = parseDaysBack(value);
@@ -38,37 +38,44 @@ export function DateRangeFilter({ range, onChange }: Props) {
   };
 
   return (
-    <div className="form-row">
-      <label className="field">
-        {t.home.from}
-        <input type="date" value={draft.from} max={draft.to} onChange={(event) => applyDates({ ...draft, from: event.target.value })} />
-      </label>
-      <label className="field">
-        {t.home.to}
-        <input type="date" value={draft.to} min={draft.from} onChange={(event) => applyDates({ ...draft, to: event.target.value })} />
-      </label>
-      <label className="field days-field">
-        {t.home.lastDays}
-        <input
-          className="days-input"
-          type="number"
-          min={1}
-          max={MAX_DAYS_BACK}
-          step={1}
-          list={presetsId}
-          value={days}
-          placeholder={t.home.days}
-          title={t.home.daysHint}
-          onChange={(event) => applyDays(event.target.value)}
-        />
-        <datalist id={presetsId}>
-          {DAY_PRESETS.map((count) => (
-            <option key={count} value={count} />
-          ))}
-        </datalist>
-      </label>
-      <button onClick={() => shortcut(0)}>{t.home.thisMonth}</button>
-      <button onClick={() => shortcut(-1)}>{t.home.lastMonth}</button>
+    <div className="date-range">
+      <div className="date-shortcuts">
+        {MONTH_SHORTCUTS.map((shortcut) => (
+          <button key={shortcut} aria-pressed={shortcut === active} onClick={() => applyDates(monthShortcutRange(shortcut, new Date()))}>
+            {t.home[shortcut]}
+          </button>
+        ))}
+      </div>
+      <div className="form-row">
+        <label className="field">
+          {t.home.from}
+          <input type="date" value={draft.from} max={draft.to} onChange={(event) => applyDates({ ...draft, from: event.target.value })} />
+        </label>
+        <label className="field">
+          {t.home.to}
+          <input type="date" value={draft.to} min={draft.from} onChange={(event) => applyDates({ ...draft, to: event.target.value })} />
+        </label>
+        <label className="field days-field">
+          {t.home.lastDays}
+          <input
+            className="days-input"
+            type="number"
+            min={1}
+            max={MAX_DAYS_BACK}
+            step={1}
+            list={presetsId}
+            value={days}
+            placeholder={t.home.days}
+            title={t.home.daysHint}
+            onChange={(event) => applyDays(event.target.value)}
+          />
+          <datalist id={presetsId}>
+            {DAY_PRESETS.map((count) => (
+              <option key={count} value={count} />
+            ))}
+          </datalist>
+        </label>
+      </div>
     </div>
   );
 }
