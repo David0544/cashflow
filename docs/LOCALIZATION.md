@@ -50,9 +50,9 @@ right-to-left layout in Hebrew. Decisions are in ADR-023 (`docs/DECISIONS.md`).
   - [x] Categorization (categories table and dialogs, rules table, `RulesDialog`; the
         name fields say "English name" in Hebrew. Category descriptions stay as typed:
         there is no Hebrew description field)
-  - [ ] System (`runParts` already takes messages: pass `t.transactions`). Screen text
-        says "the scraper" (ה-Scraper), never "NAS": where it runs may change. `system-view.ts`
-        still says "Started on the NAS", "see the NAS logs", "NAS out of date".
+  - [x] System (`describeEvent` takes all messages, for `runParts` and `upToDate`).
+        Screen text says "the scraper" (ה-Scraper), never "NAS": where it runs may change.
+        Durations stay as "2m 14s"; Cloud Build statuses and `nas-update.sh` stay as named.
   - [x] Settings (users, cards, credentials, Scrape… and Trust device… with their
         progress; bank login field names are translated by their English name,
         `settings.fieldLabel`; bank names stay as the functions spell them)

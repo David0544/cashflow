@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemEvent } from '../../../functions/src/system/api.js';
 import { anyRunning, describeEvent, eventState, filterEvents, scrapeWarning, shortVersion } from './system-view.js';
+import { he } from '../i18n/he.js';
 
 const okScrape = {
   status: 'ok' as const,
@@ -220,10 +221,10 @@ describe('describeEvent', () => {
   });
 
   it('describes a scraper start with no earlier start, or no version, to compare', () => {
-    expect(describeEvent(start, now, [start])).toBe('Started on the NAS');
-    expect(describeEvent(start, now)).toBe('Started on the NAS');
+    expect(describeEvent(start, now, [start])).toBe('Started');
+    expect(describeEvent(start, now)).toBe('Started');
     const unknown: SystemEvent = { ...start, id: 's2', imageVersion: null };
-    expect(describeEvent(unknown, now, [unknown, start])).toBe('Started on the NAS');
+    expect(describeEvent(unknown, now, [unknown, start])).toBe('Started');
   });
 
   it('sums a successful scrape', () => {
@@ -238,10 +239,18 @@ describe('describeEvent', () => {
     expect(describeEvent(two, now)).toContain('· from 11/12/2026 (isracard_main), 01/07/2026 (cal) ·');
   });
 
-  it('warns when the NAS ran an older scraper image than the newest release', () => {
+  it('speaks Hebrew with the Hebrew messages', () => {
+    expect(describeEvent(scrape, now, [], he)).toBe(
+      '3 חשבונות · 27 תנועות חדשות או מעודכנות · החל מ-11/12/2026 · 2m 14s'
+    );
+    expect(describeEvent(start, now, [], he)).toBe('הופעל');
+    expect(scrapeWarning(null, now, he.system)).toBe('עדיין לא נרשמה משיכת תנועות מוצלחת.');
+  });
+
+  it('warns when the scraper ran an older image than the newest release', () => {
     const outdated: SystemEvent = { ...scrape, details: { ...scrape.details, trigger: 'manual', newerImage: 'e56411b0123' } } as SystemEvent;
     expect(describeEvent(outdated, now)).toBe(
-      '3 accounts · 27 new/updated · from 11/12/2026 · 2m 14s · manual · ⚠ NAS out of date: release e56411b has a newer scraper, run nas-update.sh'
+      '3 accounts · 27 new/updated · from 11/12/2026 · 2m 14s · manual · ⚠ Scraper out of date: release e56411b has a newer scraper, run nas-update.sh'
     );
   });
 
@@ -280,7 +289,7 @@ describe('describeEvent', () => {
     expect(describeEvent(started, now)).toBe('Running… 5m 0s · manual');
     const stopped: SystemEvent = { ...started, atIso: '2026-12-21T11:53:59.000Z' };
     expect(eventState(stopped, now)).toBe('unknown');
-    expect(describeEvent(stopped, now)).toBe('No result after 6 minutes: the scraper stopped mid-run, see the NAS logs · manual');
+    expect(describeEvent(stopped, now)).toBe('No result after 6 minutes: the scraper stopped mid-run, see the scraper logs · manual');
     expect(filterEvents([started, stopped], 'all', true, now)).toEqual([stopped]);
   });
 

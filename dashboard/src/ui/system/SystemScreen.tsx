@@ -5,7 +5,6 @@ import {
   EVENT_FILTERS,
   eventState,
   filterEvents,
-  KIND_LABELS,
   scrapeWarning,
   shortVersion,
   STATE_BADGES,
@@ -13,6 +12,7 @@ import {
 } from '../../admin/system-view.js';
 import { useSystemEvents } from '../../admin/useSystemEvents.js';
 import { formatDateTime } from '../../format.js';
+import { useT } from '../../i18n/LanguageProvider.js';
 
 /**
  * System tab (admins only): a status line (what runs on the NAS, last successful scrape,
@@ -20,6 +20,8 @@ import { formatDateTime } from '../../format.js';
  * all live.
  */
 export function SystemScreen() {
+  const t = useT();
+  const m = t.system;
   const { events, status, hasMore, error, pending, loadMore } = useSystemEvents();
   const [filter, setFilter] = useState<EventFilter>('all');
   const [errorsOnly, setErrorsOnly] = useState(false);
@@ -35,32 +37,32 @@ export function SystemScreen() {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, [ticking, events]);
-  const warning = status ? scrapeWarning(status.lastSuccessfulScrapeIso, now) : undefined;
+  const warning = status ? scrapeWarning(status.lastSuccessfulScrapeIso, now, m) : undefined;
 
   return (
     <main className="page wide">
-      <h1>System</h1>
+      <h1>{m.title}</h1>
       {status && (
         <p className="muted">
           {status.running
-            ? `Scraper ${shortVersion(status.running.imageVersion)} running since ${formatDateTime(status.running.sinceIso)}`
-            : 'No scraper start recorded yet'}
+            ? m.running(shortVersion(status.running.imageVersion), formatDateTime(status.running.sinceIso))
+            : m.noStart}
           {' · '}
-          Last successful scrape: {formatDateTime(status.lastSuccessfulScrapeIso)}
+          {m.lastSuccess(formatDateTime(status.lastSuccessfulScrapeIso))}
         </p>
       )}
       {warning && <p className="warning">{warning}</p>}
       {error && <p className="error">{error}</p>}
 
       <div className="filters">
-        {EVENT_FILTERS.map(({ filter: value, label }) => (
+        {EVENT_FILTERS.map((value) => (
           <button key={value} className={value === filter ? 'tab active' : 'tab'} onClick={() => setFilter(value)}>
-            {label}
+            {m.filters[value]}
           </button>
         ))}
         <label className="check">
           <input type="checkbox" checked={errorsOnly} onChange={(event) => setErrorsOnly(event.target.checked)} />
-          Errors only
+          {m.errorsOnly}
         </label>
       </div>
 
@@ -69,10 +71,10 @@ export function SystemScreen() {
           <table className="table">
             <thead>
               <tr>
-                <th>When</th>
-                <th>Event</th>
-                <th>Version</th>
-                <th>Details</th>
+                <th>{m.when}</th>
+                <th>{m.event}</th>
+                <th>{m.version}</th>
+                <th>{m.details}</th>
               </tr>
             </thead>
             <tbody>
@@ -84,18 +86,18 @@ export function SystemScreen() {
                     <td>{formatDateTime(event.atIso)}</td>
                     <td>
                       <span className={`badge ${badge.className}`}>
-                        {KIND_LABELS[event.kind]}{' '}
+                        {m.kinds[event.kind]}{' '}
                         <span className={state === 'running' ? 'spin' : undefined}>{badge.mark}</span>
                       </span>
                     </td>
                     <td>{shortVersion(event.imageVersion)}</td>
                     <td>
-                      {describeEvent(event, now, events)}
+                      {describeEvent(event, now, events, t)}
                       {event.kind === 'build' && event.details.logUrl && (
                         <>
                           {' · '}
                           <a href={event.details.logUrl} target="_blank" rel="noreferrer">
-                            log
+                            {m.log}
                           </a>
                         </>
                       )}
@@ -109,7 +111,7 @@ export function SystemScreen() {
       )}
       {hasMore && (
         <button disabled={pending} onClick={loadMore}>
-          Load older
+          {m.loadOlder}
         </button>
       )}
     </main>

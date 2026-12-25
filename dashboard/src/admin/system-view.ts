@@ -1,7 +1,8 @@
 // Pure display rules for the System tab's history. No Firebase or React imports;
 // tested in Node.
 import type { BuildEventDetails, CategorizeEventDetails, ScrapeEventDetails, SystemEvent, SystemEventKind } from '../../../functions/src/system/api.js';
-import { formatDateTime, formatDuration, plural } from '../format.js';
+import { formatDateTime, formatDuration } from '../format.js';
+import { en, type Messages } from '../i18n/en.js';
 import { runParts } from '../transactions/transactions-view.js';
 
 /** Show a warning when the last successful scrape is older than this. The cron runs every 3 days (sometimes 4). */
@@ -72,22 +73,12 @@ export const STATE_BADGES: Record<EventState, { className: string; mark: string 
 
 export type EventFilter = 'all' | SystemEventKind;
 
-/** Filter buttons above the history, in display order, with their labels. */
-export const EVENT_FILTERS: { filter: EventFilter; label: string }[] = [
-  { filter: 'all', label: 'All' },
-  { filter: 'build', label: 'Releases' },
-  { filter: 'container_start', label: 'Scraper' },
-  { filter: 'scrape', label: 'Scrapes' },
-  { filter: 'categorize', label: 'Categorize' }
-];
-
-/** Name shown for each kind of event. A `build` is a release: tests, image and deploy (ADR-014). */
-export const KIND_LABELS: Record<SystemEventKind, string> = {
-  build: 'Release',
-  container_start: 'Scraper',
-  scrape: 'Scrape',
-  categorize: 'Categorize'
-};
+/**
+ * Filter buttons above the history, in display order; their names are in the messages
+ * (`system.filters`), and each kind's in `system.kinds`. A `build` is a release: tests,
+ * image and deploy (ADR-014).
+ */
+export const EVENT_FILTERS: EventFilter[] = ['all', 'build', 'container_start', 'scrape', 'categorize'];
 
 // States that count as errors: failed, and releases that never reported a result.
 const ERROR_STATES = new Set<EventState>(['failed', 'unknown']);
@@ -109,38 +100,40 @@ export function shortVersion(version: string | null): string {
  * loaded list, newest first, unfiltered: a scraper start is told apart as an update or a
  * restart by the start before it.
  */
-export function describeEvent(event: SystemEvent, now: Date, history: readonly SystemEvent[] = []): string {
+export function describeEvent(event: SystemEvent, now: Date, history: readonly SystemEvent[] = [], t: Messages = en): string {
+  const m = t.system;
   switch (event.kind) {
     case 'build':
       switch (eventState(event, now)) {
         case 'running':
-          return `${event.details.status === 'WORKING' ? 'Running…' : 'Queued…'} ${elapsed(event, now)}`;
+          return event.details.status === 'WORKING' ? m.runningFor(elapsed(event, now)) : m.queuedFor(elapsed(event, now));
         case 'unknown':
-          return `Still ${event.details.status.toLowerCase()} after ${RELEASE_STALE_MS / 60_000} minutes; no result received, see the log`;
+          return m.releaseStale(event.details.status.toLowerCase(), RELEASE_STALE_MS / 60_000);
         default:
-          return describeRelease(event.ok, event.details);
+          return describeRelease(event.ok, event.details, m);
       }
     case 'container_start':
-      return describeStart(event, history);
+      return describeStart(event, history, m);
     case 'scrape': {
       const state = eventState(event, now);
       const text =
         state === 'running'
-          ? `Running… ${elapsed(event, now)}`
+          ? m.runningFor(elapsed(event, now))
           : state === 'unknown'
-            ? `No result after ${scrapeLimitMs(event.details) / 60_000} minutes: the scraper stopped mid-run, see the NAS logs`
-            : describeScrape(event.details);
-      return text + (TRIGGER_SUFFIX[event.details.trigger ?? 'http'] ?? '') + outdatedSuffix(event.details);
+            ? m.scrapeStopped(scrapeLimitMs(event.details) / 60_000)
+            : describeScrape(event.details, t);
+      const trigger = event.details.trigger === 'manual' ? m.manual : event.details.trigger === 'schedule' ? m.scheduled : undefined;
+      return [text, trigger, event.details.newerImage && m.outdated(event.details.newerImage.slice(0, 7))].filter(Boolean).join(' · ');
     }
     case 'categorize': {
       const state = eventState(event, now);
       const text =
         state === 'running'
-          ? `Running… ${elapsed(event, now)}`
+          ? m.runningFor(elapsed(event, now))
           : state === 'unknown'
-            ? `No result after ${CATEGORIZE_STALE_MS / 60_000} minutes: stopped at the function time limit, see the function logs`
-            : describeCategorize(event.ok, event.details);
-      return `${text} · ${event.details.trigger === 'manual' ? 'manual' : 'after scrape'}`;
+            ? m.categorizeStopped(CATEGORIZE_STALE_MS / 60_000)
+            : describeCategorize(event.ok, event.details, t);
+      return `${text} · ${event.details.trigger === 'manual' ? m.manual : m.afterScrape}`;
     }
   }
 }
@@ -149,50 +142,44 @@ export function describeEvent(event: SystemEvent, now: Date, history: readonly S
  * e.g. "40 checked: 25 from the name map, 15 by gemini (12 new names) · 4 need a category ·
  * 38 changed · 3 names failed: Timed out after 90s · 1m 52s".
  */
-function describeCategorize(ok: boolean, details: CategorizeEventDetails): string {
+function describeCategorize(ok: boolean, details: CategorizeEventDetails, t: Messages): string {
+  const m = t.system;
   const { considered, failedNames, error, durationMs } = details;
   if (!ok && failedNames === 0) {
     // No name failed, so the run itself did.
-    return `Failed: ${error ?? 'unknown error'} · ${formatDuration(durationMs)}`;
+    return `${m.failed(error ?? m.unknownError)} · ${formatDuration(durationMs)}`;
   }
-  const [sources, ...rest] = runParts(details);
-  const parts = [`${considered} checked: ${sources}`, ...rest];
+  const [sources, ...rest] = runParts(details, t.transactions);
+  const parts = [m.checked(considered, sources!), ...rest];
   if (failedNames > 0) {
-    parts.push(`${plural(failedNames, 'name')} failed${error ? `: ${error}` : ''}`);
+    parts.push(m.namesFailed(failedNames, error ?? undefined));
   }
   parts.push(formatDuration(durationMs));
   return parts.join(' · ');
 }
 
-// What each pipeline step did (cloudbuild.yaml): when it passed, and when it failed.
-const STEP_TEXT: Record<string, [passed: string, failed: string]> = {
-  test: ['tests passed', 'tests failed'],
-  build: ['image built', 'image build failed'],
-  deploy: ['deployed to Firebase', 'Firebase deploy failed']
-};
-
 // A step that never ran, because an earlier one failed or the build was stopped.
 const NOT_RUN = new Set(['QUEUED', 'CANCELLED', 'STATUS_UNKNOWN']);
 
 /** e.g. "Tests passed · image built · deployed to Firebase · image pushed · 9m 12s". */
-function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, error }: BuildEventDetails): string {
+function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, error }: BuildEventDetails, m: Messages['system']): string {
   if (!steps) {
     // Recorded before steps were kept (and before the pipeline deployed).
-    const outcome = ok ? 'Tests passed, image pushed' : `${status}${failedStep ? ` at step "${failedStep}"` : ''}; no image pushed`;
+    const outcome = ok ? m.oldPassed : m.oldFailed(status, failedStep ?? undefined);
     return `${outcome} · ${formatDuration(durationMs)}`;
   }
   const parts = steps.flatMap(({ id, status: stepStatus }) => {
-    const [passed, failed] = STEP_TEXT[id] ?? [`${id} passed`, `${id} failed`];
+    const [passed, failed] = m.steps[id] ?? [m.stepPassed(id), m.stepFailed(id)];
     if (stepStatus === 'SUCCESS') {
       return [passed];
     }
-    return NOT_RUN.has(stepStatus) ? [] : [stepStatus === 'TIMEOUT' ? `${failed} (timed out)` : failed];
+    return NOT_RUN.has(stepStatus) ? [] : [stepStatus === 'TIMEOUT' ? m.timedOut(failed) : failed];
   });
   if (!ok && parts.length === steps.filter((step) => step.status === 'SUCCESS').length) {
     // No step failed: the build as a whole was cancelled or timed out.
     parts.push(status.toLowerCase().replace(/_/g, ' '));
   }
-  parts.push(ok ? 'image pushed' : 'image not pushed');
+  parts.push(ok ? m.imagePushed : m.imageNotPushed);
   if (error) {
     parts.push(error);
   }
@@ -202,26 +189,23 @@ function describeRelease(ok: boolean, { status, failedStep, durationMs, steps, e
 }
 
 /** A start of the scraper container on the NAS: a new version (the daily update) or the same one again (a restart). */
-function describeStart(event: SystemEvent, history: readonly SystemEvent[]): string {
+function describeStart(event: SystemEvent, history: readonly SystemEvent[], m: Messages['system']): string {
   const index = history.findIndex((other) => other.id === event.id);
   const previous = index < 0 ? undefined : history.slice(index + 1).find((other) => other.kind === 'container_start');
   if (!previous || !event.imageVersion || !previous.imageVersion) {
-    return 'Started on the NAS';
+    return m.started;
   }
-  return event.imageVersion === previous.imageVersion
-    ? 'Restarted, same version'
-    : `Updated (was ${shortVersion(previous.imageVersion)})`;
+  return event.imageVersion === previous.imageVersion ? m.restarted : m.updated(shortVersion(previous.imageVersion));
 }
 
-// Scrapes the NAS cron started (and older events, which have no trigger) get no suffix.
-const TRIGGER_SUFFIX: Record<string, string> = { manual: ' · manual', schedule: ' · scheduled' };
-
-function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEventDetails): string {
+// Scrapes the NAS cron started (and older events, which have no trigger) name no trigger.
+function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEventDetails, t: Messages): string {
+  const m = t.system;
   if (error) {
-    return `Failed: ${error}`;
+    return m.failed(error);
   }
   const outcomes = Object.entries(results);
-  const upToDate = skipped.length > 0 ? [`${skipped.join(', ')} already up to date`] : [];
+  const upToDate = skipped.length > 0 ? [t.settings.upToDate(skipped.join(', '))] : [];
   if (outcomes.length === 0 && upToDate.length > 0) {
     return upToDate[0];
   }
@@ -231,15 +215,7 @@ function describeScrape({ results, error, durationMs, skipped = [] }: ScrapeEven
   }
   const accounts = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.accountsUpdated : 0), 0);
   const upserted = outcomes.reduce((sum, [, r]) => sum + (r.status === 'ok' ? r.transactionsUpserted : 0), 0);
-  return [`${accounts} accounts`, `${upserted} new/updated`, ...scrapedFrom(results), ...upToDate, formatDuration(durationMs)].join(' · ');
-}
-
-/**
- * The warning on a scrape the NAS ran with an older scraper image than the newest release
- * ships (ADR-021), naming that release; empty when it was up to date.
- */
-function outdatedSuffix({ newerImage }: ScrapeEventDetails): string {
-  return newerImage ? ` · ⚠ NAS out of date: release ${newerImage.slice(0, 7)} has a newer scraper, run nas-update.sh` : '';
+  return [m.accounts(accounts), m.upserted(upserted), ...scrapedFrom(results, m), ...upToDate, formatDuration(durationMs)].join(' · ');
 }
 
 /**
@@ -247,7 +223,7 @@ function outdatedSuffix({ newerImage }: ScrapeEventDetails): string {
  * (a chosen start date), else per account (each from its own last scrape). Empty when no
  * result has one.
  */
-function scrapedFrom(results: ScrapeEventDetails['results']): string[] {
+function scrapedFrom(results: ScrapeEventDetails['results'], m: Messages['system']): string[] {
   const days = Object.entries(results).flatMap(([id, result]) =>
     result.status === 'ok' && result.startDate ? [{ id, day: formatDateTime(result.startDate).split(',')[0] }] : []
   );
@@ -255,21 +231,21 @@ function scrapedFrom(results: ScrapeEventDetails['results']): string[] {
     return [];
   }
   if (days.every(({ day }) => day === days[0].day)) {
-    return [`from ${days[0].day}`];
+    return [m.from(days[0].day)];
   }
-  return [`from ${days.map(({ id, day }) => `${day} (${id})`).join(', ')}`];
+  return [m.from(days.map(({ id, day }) => `${day} (${id})`).join(', '))];
 }
 
 /**
  * Warning for the status line when scraping seems to have stopped: no successful scrape
  * within SCRAPE_WARNING_DAYS, or none recorded at all. Undefined when all is well.
  */
-export function scrapeWarning(lastSuccessfulScrapeIso: string | null, now: Date): string | undefined {
+export function scrapeWarning(lastSuccessfulScrapeIso: string | null, now: Date, m: Messages['system'] = en.system): string | undefined {
   if (!lastSuccessfulScrapeIso) {
-    return 'No successful scrape recorded yet.';
+    return m.noSuccess;
   }
   const days = Math.floor((now.getTime() - Date.parse(lastSuccessfulScrapeIso)) / DAY_MS);
   return days >= SCRAPE_WARNING_DAYS
-    ? `No successful scrape for ${days} days (last: ${formatDateTime(lastSuccessfulScrapeIso)}).`
+    ? m.noSuccessFor(days, formatDateTime(lastSuccessfulScrapeIso))
     : undefined;
 }
