@@ -119,15 +119,6 @@ export function totals(transactions: readonly HomeTransaction[], excluded: Reado
   return result;
 }
 
-/** Whether every amount is at least zero, every one below zero, or some of each (other currencies); 'zero' when none. */
-export function moneySign(money: Money): 'positive' | 'negative' | 'mixed' | 'zero' {
-  const amounts = Object.values(money).filter((amount) => amount !== 0);
-  if (amounts.length === 0) {
-    return 'zero';
-  }
-  return amounts.every((amount) => amount > 0) ? 'positive' : amounts.every((amount) => amount < 0) ? 'negative' : 'mixed';
-}
-
 export const UNCATEGORIZED = 'uncategorized';
 export type CategoryKey = TransactionCategory | typeof UNCATEGORIZED;
 
@@ -275,13 +266,20 @@ export function sortAccounts(accounts: readonly HomeAccount[]): HomeAccount[] {
   return [...accounts].sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
 }
 
+/** Each currency's amount, ILS first, then the others by code: for a screen that styles each one. */
+export function moneyParts(money: Money): { currency: string; amount: number }[] {
+  return Object.keys(money)
+    .sort((a, b) => (a === 'ILS' ? -1 : b === 'ILS' ? 1 : a.localeCompare(b)))
+    .map((currency) => ({ currency, amount: money[currency] }));
+}
+
 /** "₪1,234.50"; ILS first, then other currencies joined with " + "; "—" when empty. */
 export function formatMoney(money: Money): string {
-  const currencies = Object.keys(money).sort((a, b) => (a === 'ILS' ? -1 : b === 'ILS' ? 1 : a.localeCompare(b)));
-  if (currencies.length === 0) {
+  const parts = moneyParts(money);
+  if (parts.length === 0) {
     return '—';
   }
-  return currencies.map((currency) => formatAmount(money[currency], currency)).join(' + ');
+  return parts.map(({ currency, amount }) => formatAmount(amount, currency)).join(' + ');
 }
 
 export function formatAmount(amount: number, currency: string): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  moneySign,
+  moneyParts,
   accountLabel,
   accountLabels,
   categoryLabel,
@@ -103,13 +103,14 @@ describe('isValidRange', () => {
   });
 });
 
-describe('moneySign', () => {
-  it('tells all up, all down, some of each, or nothing', () => {
-    expect(moneySign({ ILS: 10, USD: 2 })).toBe('positive');
-    expect(moneySign({ ILS: -10 })).toBe('negative');
-    expect(moneySign({ ILS: -10, USD: 2 })).toBe('mixed');
-    expect(moneySign({ ILS: 0 })).toBe('zero');
-    expect(moneySign({})).toBe('zero');
+describe('moneyParts', () => {
+  it('lists each currency, shekels first, then the others by code', () => {
+    expect(moneyParts({ USD: 2, EUR: -1, ILS: -10 })).toEqual([
+      { currency: 'ILS', amount: -10 },
+      { currency: 'EUR', amount: -1 },
+      { currency: 'USD', amount: 2 }
+    ]);
+    expect(moneyParts({})).toEqual([]);
   });
 });
 

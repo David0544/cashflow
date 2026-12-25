@@ -446,43 +446,84 @@ textarea {
 }
 
 /* Home tab: summary tiles, category bars and right-aligned amounts. */
-/* The Transactions tab's money out, in and net: three columns side by side, each its
-   title over its amount (two currencies may take two lines). */
+/* The Transactions tab's money out, in and net: one card, three columns, each its title over
+   one line per currency; the net in a tinted box of its own. */
 .totals-line {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
+  /* The net's column is wider: its amounts are bigger. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 0.25rem;
   margin: 0.75rem 0;
-  font-size: 0.85rem;
+  padding: 0.4rem;
+  background: #fff;
+  border: 1px solid #e3e6ea;
+  border-radius: 8px;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+}
+
+.total-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
   color: #656d76;
 }
 
-.totals-line > span {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
+/* A colored dot before "out" and "in", matching their amounts. */
+.total-out .total-title::before,
+.total-in .total-title::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-.totals-line strong {
-  /* Under its title at the line's start, also in Hebrew, though the amount reads left to right. */
-  align-self: flex-start;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.money-out,
-.money-net.negative {
+.total-out .total-title::before {
   color: #c62828;
 }
 
-.money-in,
-.money-net.positive {
+.total-in .total-title::before {
   color: #1a7f37;
 }
 
-.money-net.mixed,
-.money-net.zero {
+.total-amount {
+  /* Under its title at the start, also in Hebrew, though the amount reads left to right. */
+  align-self: flex-start;
+  font-size: 1.15rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.total-net {
+  background: #f1f5fb;
+  border-radius: 6px;
+}
+
+.total-net .total-title {
+  font-weight: 700;
   color: #1f2328;
+}
+
+.total-net .total-amount {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.money-out {
+  color: #c62828;
+}
+
+.money-in {
+  color: #1a7f37;
 }
 
 .tiles {
@@ -791,6 +832,23 @@ tr.selected > td:first-child {
   .form-row .field select {
     width: 100%;
     box-sizing: border-box;
+  }
+
+  /* A third of a phone's width holds "-₪17,663.68" on one line: as big as that allows. */
+  .totals-line {
+    padding: 0.25rem;
+  }
+
+  .totals-line .total {
+    padding-inline: 0.35rem;
+  }
+
+  .total-amount {
+    font-size: min(1.05rem, 4vw);
+  }
+
+  .total-net .total-amount {
+    font-size: min(1.3rem, 4.9vw);
   }
 
   /* The days box stays 4 digits wide, so This month and Last month fit beside it. */
