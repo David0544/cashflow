@@ -111,7 +111,7 @@ Smaller follow-ups: `nas-update.sh` could delete the replaced image after a succ
 ## Gotchas
 
 * PowerShell splits `--only a,b` at the comma: quote the list.
-* Firebase Hosting lets browsers cache `index.html` for an hour by default, so a new deploy looked missing; `firebase.json` now sends `no-cache` for `index.html` (Vite's hashed `assets/` stay cached for a year).
+* Firebase Hosting lets browsers cache `index.html` for an hour by default, so a new deploy looked missing; `firebase.json` now sends `no-cache` for `index.html` and for `/` (Vite's hashed `assets/` stay cached for a year). The page is opened at `/`, which the `/index.html` rule does not match, so until 2026-12-25 a phone still kept the old page for up to an hour.
 * On Windows the Firebase CLI turns `/` in predeploy commands into `\`, so the hooks use folder names (`-w functions`, `-w dashboard`), not `@finance-lab/...`.
 * Functions must import `functions/src/setup.ts` first: ES imports run before the importing file's code, so `setGlobalOptions` in `index.ts` came too late and functions deployed to us-central1.
 * `functions/` deploys alone (Cloud Build installs only its own `package.json`): it cannot import the `shared` workspace package, so its `api.ts` files mirror the shared types (keep both in step). `gcp-build` is empty because `lib/` is compiled locally. The Node version is set only by `engines.node`.
